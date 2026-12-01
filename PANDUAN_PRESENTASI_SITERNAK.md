@@ -98,21 +98,40 @@ Semua file Controller berada di folder `app/Http/Controllers/`:
 
 ---
 
-## 🗄️ 5. Isi Database (Tabel Apa Saja & Menyimpan Apa?)
+## 🗄️ 5. Isi Database (Di Mana Datanya & Tabel Apa Saja?)
 *(Ibarat "Lemari Arsip Digital" yang punya beberapa laci/tabel yang saling terhubung)*
+
+### 📍 Lokasi & Koneksi Database Aktif (MySQL — phpMyAdmin)
+- **Jenis Database:** **MySQL / MariaDB (XAMPP)** — **SQLite (`database.sqlite`) sudah dihapus dan tidak digunakan lagi**, supaya tidak membingungkan antara data yang tampil di web dan data di phpMyAdmin.
+- **Nama Database:** `siternak_ok`
+- **Cara Melihat Isi Database Langsung:** Nyalakan **MySQL** di XAMPP, lalu buka **`http://localhost/phpmyadmin`** dan klik database **`siternak_ok`** di panel kiri. Semua data yang muncul di web (`http://127.0.0.1:8000`) diambil langsung secara *real-time* dari database ini.
+- **Konfigurasi Koneksi (`.env`):**
+  ```env
+  DB_CONNECTION=mysql
+  DB_HOST=127.0.0.1
+  DB_PORT=3306
+  DB_DATABASE=siternak_ok
+  DB_USERNAME=root
+  DB_PASSWORD=
+  ```
+- **File Backup / Import SQL Terbaru:** Tersedia di `database/siternak_ok.sql` (jika ingin memindahkan ke komputer lain lewat menu **Import** di phpMyAdmin).
+
+### 📋 Daftar Tabel Utama di Database `siternak_ok`
 
 | No | Nama Tabel | Bahasa Sederhananya | Apa Saja Isi di Dalamnya? |
 | :-: | :--- | :--- | :--- |
 | **1** | `users` | **Laci Akun Pengguna & Petugas** | Nama petugas/admin, email, password, jabatan (`role`: admin/operator), wilayah tugas (`regency_id`), nomor HP, waktu login terakhir (`last_login_at`), dan **batas waktu berakhirnya login 8 jam** (`login_expires_at`). |
-| **2** | `regencies` | **Laci Kabupaten & Kota** | Kode wilayah dan nama **6 Kabupaten/Kota** di Provinsi Gorontalo (Kab. Gorontalo, Boalemo, Bone Bolango, Pohuwato, Gorontalo Utara, dan Kota Gorontalo). |
-| **3** | `districts` | **Laci Kecamatan** | Kode dan nama **77 Kecamatan** beserta sambungan ke Kabupaten/Kota induknya. |
-| **4** | `villages` | **Laci Desa & Kelurahan** | Kode dan nama **722 Desa/Kelurahan** beserta sambungan ke Kecamatan induknya (menjadi dasar pembuatan NIK Sapi otomatis). |
-| **5** | `farmers` | **Laci Data Peternak (Pemilik Sapi)** | NIK KTP peternak, nama lengkap peternak, nomor telepon/WA, serta lokasi kabupaten, kecamatan, dan desa tempat tinggalnya. |
-| **6** | `bull_straws` | **Laci Katalog Bibit Pejantan (Straw)** | Kode straw unik (misal `LIM-8890`), nama sapi pejantan, jenis ras (Limosin/Simental/Brahman/PO), nama balai produsen, dan status aktif/tidaknya bibit. |
-| **7** | `cows` | **Laci Data Sapi Betina Indukan** | **NIK Sapi otomatis** (`cow_nik`), nama panggilan sapi, ras sapi, tanggal lahir, siapa peternak pemiliknya (`farmer_id`), lokasi desanya, dan status sapi sekarang (*Pasca IB, Bunting, Siap Melahirkan, Pasca Melahirkan, atau Tidak Bunting*). |
-| **8** | `pregnancy_records` | **Laci Rekam Medis Kehamilan Sapi (Inti Sistem!)** | ID sapi yang disuntik, ID operator yang menyuntik (`operator_id`), kode straw, **Tanggal Suntik IB**, **Tanggal Cek 30 Hari**, **Tanggal PKB 90 Hari**, **Tanggal Siap Lahir 245 Hari**, **Tanggal HPL (283 Hari)**, status tahapan saat ini, dan catatan pemeriksaan. |
-| **9** | `calves` | **Laci Data Anak Sapi (Pedet)** | NIK anak sapi (`PEDET-...`), nama anak sapi, ras, jenis kelamin (*Jantan/Betina*), tanggal lahir, berat badan saat lahir (kg), kondisi (*Sehat/Cacat/Mati*), siapa induknya (`cow_id`), dan penanda apakah sudah dipromosikan jadi sapi indukan dewasa. |
+| **2** | `regencies` | **Laci Kabupaten & Kota** | Kode wilayah dan nama **6 Kabupaten/Kota** di Provinsi Gorontalo (Kab. Boalemo, Kab. Gorontalo, Kab. Pohuwato, Kab. Bone Bolango, Kab. Gorontalo Utara, dan Kota Gorontalo). |
+| **3** | `districts` | **Laci Kecamatan** | Kode dan nama **77 Kecamatan** beserta sambungan ke Kabupaten/Kota induknya (`regency_id`). |
+| **4** | `villages` | **Laci Desa & Kelurahan** | Kode dan nama **722 Desa/Kelurahan** beserta sambungan ke Kecamatan induknya (`district_id`, menjadi dasar pembuatan NIK Sapi otomatis). |
+| **5** | `farmers` | **Laci Data Peternak (Pemilik Sapi)** | NIK KTP peternak (`nik`, bersifat opsional/boleh kosong), nama lengkap peternak, nomor telepon/WA, alamat, serta lokasi kabupaten, kecamatan, dan desa tempat tinggalnya. Satu peternak bisa memiliki banyak sapi. |
+| **6** | `bull_straws` | **Laci Katalog Bibit Pejantan (Straw)** | Kode straw unik (`code`), kode bull (`kode_bull`), kode batch (`kode_batch`), nama sapi pejantan (`bull_name`), rumpun/ras (`breed`: Limosin/Simental/Brahman/PO/Bali/FH), balai produsen (`producer`), dan status aktif/tidaknya bibit. |
+| **7** | `cows` | **Laci Data Sapi Betina Indukan** | **NIK Sapi otomatis** (`cow_nik`), nama panggilan sapi, ras sapi, tanggal lahir, siapa peternak pemiliknya (`farmer_id`), lokasi wilayahnya (`regency_id`, `district_id`, `village_id`), dan status sapi sekarang (*Pasca IB, Bunting, Mendekati Melahirkan, Pasca Melahirkan, atau Tidak Bunting*). |
+| **8** | `pregnancy_records` | **Laci Rekam Medis Kehamilan Sapi (Inti Sistem!)** | ID sapi (`cow_id`), ID operator (`operator_id`), urutan IB ke berapa (`ib_ke`), identitas pejantan/straw (`bull_straw_id`, `semen_code`, `straw_rumpun`, `straw_kode_bull`, `straw_kode_batch`, `straw_producer`, `is_custom_straw`), **Tanggal Suntik IB**, **Tanggal Cek 30 Hari**, **Tanggal PKB 90 Hari**, **Tanggal 245 Hari**, **Tanggal Target Bulan ke-9 (`day270_date`)**, **Tanggal HPL (`estimated_birth_date`)**, status tahapan saat ini, dan catatan pemeriksaan. |
+| **9** | `calves` | **Laci Data Anak Sapi (Pedet)** | NIK anak sapi (`PEDET-...`), nama anak sapi, ras (`breed`), jenis kelamin (*Jantan/Betina*), tanggal lahir, berat badan saat lahir (kg), kondisi (*Sehat/Cacat/Mati*), siapa induknya (`cow_id`), dan penanda promosi ke sapi indukan (`is_promoted`, `promoted_cow_id`). |
 | **10** | `sessions` | **Laci Sesi Login Aktif** | Mencatat siapa saja yang sedang login di browser HP/laptop saat ini (dibersihkan otomatis oleh *cronjob* jika waktu login operator sudah lewat **8 jam**). |
+
+> **Catatan untuk yang mengecek phpMyAdmin:** Selain 10 tabel inti di atas, ada beberapa tabel bawaan framework Laravel (`migrations`, `password_reset_tokens`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`). Tabel-tabel itu berfungsi otomatis untuk manajemen sistem Laravel dan **tidak perlu diubah manual**.
 
 ---
 

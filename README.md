@@ -135,55 +135,33 @@ Data seluruh wilayah Provinsi Gorontalo tersimpan lengkap dan dapat dikelola pad
 - **PHP**: Versi 8.2 atau lebih baru
 - **Composer**: Package Manager PHP
 - **Node.js & NPM**: Untuk build asset front-end
-- **Database**: SQLite (Default bawaan langsung siap pakai) atau MySQL / MariaDB (XAMPP)
+- **Database**: **MySQL / MariaDB (XAMPP)** — nama database `siternak_ok` *(SQLite tidak digunakan lagi)*
 
 ---
 
-## 🚀 Panduan Instalasi & Setup Database
+## 🚀 Panduan Instalasi & Setup Database (MySQL / XAMPP)
 
-### Opsi A: Menggunakan Database SQLite (Paling Cepat & Langsung Jalan)
+Seluruh data aplikasi SiTernak-OK tersimpan di database **MySQL (`siternak_ok`)** dan dapat dipantau langsung melalui **phpMyAdmin** (`http://localhost/phpmyadmin`).
 
-1. **Clone Repositori**:
+1. **Clone Repositori & Install Dependensi**:
    ```bash
    git clone https://github.com/BieM363/siternak-ok-laravel.git
    cd siternak-ok-laravel
-   ```
-
-2. **Install Dependensi**:
-   ```bash
    composer install
    npm install
    ```
 
-3. **Setup Environment**:
-   Salin `.env.example` ke `.env`:
+2. **Nyalakan MySQL di XAMPP & Buat Database**:
+   - Buka **XAMPP Control Panel** lalu klik **Start** pada **MySQL** (dan **Apache** jika ingin membuka phpMyAdmin).
+   - Buka `http://localhost/phpmyadmin` lalu buat database baru bernama **`siternak_ok`** (collation `utf8mb4_unicode_ci`).
+
+3. **Setup Environment (`.env`)**:
+   Salin `.env.example` ke `.env`, lalu generate `APP_KEY`:
    ```bash
    cp .env.example .env
    php artisan key:generate
    ```
-   Pastikan pengaturan di `.env`:
-   ```env
-   DB_CONNECTION=sqlite
-   ```
-
-4. **Migrasi & Seeding Database Lengkap**:
-   ```bash
-   php artisan migrate:fresh --seed
-   npm run build
-   ```
-
-5. **Jalankan Server Lokal**:
-   ```bash
-   php artisan serve
-   ```
-   Buka di browser: `http://127.0.0.1:8000`.
-
----
-
-### Opsi B: Menggunakan Database MySQL (XAMPP)
-
-1. Buat database baru bernama `siternak_ok` di **phpMyAdmin** (`http://localhost/phpmyadmin`).
-2. Ubah konfigurasi `.env`:
+   Pastikan bagian database di `.env` mengarah ke MySQL:
    ```env
    DB_CONNECTION=mysql
    DB_HOST=127.0.0.1
@@ -192,12 +170,21 @@ Data seluruh wilayah Provinsi Gorontalo tersimpan lengkap dan dapat dikelola pad
    DB_USERNAME=root
    DB_PASSWORD=
    ```
-3. Jalankan migrasi dan seed data Gorontalo:
+
+4. **Isi Struktur & Data Database** *(pilih salah satu cara)*:
+   - **Cara A — Migrasi & Seeder via Laravel Artisan (Direkomendasikan):**
+     ```bash
+     php artisan migrate:fresh --seed
+     ```
+   - **Cara B — Import File SQL Langsung di phpMyAdmin:**
+     Pilih database `siternak_ok` di phpMyAdmin → buka tab **Import** → pilih file `database/siternak_ok.sql` → klik **Import**.
+
+5. **Build Asset & Jalankan Server Lokal**:
    ```bash
-   php artisan migrate:fresh --seed
    npm run build
    php artisan serve
    ```
+   Buka di browser: `http://127.0.0.1:8000`.
 
 ---
 
@@ -211,11 +198,10 @@ Semua password akun demo di bawah adalah: `password`
 | **Admin Kota Gorontalo** | `admin.kotagorontalo@siternak.go.id` | `password` | Khusus 9 Kec & 50 Kelurahan Kota |
 | **Admin Kab. Gorontalo** | `admin.gorontalo@siternak.go.id` | `password` | Khusus Kabupaten Gorontalo |
 | **Admin Kab. Boalemo** | `admin.boalemo@siternak.go.id` | `password` | Khusus Kabupaten Boalemo |
-| **Admin Kab. Bone Bolango** | `admin.bonebolango@siternak.go.id` | `password` | Khusus Kabupaten Bone Bolango |
-| **Admin Kab. Pohuwato** | `admin.pohuwato@siternak.go.id` | `password` | Khusus Kabupaten Pohuwato |
-| **Admin Kab. Gorontalo Utara**| `admin.gorut@siternak.go.id` | `password` | Khusus Kabupaten Gorontalo Utara |
-| **Operator Inseminator (Budi)**| `operator@siternak.go.id` | `password` | Lapangan Inseminasi Kab. Gorontalo |
-| **Operator Inseminator (Ahmad)**| `operator.kota@siternak.go.id` | `password` | Lapangan Inseminasi Kota Gorontalo |
+| **Operator Inseminator (Budi)** | `operator@siternak.go.id` | `password` | Lapangan Inseminasi Kab. Gorontalo |
+| **Operator Inseminator (M. Taufik)** | `operator2@siternak.go.id` | `password` | Lapangan Inseminasi Kab. Gorontalo |
+| **Operator Inseminator (HASMAN ALI)** | `hasman.ali@siternak.go.id` | `password` | Lapangan Inseminasi Kab. Boalemo |
+| **Operator Inseminator (YUDI PRASETYO)** | `yudi.prasetyo@siternak.go.id` | `password` | Lapangan Inseminasi Kab. Boalemo |
 | **Tamu / Pengunjung Publik** | *(Tanpa Login)* | - | Akses Publik / Read-Only |
 
 ---
@@ -259,11 +245,15 @@ siternak-ok-laravel/
 │   └── Services/
 │       └── CattleNikGenerator.php          # Formulasi NIK Sapi Berbasis Kode Wilayah
 ├── database/
-│   ├── data/gorontalo_regions.json         # Data master 6 Kab/Kota, 77 Kec, 722 Desa se-Gorontalo
-│   ├── migrations/                         # Skema database terstruktur
-│   └── seeders/
-│       ├── DatabaseSeeder.php              # Seeder wilayah, akun demo, straw, peternak & sapi
-│       └── ReadyToGiveBirthSeeder.php      # Data uji coba sapi bunting siap melahirkan
+│   ├── data/
+│   │   ├── boalemo_inseminations.json      # Data riwayat IB Kabupaten Boalemo
+│   │   └── gorontalo_regions.json          # Data master 6 Kab/Kota, 77 Kec, 722 Desa se-Gorontalo
+│   ├── migrations/                         # Skema tabel database MySQL (siternak_ok)
+│   ├── seeders/
+│   │   ├── BoalemoInseminationSeeder.php   # Seeder data pelayanan IB Kabupaten Boalemo
+│   │   ├── DatabaseSeeder.php              # Seeder wilayah, akun demo, straw, peternak & sapi
+│   │   └── ReadyToGiveBirthSeeder.php      # Data uji coba sapi bunting siap melahirkan
+│   └── siternak_ok.sql                     # File dump SQL MySQL terbaru (siap import phpMyAdmin)
 ├── public/
 │   ├── manifest.json                       # Konfigurasi Web App Manifest (PWA Ponsel)
 │   └── sw.js                               # Service Worker untuk Notifikasi Peramban Ponsel

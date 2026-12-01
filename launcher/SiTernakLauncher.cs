@@ -452,22 +452,12 @@ namespace SiTernakLauncher
                     RunArtisanSync("key:generate --force");
                 }
 
-                string sqlitePath = Path.Combine(projectRoot, "database", "database.sqlite");
-                if (!File.Exists(sqlitePath))
+                // Database utama SiTernak-OK menggunakan MySQL (XAMPP - siternak_ok)
+                AppendLog("[DATABASE] Memeriksa koneksi & migrasi database MySQL (siternak_ok)...");
+                string migrateOut = RunArtisanSync("migrate --force");
+                if (!string.IsNullOrWhiteSpace(migrateOut))
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(sqlitePath));
-                    File.WriteAllBytes(sqlitePath, new byte[0]);
-                    AppendLog("[DATABASE] Membuat database SQLite baru & menjalankan migrasi + seeder...");
-                    RunArtisanSync("migrate --seed --force");
-                }
-                else
-                {
-                    FileInfo fi = new FileInfo(sqlitePath);
-                    if (fi.Length == 0)
-                    {
-                        AppendLog("[DATABASE] Mengisi tabel database SQLite awal (migrate --seed)...");
-                        RunArtisanSync("migrate --seed --force");
-                    }
+                    AppendLog("[DATABASE] " + migrateOut.Trim());
                 }
             }
             catch (Exception ex)
