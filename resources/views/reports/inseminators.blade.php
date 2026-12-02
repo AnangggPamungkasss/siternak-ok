@@ -1,0 +1,199 @@
+@extends('layouts.app')
+
+@section('title', 'Leaderboard Inseminator')
+
+@section('content')
+<div class="stack">
+
+    <div class="page-header">
+        <div>
+            <h1 class="page-header-title">
+                <i class="fa-solid fa-trophy text-warning" aria-hidden="true"></i>
+                <span>Leaderboard Inseminator (Data Pelayanan IB Terbanyak)</span>
+            </h1>
+            <p class="page-header-sub">Peringkat kinerja inseminator berdasarkan jumlah pelayanan Inseminasi Buatan (IB), hasil kebuntingan, dan nilai Conception Rate (CR %).</p>
+        </div>
+
+        <div class="page-header-actions">
+            <a href="{{ route('reports.index') }}" class="btn btn-secondary">
+                <i class="fa-solid fa-file-invoice text-primary" aria-hidden="true"></i>
+                <span>Rekapan Kelahiran Pedet</span>
+            </a>
+        </div>
+    </div>
+
+    <div class="grid-4 tabular-nums">
+        <div class="stat-card">
+            <div>
+                <span class="stat-label">Total Inseminator</span>
+                <div class="stat-value text-warning">{{ count($inseminatorRecap) }} <span class="text-xs text-muted">Petugas</span></div>
+            </div>
+            <div class="stat-icon" style="color: var(--warning);"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i></div>
+        </div>
+
+        <div class="stat-card is-highlight">
+            <div>
+                <span class="stat-label text-primary">Total Pelayanan IB</span>
+                <div class="stat-value text-primary">{{ number_format($totalIbAll) }} <span class="text-xs text-muted">Ternak</span></div>
+            </div>
+            <div class="stat-icon"><i class="fa-solid fa-syringe" aria-hidden="true"></i></div>
+        </div>
+
+        <div class="stat-card">
+            <div>
+                <span class="stat-label text-info">Sapi Bunting Positif</span>
+                <div class="stat-value text-info">{{ number_format($totalBuntingAll) }} <span class="text-xs text-muted">Ekor</span></div>
+            </div>
+            <div class="stat-icon" style="color: var(--info);"><i class="fa-solid fa-notes-medical" aria-hidden="true"></i></div>
+        </div>
+
+        <div class="stat-card">
+            <div>
+                <span class="stat-label text-teal">Rata-rata CR %</span>
+                <div class="stat-value text-teal">{{ $avgCr }}%</div>
+            </div>
+            <div class="stat-icon" style="color: var(--teal);"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
+        </div>
+    </div>
+
+    <div class="card card-pad">
+        <form method="GET" action="{{ route('reports.inseminators') }}" class="form-grid-5">
+            <div>
+                <label for="ins-search" class="form-label">Cari Nama Inseminator</label>
+                <div class="input-icon-wrap">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input id="ins-search" type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama inseminator..." class="form-control">
+                </div>
+            </div>
+
+            <div>
+                <label for="ins-regency" class="form-label">Kabupaten / Kota</label>
+                <select id="ins-regency" name="regency_id" class="form-select">
+                    <option value="">-- Semua Kab/Kota --</option>
+                    @foreach($regencies as $reg)
+                        <option value="{{ $reg->id }}" {{ request('regency_id') == $reg->id ? 'selected' : '' }}>{{ $reg->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div>
+                <label for="ins-start" class="form-label">Periode Dari</label>
+                <input id="ins-start" type="date" name="start_date" value="{{ $startDate ?? '' }}" class="form-control tabular-nums">
+            </div>
+
+            <div>
+                <label for="ins-end" class="form-label">Sampai Tanggal</label>
+                <input id="ins-end" type="date" name="end_date" value="{{ $endDate ?? '' }}" class="form-control tabular-nums">
+            </div>
+
+            <div class="flex-row" style="align-items: flex-end;">
+                <button type="submit" class="btn btn-primary flex-1">Filter Kinerja</button>
+                <a href="{{ route('reports.inseminators') }}" class="btn btn-secondary" title="Reset">
+                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i class="fa-solid fa-trophy text-warning" aria-hidden="true"></i>
+                <span>Peringkat Kinerja Inseminator (Terbanyak ke Tersedikit)</span>
+            </h2>
+        </div>
+
+        <div class="mobile-list">
+            @forelse($inseminatorRecap as $index => $row)
+            <div class="mobile-row stack-sm tabular-nums">
+                <div class="flex-between">
+                    <div class="flex-row min-w-0">
+                        <span class="rank-badge {{ $index === 0 ? 'rank-1' : ($index === 1 ? 'rank-2' : ($index === 2 ? 'rank-3' : '')) }}" style="{{ $index > 2 ? 'background:var(--bg-muted); color:var(--text-muted);' : '' }}">
+                            #{{ $index + 1 }}
+                        </span>
+                        <span class="fw-bold">{{ $row->officer_name }}</span>
+                    </div>
+                    <span class="badge {{ $row->cr >= 60 ? 'badge-success' : ($row->cr >= 40 ? 'badge-warning' : 'badge-danger') }}">
+                        CR {{ $row->cr }}%
+                    </span>
+                </div>
+                <div class="grid-3 sub-box text-center text-xs">
+                    <div>
+                        <span class="text-muted" style="display:block;">Pelayanan IB</span>
+                        <strong class="text-info">{{ number_format($row->total_ib) }}</strong>
+                    </div>
+                    <div>
+                        <span class="text-muted" style="display:block;">Sapi Bunting</span>
+                        <strong class="text-primary">{{ number_format($row->total_bunting) }}</strong>
+                    </div>
+                    <div>
+                        <span class="text-muted" style="display:block;">Pedet Lahir</span>
+                        <strong class="text-teal">{{ number_format($row->total_melahirkan) }}</strong>
+                    </div>
+                </div>
+            </div>
+            @empty
+            <div class="card-pad text-center text-xs text-muted">Belum ada data inseminator yang sesuai dengan pencarian.</div>
+            @endforelse
+        </div>
+
+        <div class="desktop-table table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th class="text-center" style="width: 72px;">Peringkat</th>
+                        <th>Nama Inseminator / Petugas</th>
+                        <th class="text-center">Total Pelayanan IB</th>
+                        <th class="text-center">Sapi Bunting Positif</th>
+                        <th class="text-center">Pedet Lahir Selesai</th>
+                        <th class="text-center">Conception Rate (CR %)</th>
+                        <th class="text-center">Status Kinerja</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($inseminatorRecap as $index => $row)
+                    <tr class="tabular-nums">
+                        <td class="text-center fw-bold">
+                            @if($index < 3)
+                                <span class="rank-badge rank-{{ $index + 1 }}">{{ $index + 1 }}</span>
+                            @else
+                                <span class="text-muted">#{{ $index + 1 }}</span>
+                            @endif
+                        </td>
+                        <td>
+                            <div class="flex-row">
+                                <span class="badge badge-success"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i></span>
+                                <div>
+                                    <div class="fw-bold">{{ $row->officer_name }}</div>
+                                    <div class="text-xs text-muted">Inseminator Terdaftar</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="text-center fw-bold text-info" style="font-size: 14px;">{{ number_format($row->total_ib) }}</td>
+                        <td class="text-center fw-bold text-primary" style="font-size: 14px;">{{ number_format($row->total_bunting) }}</td>
+                        <td class="text-center fw-bold text-teal" style="font-size: 14px;">{{ number_format($row->total_melahirkan) }}</td>
+                        <td class="text-center">
+                            <span class="badge {{ $row->cr >= 60 ? 'badge-success' : ($row->cr >= 40 ? 'badge-warning' : 'badge-danger') }}">{{ $row->cr }}%</span>
+                        </td>
+                        <td class="text-center">
+                            @if($row->cr >= 60)
+                                <span class="badge badge-success">Sangat Baik</span>
+                            @elseif($row->cr >= 40)
+                                <span class="badge badge-warning">Cukup</span>
+                            @else
+                                <span class="badge badge-danger">Perlu Evaluasi</span>
+                            @endif
+                        </td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="7" class="text-center text-muted" style="padding: 28px;">Belum ada data inseminator yang sesuai dengan pencarian.</td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+@endsection
