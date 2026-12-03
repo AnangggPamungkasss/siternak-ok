@@ -370,11 +370,17 @@ class PregnancyRecord extends Model
                 'Gagal/Keguguran',
             ])
             ->where(function ($q) use ($today, $threeDaysAgo) {
-                // Tahap 1: Hari ke-30 (jendela 3 hari)
+                // Tahap 1: Pasca IB langsung dipantau sampai Hari ke-30;
+                // setelah tanggal target, pengingat berlanjut dalam jendela 3 hari.
                 $q->where(function ($sub) use ($today, $threeDaysAgo) {
-                    $sub->whereIn('status', ['Pasca IB', 'Estimasi 30 Hari'])
-                        ->whereDate('day30_date', '<=', $today)
-                        ->whereDate('day30_date', '>=', $threeDaysAgo);
+                    $sub->where(function ($pending) use ($today) {
+                        $pending->where('status', 'Pasca IB')
+                            ->whereDate('day30_date', '>=', $today);
+                    })->orWhere(function ($due) use ($today, $threeDaysAgo) {
+                        $due->whereIn('status', ['Pasca IB', 'Estimasi 30 Hari'])
+                            ->whereDate('day30_date', '<=', $today)
+                            ->whereDate('day30_date', '>=', $threeDaysAgo);
+                    });
                 })
                 // Tahap 2: Hari ke-90 / 3 Bulan (PKB Pasti, jendela 3 hari)
                 ->orWhere(function ($sub) use ($today, $threeDaysAgo) {
@@ -402,7 +408,7 @@ class PregnancyRecord extends Model
         if (in_array($this->status, ['Pasca IB', 'Estimasi 30 Hari'])) {
             return [
                 'stage' => 1,
-                'label' => 'Tahap 1 · Hari ke-30 (Evaluasi Awal)',
+                'label' => 'Tahap 1 · Pasca IB / Evaluasi Hari ke-30',
                 'target_date' => $this->day30_date,
                 'question' => 'Apakah kebuntingan berlanjut atau gagal / minta kawin ulang?',
             ];
@@ -448,14 +454,14 @@ class PregnancyRecord extends Model
     {
         if ($this->status === 'Melahirkan (Selesai)') {
             return [
-                'bg' => 'bg-purple-100 text-purple-800 border-purple-300',
+                'bg' => 'badge-purple',
                 'label' => 'Melahirkan (Selesai)',
             ];
         }
 
         if ($this->status === 'Gagal/Keguguran') {
             return [
-                'bg' => 'bg-red-100 text-red-700 border-red-300',
+                'bg' => 'badge-danger',
                 'label' => 'Tidak Bunting / Siap IB Ulang',
             ];
         }
@@ -468,13 +474,13 @@ class PregnancyRecord extends Model
 
             if ($daysTo30 <= 0 && $daysTo30 >= -3) {
                 return [
-                    'bg' => 'bg-amber-500 text-white font-bold',
+                    'bg' => 'badge-solid-amber',
                     'label' => 'Tahap 1 (Hari 30): Perlu Konfirmasi',
                 ];
             }
 
             return [
-                'bg' => 'bg-blue-100 text-blue-800 border-blue-300',
+                'bg' => 'badge-info',
                 'label' => 'Pasca IB (Cek 30 Hr: ' . max(0, $daysTo30) . ' hr lagi)',
             ];
         }
@@ -484,33 +490,33 @@ class PregnancyRecord extends Model
 
             if ($daysTo90 <= 0 && $daysTo90 >= -3) {
                 return [
-                    'bg' => 'bg-emerald-600 text-white font-bold',
+                    'bg' => 'badge-solid-emerald',
                     'label' => 'Tahap 2 (PKB 90 Hr): Perlu Konfirmasi',
                 ];
             }
 
             return [
-                'bg' => 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                'bg' => 'badge-success',
                 'label' => 'Menunggu PKB 90 Hr (' . $this->pregnancy_age_label . ')',
             ];
         }
 
         if ($this->status === 'Siap Melahirkan (245 Hari)') {
             return [
-                'bg' => 'bg-teal-100 text-teal-800 border-teal-300',
+                'bg' => 'badge-teal',
                 'label' => 'Bunting Terkonfirmasi (' . $this->pregnancy_age_label . ' · HPL ' . max(0, $days) . ' hr)',
             ];
         }
 
         if ($this->status === 'Fase Melahirkan') {
             return [
-                'bg' => 'bg-amber-600 text-white font-bold',
+                'bg' => 'badge-solid-amber',
                 'label' => 'Tahap 3 (Bulan ke-9): Konfirmasi Kelahiran',
             ];
         }
 
         return [
-            'bg' => 'bg-gray-100 text-gray-800',
+            'bg' => 'badge-neutral',
             'label' => $this->status,
         ];
     }

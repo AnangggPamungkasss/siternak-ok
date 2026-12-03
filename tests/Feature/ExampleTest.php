@@ -25,6 +25,79 @@ class ExampleTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_operator_poll_marks_due_stage_two_and_three_reminders(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $operator = User::where('role', 'operator')->firstOrFail();
+        $cow = Cow::firstOrFail();
+        $today = Carbon::today();
+
+        $stageOne = PregnancyRecord::create([
+            'cow_id' => $cow->id,
+            'operator_id' => $operator->id,
+            'ib_ke' => 19,
+            'insemination_date' => $today,
+            'day30_date' => $today->copy()->addDays(30),
+            'day90_date' => $today->copy()->addDays(90),
+            'day245_date' => $today->copy()->addDays(245),
+            'day270_date' => $today->copy()->addDays(270),
+            'estimated_birth_date' => $today->copy()->addDays(283),
+            'birth_window_end_date' => $today->copy()->addDays(333),
+            'status' => 'Pasca IB',
+            'officer_name' => $operator->name,
+        ]);
+
+        $stageTwo = PregnancyRecord::create([
+            'cow_id' => $cow->id,
+            'operator_id' => $operator->id,
+            'ib_ke' => 20,
+            'insemination_date' => $today->copy()->subDays(90),
+            'day30_date' => $today->copy()->subDays(60),
+            'day90_date' => $today,
+            'day245_date' => $today->copy()->addDays(155),
+            'day270_date' => $today->copy()->addDays(180),
+            'estimated_birth_date' => $today->copy()->addDays(193),
+            'birth_window_end_date' => $today->copy()->addDays(243),
+            'status' => 'Bunting (PKB 90 Hari)',
+            'officer_name' => $operator->name,
+        ]);
+
+        $stageThree = PregnancyRecord::create([
+            'cow_id' => $cow->id,
+            'operator_id' => $operator->id,
+            'ib_ke' => 21,
+            'insemination_date' => $today->copy()->subDays(270),
+            'day30_date' => $today->copy()->subDays(240),
+            'day90_date' => $today->copy()->subDays(180),
+            'day245_date' => $today->copy()->subDays(25),
+            'day270_date' => $today,
+            'estimated_birth_date' => $today->copy()->addDays(13),
+            'birth_window_end_date' => $today->copy()->addDays(63),
+            'status' => 'Fase Melahirkan',
+            'officer_name' => $operator->name,
+        ]);
+
+        $response = $this->actingAs($operator)->getJson('/notifications/poll');
+
+        $response->assertOk()
+            ->assertJsonFragment([
+                'id' => $stageOne->id,
+                'stage' => 1,
+                'is_due' => false,
+            ])
+            ->assertJsonFragment([
+                'id' => $stageTwo->id,
+                'stage' => 2,
+                'is_due' => true,
+            ])
+            ->assertJsonFragment([
+                'id' => $stageThree->id,
+                'stage' => 3,
+                'is_due' => true,
+            ]);
+    }
+
     public function test_all_updated_blade_views_render_successfully_across_roles(): void
     {
         $this->seed(DatabaseSeeder::class);

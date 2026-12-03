@@ -151,6 +151,9 @@ class NotificationController extends Controller
         $user = Auth::user();
         $isPureOperator = $user->isOperator() && !$user->isAdmin();
         $isAdminKabupaten = $user->isAdminKabupaten();
+        $newRecordId = $isPureOperator
+            ? (int) session()->pull('operator_new_ib_record_id', 0)
+            : 0;
 
         $now = now();
         $loginAtTimestamp = session('operator_login_at')
@@ -184,9 +187,34 @@ class NotificationController extends Controller
 
         $records = $reminderQuery->orderBy('estimated_birth_date')->get();
 
-        $reminders = $records->map(function ($rec) {
+        // Sertakan rekam IB yang baru dibuat agar notifikasi langsung tampil,
+        // termasuk jika tanggal IB mundur dan statusnya sudah maju otomatis.
+        if ($newRecordId > 0 && !$records->contains('id', $newRecordId)) {
+            $newRecord = PregnancyRecord::with([
+                'cow.farmer',
+                'cow.regency',
+                'cow.district',
+                'cow.village',
+            ])
+                ->where('operator_id', $user->id)
+                ->find($newRecordId);
+
+            if ($newRecord && $newRecord->cow) {
+                $records->prepend($newRecord);
+            }
+        }
+
+        $reminders = $records->map(function ($rec) use ($newRecordId) {
             $cow = $rec->cow;
             $stageInfo = $rec->reminder_stage_info;
+            $today = Carbon::today();
+            $isDue = match ($stageInfo['stage']) {
+                1 => $rec->day30_date && $rec->day30_date->lessThanOrEqualTo($today),
+                2 => $rec->day90_date && $rec->day90_date->lessThanOrEqualTo($today),
+                3 => ($rec->day270_date && $rec->day270_date->lessThanOrEqualTo($today))
+                    || ($rec->estimated_birth_date && $rec->estimated_birth_date->lessThanOrEqualTo($today)),
+                default => false,
+            };
             $villageName = $cow->village->name ?? '-';
             $districtName = $cow->district->name ?? '-';
 
@@ -200,7 +228,9 @@ class NotificationController extends Controller
                 'farmer_name' => $cow->farmer->name ?? '-',
                 'location' => "{$villageName}, Kec. {$districtName}",
                 'status' => $rec->status,
+                'is_new' => $newRecordId > 0 && (int) $rec->id === $newRecordId,
                 'stage' => $stageInfo['stage'],
+                'is_due' => $isDue,
                 'milestone_label' => $stageInfo['label'],
                 'target_date' => $stageInfo['target_date'] ? Carbon::parse($stageInfo['target_date'])->format('d M Y') : '-',
                 'hpl_date' => $rec->estimated_birth_date ? $rec->estimated_birth_date->format('d M Y') : '-',

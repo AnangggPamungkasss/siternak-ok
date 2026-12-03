@@ -46,7 +46,7 @@ Aplikasi sistem informasi berbasis web (**Laravel**) yang dirancang khusus untuk
    - Ekspor data lengkap ke format **Excel / CSV** dengan penamaan file otomatis berdasarkan rentang tanggal.
 
 8. **Antarmuka Modern & Optimalisasi Layar Ponsel (*Mobile UI/UX*)**:
-   - Tampilan responsif dengan Tailwind CSS & Alpine.js, mode Gelap/Terang, tombol aksi adaptif, serta menu drawer terisolasi di root overlay agar tidak menimpa konten ponsel.
+   - Tampilan responsif dengan Vanilla CSS (`public/css/app.css`) & Alpine.js, mode Gelap/Terang, pagination kustom, tombol aksi adaptif, serta menu drawer terisolasi di root overlay agar tidak menimpa konten ponsel.
 
 9. **Cronjob Sesi Login 8 Jam Operator & Notifikasi Peramban Ponsel (HP) Saat Turun Lapangan**:
    - Waktu login **Operator Inseminator** dibatasi maksimal **8 jam kerja** (`480 menit`) melalui *middleware* dan *cronjob* otomatis (`ternak:operator-session-cron`), dilengkapi penghitung waktu mundur (*live countdown* `08:00:00`) di layar HP.
@@ -255,14 +255,16 @@ siternak-ok-laravel/
 │   │   └── ReadyToGiveBirthSeeder.php      # Data uji coba sapi bunting siap melahirkan
 │   └── siternak_ok.sql                     # File dump SQL MySQL terbaru (siap import phpMyAdmin)
 ├── public/
+│   ├── css/app.css                         # Stylesheet utama Vanilla CSS aplikasi
 │   ├── manifest.json                       # Konfigurasi Web App Manifest (PWA Ponsel)
 │   └── sw.js                               # Service Worker untuk Notifikasi Peramban Ponsel
-├── resources/views/                        # Antarmuka Blade UI (Tailwind + Alpine.js)
+├── resources/views/                        # Antarmuka Blade UI (Vanilla CSS + Alpine.js)
 │   ├── auth/login.blade.php                # Form login petugas/admin
 │   ├── calves/                             # Tampilan data anak sapi
 │   ├── cows/                               # Direktori sapi, detail kartu digital & QR code
 │   ├── farmers/                            # Direktori peternak
 │   ├── layouts/app.blade.php               # Layout utama, notifikasi HP, countdown 8 jam & navbar
+│   ├── pagination/                         # Template pagination kustom (default & simple)
 │   ├── regions/index.blade.php             # Manajemen wilayah & modal edit
 │   ├── reports/                            # Leaderboard & rekapan kelahiran
 │   ├── straws/index.blade.php              # Database straw pejantan & modal edit

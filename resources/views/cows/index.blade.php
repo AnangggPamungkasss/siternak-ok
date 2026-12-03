@@ -3,15 +3,15 @@
 @section('title', 'Data Sapi Betina (Akseptor IB)')
 
 @section('content')
-<div class="space-y-6">
+<div class="stack">
 
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 glass-card p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="page-header">
         <div>
-            <h1 class="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <i class="fa-solid fa-cow text-emerald-600 dark:text-emerald-400"></i>
+            <h1 class="page-header-title">
+                <i class="fa-solid fa-cow text-primary" aria-hidden="true"></i>
                 <span>Populasi Sapi Betina {{ auth()->check() && auth()->user()->isOperator() && !auth()->user()->isAdmin() ? 'IB Saya' : '(Akseptor IB)' }}</span>
             </h1>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p class="page-header-sub">
                 @if(auth()->check() && auth()->user()->isOperator() && !auth()->user()->isAdmin())
                     Menampilkan seluruh sapi betina yang pernah Anda inseminasi (lintas kabupaten).
                 @else
@@ -21,20 +21,21 @@
         </div>
 
         @if(auth()->check() && auth()->user()->canOperate())
-        <a href="{{ route('cows.create') }}" class="min-h-[40px] px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl transition flex items-center gap-2 shrink-0 whitespace-nowrap">
-            <i class="fa-solid fa-plus"></i>
-            <span>{{ auth()->user()->isAdmin() ? 'Input IB Susulan' : 'Input Laporan IB' }}</span>
-        </a>
+        <div class="page-header-actions">
+            <a href="{{ route('cows.create') }}" class="btn btn-primary">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                <span>{{ auth()->user()->isAdmin() ? 'Input IB Susulan' : 'Input Laporan IB' }}</span>
+            </a>
+        </div>
         @endif
     </div>
 
-    <div class="glass-card p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <form method="GET" action="{{ route('cows.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-            <input type="text" name="search" value="{{ $search }}" placeholder="Cari NIK Sapi, Nama Sapi, Pemilik..."
-                class="w-full min-h-[38px] px-3.5 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white">
+    <div class="card card-pad">
+        <form method="GET" action="{{ route('cows.index') }}" class="form-grid-5">
+            <input type="text" name="search" value="{{ $search }}" placeholder="Cari NIK Sapi, Nama Sapi, Pemilik..." class="form-control">
 
             @if(!auth()->check() || !auth()->user()->isAdminKabupaten())
-                <select name="regency_id" class="w-full min-h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white">
+                <select name="regency_id" class="form-select">
                     <option value="">-- Semua Kabupaten/Kota --</option>
                     @foreach($regencies as $reg)
                         <option value="{{ $reg->id }}" {{ $regencyId == $reg->id ? 'selected' : '' }}>{{ $reg->name }}</option>
@@ -42,144 +43,182 @@
                 </select>
             @endif
 
-            <select name="breed" class="w-full min-h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white">
+            <select name="breed" class="form-select">
                 <option value="">-- Semua Jenis Sapi --</option>
                 @foreach($breeds as $b)
                     <option value="{{ $b }}" {{ $breedFilter == $b ? 'selected' : '' }}>{{ $b }}</option>
                 @endforeach
             </select>
 
-            <select name="nik_status" class="w-full min-h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white">
+            <select name="nik_status" class="form-select">
                 <option value="">-- Status NIK Pemilik --</option>
                 <option value="with_nik" {{ $nikStatus === 'with_nik' ? 'selected' : '' }}>Pemilik Ada NIK</option>
                 <option value="without_nik" {{ $nikStatus === 'without_nik' ? 'selected' : '' }}>Pemilik Tanpa NIK</option>
             </select>
 
-            <div class="flex items-center gap-2">
-                <button type="submit" class="flex-1 min-h-[38px] px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-xl font-bold transition">Filter</button>
-                <a href="{{ route('cows.index') }}" class="min-h-[38px] px-3 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl flex items-center justify-center" title="Reset">
-                    <i class="fa-solid fa-rotate-left"></i>
+            <div class="flex-row">
+                <button type="submit" class="btn btn-primary flex-1">Filter</button>
+                <a href="{{ route('cows.index') }}" class="btn btn-secondary" title="Reset Filter">
+                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
                 </a>
             </div>
         </form>
     </div>
 
-    <div class="glass-card rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm">
-        {{-- Mobile Cards --}}
-        <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+    <div class="card">
+        {{-- Tampilan Mobile --}}
+        <div class="mobile-list">
             @forelse($cows as $cow)
             @php
                 $badgeClass = match($cow->current_status) {
-                    'Bunting', 'Bunting (PKB 90 Hari)' => 'bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700',
-                    'Pasca IB' => 'bg-sky-50 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-700',
-                    'Siap Melahirkan', 'Mendekati Melahirkan' => 'bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-700',
-                    'Pasca Melahirkan' => 'bg-teal-50 dark:bg-teal-950 text-teal-800 dark:text-teal-300 border-teal-200 dark:border-teal-700',
-                    default => 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700',
+                    'Bunting', 'Bunting (PKB 90 Hari)' => 'badge-success',
+                    'Pasca IB' => 'badge-info',
+                    'Siap Melahirkan', 'Mendekati Melahirkan' => 'badge-warning',
+                    'Pasca Melahirkan' => 'badge-teal',
+                    default => 'badge-neutral',
                 };
             @endphp
-            <div class="p-4 space-y-2.5">
-                <div class="flex items-start justify-between gap-2">
-                    <span class="font-mono text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-slate-950 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-slate-800 font-bold tabular-nums break-all">
-                        {{ $cow->cow_nik }}
-                    </span>
-                    <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase border shrink-0 {{ $badgeClass }}">
-                        {{ $cow->current_status }}
-                    </span>
-                </div>
+            <div class="mobile-row stack-sm">
+                <div class="mobile-row-top">
+                    <div class="mobile-row-left">
+                        <div class="action-menu" data-action-menu>
+                            <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Aksi sapi {{ $cow->name ?? $cow->cow_nik }}">
+                                <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                            </button>
+                            <div class="action-popover" role="menu">
+                                <a href="{{ route('cows.show', $cow->id) }}" class="action-item action-item-primary" role="menuitem">
+                                    <i class="fa-solid fa-eye" aria-hidden="true"></i> Detail Sapi
+                                </a>
+                                @if(auth()->check() && auth()->user()->canOperate())
+                                    @if($cow->canReceiveNextIb())
+                                        <a href="{{ route('cows.create', ['cow_id' => $cow->id]) }}" class="action-item action-item-info" role="menuitem">
+                                            <i class="fa-solid fa-repeat" aria-hidden="true"></i> + IB ke-{{ $cow->getNextIbNumber() }}
+                                        </a>
+                                    @endif
+                                    <a href="{{ route('cows.edit', $cow->id) }}" class="action-item action-item-warning" role="menuitem">
+                                        <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Data
+                                    </a>
+                                    <div class="action-divider"></div>
+                                    <form action="{{ route('cows.destroy', $cow->id) }}" method="POST" onsubmit="return confirm('Hapus data sapi ini?')">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="action-item action-item-danger" role="menuitem">
+                                            <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus Sapi
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
 
-                <div>
-                    <a href="{{ route('cows.show', $cow->id) }}" class="font-extrabold text-sm text-slate-900 dark:text-white hover:text-emerald-700 block">
-                        {{ $cow->name ?? 'Sapi ' . $cow->cow_nik }}
-                        <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">({{ $cow->breed }})</span>
-                    </a>
-                    <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                        Pemilik: <strong class="text-slate-900 dark:text-white">{{ $cow->farmer->name ?? '-' }}</strong>
-                        @if($cow->farmer && !$cow->farmer->nik)
-                            <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[9px] font-bold">Tanpa NIK</span>
-                        @endif
-                    </p>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {{ $cow->regency->name ?? '-' }} &bull; Kec. {{ $cow->district->name ?? '-' }} · Total IB: {{ $cow->pregnancyRecords->count() }}x
-                    </p>
-                </div>
-
-                <div class="flex items-center gap-2 pt-1">
-                    <a href="{{ route('cows.show', $cow->id) }}" class="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-xl text-xs font-bold border border-slate-300 dark:border-slate-700">
-                        <i class="fa-solid fa-eye text-emerald-600"></i> Detail
-                    </a>
-                    @if(auth()->check() && auth()->user()->canOperate() && $cow->canReceiveNextIb())
-                        <a href="{{ route('cows.create', ['cow_id' => $cow->id]) }}" class="min-h-[38px] inline-flex items-center justify-center gap-1 px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-extrabold">
-                            + IB ke-{{ $cow->getNextIbNumber() }}
-                        </a>
-                    @endif
+                        <div class="min-w-0 flex-1">
+                            <span class="code-chip">{{ $cow->cow_nik }}</span>
+                            <div style="margin-top: 5px;">
+                                <a href="{{ route('cows.show', $cow->id) }}" class="fw-bold">
+                                    {{ $cow->name ?? 'Sapi ' . $cow->cow_nik }}
+                                    <span class="text-primary text-xs">({{ $cow->breed }})</span>
+                                </a>
+                            </div>
+                            <p class="text-xs text-muted" style="margin-top: 2px;">
+                                Pemilik: <strong style="color: var(--text);">{{ $cow->farmer->name ?? '-' }}</strong>
+                                @if($cow->farmer && !$cow->farmer->nik)
+                                    <span class="badge badge-warning">Tanpa NIK</span>
+                                @endif
+                            </p>
+                            <p class="text-xs text-muted" style="margin-top: 2px;">
+                                {{ $cow->regency->name ?? '-' }} &bull; Kec. {{ $cow->district->name ?? '-' }} &middot; Total IB: {{ $cow->pregnancyRecords->count() }}x
+                            </p>
+                        </div>
+                    </div>
+                    <span class="badge {{ $badgeClass }}">{{ $cow->current_status }}</span>
                 </div>
             </div>
             @empty
-            <div class="px-6 py-10 text-center text-slate-500 text-xs">Belum ada data sapi betina sesuai filter.</div>
+            <div class="card-pad text-center text-muted text-xs">Belum ada data sapi betina sesuai filter.</div>
             @endforelse
         </div>
 
-        {{-- Desktop Table --}}
-        <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left text-xs text-slate-800 dark:text-slate-300 border-collapse">
-                <thead class="bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300 font-extrabold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+        {{-- Tabel Desktop (Kolom Aksi di Kiri dengan Menu Titik 3) --}}
+        <div class="desktop-table table-wrap">
+            <table class="data-table">
+                <thead>
                     <tr>
-                        <th class="px-4 py-3.5 whitespace-nowrap">NIK Sapi &amp; Nama</th>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Jenis / Ras</th>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Pemilik &amp; Status NIK</th>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Wilayah</th>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Riwayat IB &amp; Status</th>
-                        <th class="px-4 py-3.5 text-right whitespace-nowrap">Aksi</th>
+                        <th class="col-action">Aksi</th>
+                        <th>NIK Sapi &amp; Nama</th>
+                        <th>Jenis / Ras</th>
+                        <th>Pemilik &amp; Status NIK</th>
+                        <th>Wilayah</th>
+                        <th>Riwayat IB &amp; Status</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                <tbody>
                     @forelse($cows as $cow)
-                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
-                        <td class="px-4 py-3.5">
-                            <a href="{{ route('cows.show', $cow->id) }}" class="font-bold text-slate-900 dark:text-white hover:text-emerald-700 text-xs block">
+                    @php
+                        $badgeClass = match($cow->current_status) {
+                            'Bunting', 'Bunting (PKB 90 Hari)' => 'badge-success',
+                            'Pasca IB' => 'badge-info',
+                            'Siap Melahirkan', 'Mendekati Melahirkan' => 'badge-warning',
+                            'Pasca Melahirkan' => 'badge-teal',
+                            default => 'badge-neutral',
+                        };
+                    @endphp
+                    <tr>
+                        <td class="col-action">
+                            <div class="action-menu" data-action-menu>
+                                <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Menu aksi {{ $cow->name ?? $cow->cow_nik }}">
+                                    <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                                </button>
+                                <div class="action-popover" role="menu">
+                                    <a href="{{ route('cows.show', $cow->id) }}" class="action-item action-item-primary" role="menuitem">
+                                        <i class="fa-solid fa-eye" aria-hidden="true"></i> Detail Sapi
+                                    </a>
+                                    @if(auth()->check() && auth()->user()->canOperate())
+                                        @if($cow->canReceiveNextIb())
+                                            <a href="{{ route('cows.create', ['cow_id' => $cow->id]) }}" class="action-item action-item-info" role="menuitem">
+                                                <i class="fa-solid fa-repeat" aria-hidden="true"></i> + IB ke-{{ $cow->getNextIbNumber() }}
+                                            </a>
+                                        @endif
+                                        <a href="{{ route('cows.edit', $cow->id) }}" class="action-item action-item-warning" role="menuitem">
+                                            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Data
+                                        </a>
+                                        <div class="action-divider"></div>
+                                        <form action="{{ route('cows.destroy', $cow->id) }}" method="POST" onsubmit="return confirm('Hapus data sapi ini?')">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="action-item action-item-danger" role="menuitem">
+                                                <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus Sapi
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <a href="{{ route('cows.show', $cow->id) }}" class="fw-bold" style="display:block;">
                                 {{ $cow->name ?? 'Sapi ' . $cow->cow_nik }}
                             </a>
-                            <span class="font-mono text-[11px] text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-slate-950 px-2 py-0.5 rounded border border-emerald-200 dark:border-slate-800 mt-1 inline-block font-semibold tabular-nums">
-                                {{ $cow->cow_nik }}
-                            </span>
+                            <span class="code-chip" style="margin-top: 3px;">{{ $cow->cow_nik }}</span>
                         </td>
-                        <td class="px-4 py-3.5 text-slate-700 dark:text-slate-300 font-semibold">{{ $cow->breed }}</td>
-                        <td class="px-4 py-3.5">
-                            <p class="font-bold text-slate-900 dark:text-white">{{ $cow->farmer->name ?? '-' }}</p>
+                        <td class="fw-600">{{ $cow->breed }}</td>
+                        <td>
+                            <div class="fw-bold">{{ $cow->farmer->name ?? '-' }}</div>
                             @if($cow->farmer && $cow->farmer->nik)
                                 @if(auth()->check() && !auth()->user()->isGuest())
-                                    <p class="text-[10px] text-slate-500 font-mono tabular-nums">NIK: {{ $cow->farmer->nik }}</p>
+                                    <div class="text-xs text-muted font-mono tabular-nums">NIK: {{ $cow->farmer->nik }}</div>
                                 @endif
                             @else
-                                <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold">Tanpa NIK</span>
+                                <span class="badge badge-warning" style="margin-top: 2px;">Tanpa NIK</span>
                             @endif
                         </td>
-                        <td class="px-4 py-3.5 text-slate-600 dark:text-slate-400">
-                            <strong class="text-slate-800 dark:text-slate-300">{{ $cow->regency->name ?? '-' }}</strong>
-                            <span class="block text-[10px]">Kec. {{ $cow->district->name ?? '-' }}, {{ ($cow->regency && str_contains(strtolower($cow->regency->name), 'kota')) ? 'Kel.' : 'Desa' }} {{ $cow->village->name ?? '-' }}</span>
+                        <td class="text-muted">
+                            <strong style="color: var(--text);">{{ $cow->regency->name ?? '-' }}</strong>
+                            <div class="text-xs">Kec. {{ $cow->district->name ?? '-' }}, {{ ($cow->regency && str_contains(strtolower($cow->regency->name), 'kota')) ? 'Kel.' : 'Desa' }} {{ $cow->village->name ?? '-' }}</div>
                         </td>
-                        <td class="px-4 py-3.5">
-                            <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold mr-1">{{ $cow->pregnancyRecords->count() }}x IB</span>
-                            <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold uppercase border bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700">
-                                {{ $cow->current_status }}
-                            </span>
-                        </td>
-                        <td class="px-4 py-3.5 text-right whitespace-nowrap">
-                            <div class="inline-flex items-center gap-1.5">
-                                @if(auth()->check() && auth()->user()->canOperate() && $cow->canReceiveNextIb())
-                                    <a href="{{ route('cows.create', ['cow_id' => $cow->id]) }}" class="min-h-[32px] px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-extrabold inline-flex items-center">
-                                        + IB ke-{{ $cow->getNextIbNumber() }}
-                                    </a>
-                                @endif
-                                <a href="{{ route('cows.show', $cow->id) }}" class="min-h-[32px] px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded-lg text-[11px] font-semibold border border-slate-300 dark:border-slate-700 inline-flex items-center">
-                                    Detail
-                                </a>
-                            </div>
+                        <td>
+                            <span class="badge badge-neutral" style="margin-right: 4px;">{{ $cow->pregnancyRecords->count() }}x IB</span>
+                            <span class="badge {{ $badgeClass }}">{{ $cow->current_status }}</span>
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-6 py-8 text-center text-slate-500">Belum ada data sapi betina sesuai filter.</td>
+                        <td colspan="6" class="text-center text-muted" style="padding: 28px;">Belum ada data sapi betina sesuai filter.</td>
                     </tr>
                     @endforelse
                 </tbody>
@@ -187,9 +226,7 @@
         </div>
 
         @if($cows->hasPages())
-            <div class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
-                {{ $cows->links() }}
-            </div>
+            {{ $cows->links() }}
         @endif
     </div>
 

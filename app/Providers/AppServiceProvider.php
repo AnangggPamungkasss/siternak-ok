@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\PregnancyRecord;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -18,6 +19,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Paginator::defaultView('pagination.default');
+        Paginator::defaultSimpleView('pagination.simple-default');
+
         if (
             request()->isSecure() ||
             request()->header('X-Forwarded-Proto') === 'https' ||

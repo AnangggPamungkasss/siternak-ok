@@ -3,61 +3,73 @@
 @section('title', 'Data Kebuntingan Sapi Aktif')
 
 @section('content')
-<div class="space-y-6">
+<div class="stack">
 
-    {{-- Header & Tombol Ekspor Excel --}}
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 glass-card p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="page-header">
         <div>
-            <h1 class="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                <i class="fa-solid fa-heart-pulse text-emerald-600 dark:text-emerald-400"></i>
+            <h1 class="page-header-title">
+                <i class="fa-solid fa-heart-pulse text-primary" aria-hidden="true"></i>
                 <span>Data Kebuntingan Sapi Aktif</span>
             </h1>
-            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p class="page-header-sub">
                 Daftar khusus sapi betina yang sedang bunting, dilengkapi umur kebuntingan otomatis (bulan) dari Tanggal Inseminasi, identitas pejantan, dan filter pemilik tanpa NIK.
             </p>
         </div>
 
-        <a href="{{ route('pregnancies.excel', request()->query()) }}"
-           class="min-h-[40px] px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl transition flex items-center gap-2 shrink-0 whitespace-nowrap">
-            <i class="fa-solid fa-file-excel"></i>
-            <span>Ekspor Excel (.xlsx)</span>
-        </a>
+        <div class="page-header-actions">
+            <a href="{{ route('pregnancies.excel', request()->query()) }}" class="btn btn-primary">
+                <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
+                <span>Ekspor Excel (.xlsx)</span>
+            </a>
+        </div>
     </div>
 
     {{-- Ringkasan Angka Kebuntingan --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 tabular-nums">
-        <div class="glass-card p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
-            <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">Total Sapi Bunting</p>
-            <p class="text-2xl font-black text-emerald-700 dark:text-emerald-400 mt-1">{{ number_format($totalBunting) }}</p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Sedang dalam siklus kebuntingan</p>
+    <div class="grid-4 tabular-nums">
+        <div class="stat-card">
+            <div>
+                <span class="stat-label">Total Sapi Bunting</span>
+                <div class="stat-value text-primary">{{ number_format($totalBunting) }}</div>
+                <div class="stat-sub">Sedang dalam siklus kebuntingan</div>
+            </div>
+            <div class="stat-icon"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i></div>
         </div>
-        <div class="glass-card p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
-            <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">Menunggu PKB 90 Hr</p>
-            <p class="text-2xl font-black text-sky-700 dark:text-sky-400 mt-1">{{ number_format($totalTahapPkb90) }}</p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Tahap 1 &rarr; Tahap 2 (3 Bulan)</p>
+        <div class="stat-card">
+            <div>
+                <span class="stat-label">Menunggu PKB 90 Hr</span>
+                <div class="stat-value text-info">{{ number_format($totalTahapPkb90) }}</div>
+                <div class="stat-sub">Tahap 1 &rarr; Tahap 2 (3 Bulan)</div>
+            </div>
+            <div class="stat-icon" style="color: var(--info);"><i class="fa-solid fa-clock" aria-hidden="true"></i></div>
         </div>
-        <div class="glass-card p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
-            <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">Bunting Terkonfirmasi</p>
-            <p class="text-2xl font-black text-teal-700 dark:text-teal-400 mt-1">{{ number_format($totalTerkonfirmasi) }}</p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Lulus PKB 90 Hari</p>
+        <div class="stat-card">
+            <div>
+                <span class="stat-label">Bunting Terkonfirmasi</span>
+                <div class="stat-value text-teal">{{ number_format($totalTerkonfirmasi) }}</div>
+                <div class="stat-sub">Lulus PKB 90 Hari</div>
+            </div>
+            <div class="stat-icon" style="color: var(--teal);"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></div>
         </div>
-        <div class="glass-card p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
-            <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase">Bulan ke-9 (Lahir)</p>
-            <p class="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">{{ number_format($totalBulan9) }}</p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Tahap 3 Konfirmasi Kelahiran</p>
+        <div class="stat-card">
+            <div>
+                <span class="stat-label">Bulan ke-9 (Lahir)</span>
+                <div class="stat-value text-warning">{{ number_format($totalBulan9) }}</div>
+                <div class="stat-sub">Tahap 3 Konfirmasi Kelahiran</div>
+            </div>
+            <div class="stat-icon" style="color: var(--warning);"><i class="fa-solid fa-baby-carriage" aria-hidden="true"></i></div>
         </div>
     </div>
 
     {{-- Rincian Per Rumpun Pejantan / Ras --}}
     @if($breedSummary->count() > 0)
-    <div class="glass-card p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
-        <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2">
+    <div class="card card-pad stack-xs">
+        <div class="text-xs fw-bold text-muted" style="text-transform: uppercase;">
             Sebaran Rumpun / Ras Sapi Bunting Aktif
-        </p>
-        <div class="flex flex-wrap gap-2 tabular-nums">
+        </div>
+        <div class="flex-row flex-wrap tabular-nums">
             @foreach($breedSummary as $breedName => $count)
-                <span class="px-3 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-900 dark:text-emerald-300">
-                    {{ $breedName }}: <strong class="font-black">{{ $count }}</strong> ekor
+                <span class="badge badge-success">
+                    {{ $breedName }}: <strong>{{ $count }}</strong> ekor
                 </span>
             @endforeach
         </div>
@@ -65,13 +77,12 @@
     @endif
 
     {{-- Filter Data Kebuntingan --}}
-    <div class="glass-card p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
-        <form action="{{ route('pregnancies.index') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama sapi, NIK, kode bull, pemilik..."
-                class="w-full min-h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+    <div class="card card-pad">
+        <form action="{{ route('pregnancies.index') }}" method="GET" class="form-grid">
+            <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama sapi, NIK, kode bull, pemilik..." class="form-control">
 
             @if(!auth()->check() || !auth()->user()->isAdminKabupaten())
-                <select name="regency_id" class="w-full min-h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+                <select name="regency_id" class="form-select">
                     <option value="">-- Semua Kabupaten/Kota --</option>
                     @foreach($regencies as $reg)
                         <option value="{{ $reg->id }}" {{ $regencyId == $reg->id ? 'selected' : '' }}>{{ $reg->name }}</option>
@@ -80,7 +91,7 @@
             @endif
 
             @if(!auth()->check() || !(auth()->user()->isOperator() && !auth()->user()->isAdmin()))
-                <select name="officer_name" class="w-full min-h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+                <select name="officer_name" class="form-select">
                     <option value="">-- Semua Inseminator --</option>
                     @foreach($officers as $off)
                         <option value="{{ $off }}" {{ $officerName == $off ? 'selected' : '' }}>{{ $off }}</option>
@@ -88,162 +99,185 @@
                 </select>
             @endif
 
-            <select name="breed" class="w-full min-h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+            <select name="breed" class="form-select">
                 <option value="">-- Semua Rumpun / Ras --</option>
                 @foreach($breeds as $b)
                     <option value="{{ $b }}" {{ $breedFilter == $b ? 'selected' : '' }}>{{ $b }}</option>
                 @endforeach
             </select>
 
-            <select name="nik_status" class="w-full min-h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white">
+            <select name="nik_status" class="form-select">
                 <option value="">-- Status NIK Pemilik (Semua) --</option>
                 <option value="with_nik" {{ $nikStatus === 'with_nik' ? 'selected' : '' }}>Pemilik Memiliki NIK</option>
                 <option value="without_nik" {{ $nikStatus === 'without_nik' ? 'selected' : '' }}>Pemilik Tanpa NIK</option>
             </select>
 
-            <input type="date" name="start_date" value="{{ $startDate }}" title="Dari Tanggal Inseminasi"
-                class="w-full min-h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white tabular-nums">
+            <input type="date" name="start_date" value="{{ $startDate }}" title="Dari Tanggal Inseminasi" class="form-control tabular-nums">
+            <input type="date" name="end_date" value="{{ $endDate }}" title="Sampai Tanggal Inseminasi" class="form-control tabular-nums">
 
-            <input type="date" name="end_date" value="{{ $endDate }}" title="Sampai Tanggal Inseminasi"
-                class="w-full min-h-[38px] px-3 py-2 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white tabular-nums">
-
-            <div class="flex items-center gap-2">
-                <button type="submit" class="flex-1 min-h-[38px] px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-xl transition">
-                    Terapkan Filter
-                </button>
-                <a href="{{ route('pregnancies.index') }}" class="min-h-[38px] px-3 py-2 bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl flex items-center justify-center" title="Reset Filter">
-                    <i class="fa-solid fa-rotate-left"></i>
+            <div class="flex-row">
+                <button type="submit" class="btn btn-primary flex-1">Terapkan Filter</button>
+                <a href="{{ route('pregnancies.index') }}" class="btn btn-secondary" title="Reset Filter">
+                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
                 </a>
             </div>
         </form>
     </div>
 
-    {{-- Daftar Data Kebuntingan (Mobile Cards + Desktop Table) --}}
-    <div class="glass-card rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm">
-        {{-- Mobile Cards --}}
-        <div class="md:hidden divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+    <div class="card">
+        {{-- Tampilan Mobile --}}
+        <div class="mobile-list">
             @forelse($pregnancies as $rec)
                 @php $cow = $rec->cow; $farmer = $cow?->farmer; @endphp
-                <div class="p-4 space-y-2.5">
-                    <div class="flex items-start justify-between gap-2">
-                        <div class="min-w-0">
-                            <span class="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 font-extrabold text-[10px] border border-emerald-200 dark:border-emerald-800">
-                                Umur: {{ $rec->pregnancy_age_label }}
-                            </span>
-                            <span class="ml-1 font-mono text-[10px] text-slate-500">IB ke-{{ $rec->ib_ke ?? 1 }}</span>
-                            <h3 class="font-extrabold text-sm text-slate-900 dark:text-white mt-1 truncate">
-                                {{ $cow->name }} <span class="font-normal text-xs text-slate-500">({{ $cow->breed }})</span>
-                            </h3>
-                            <p class="text-[11px] text-slate-600 dark:text-slate-400">
-                                Pemilik: <strong class="text-slate-800 dark:text-slate-200">{{ $farmer->name ?? '-' }}</strong>
-                                @if(!$farmer?->nik)
-                                    <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[9px] font-bold">Tanpa NIK</span>
-                                @endif
-                            </p>
+                <div class="mobile-row stack-sm">
+                    <div class="mobile-row-top">
+                        <div class="mobile-row-left">
+                            <div class="action-menu" data-action-menu>
+                                <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Aksi {{ $cow->name }}">
+                                    <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                                </button>
+                                <div class="action-popover" role="menu">
+                                    <a href="{{ route('cows.show', $cow->id) }}" class="action-item action-item-primary" role="menuitem">
+                                        <i class="fa-solid fa-eye" aria-hidden="true"></i> Detail Sapi
+                                    </a>
+                                    <a href="{{ $rec->getGoogleCalendarUrl() }}" target="_blank" rel="noopener noreferrer" class="action-item action-item-info" role="menuitem">
+                                        <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> + Google Calendar
+                                    </a>
+                                    @if(auth()->check() && auth()->user()->canOperate())
+                                        <div class="action-divider"></div>
+                                        <form action="{{ route('pregnancy.update-status', $rec->id) }}" method="POST" onsubmit="return confirm('Tandai rekam IB sapi {{ $cow->cow_nik }} GAGAL / KEGUGURAN?')">
+                                            @csrf @method('PUT')
+                                            <input type="hidden" name="action" value="confirm_no">
+                                            <button type="submit" class="action-item action-item-danger" role="menuitem">
+                                                <i class="fa-solid fa-xmark" aria-hidden="true"></i> Tandai Gagal
+                                            </button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <div class="min-w-0 flex-1">
+                                <span class="badge badge-success">Umur: {{ $rec->pregnancy_age_label }}</span>
+                                <span class="font-mono text-xs text-muted" style="margin-left: 4px;">IB ke-{{ $rec->ib_ke ?? 1 }}</span>
+                                <div class="fw-bold" style="margin-top: 4px;">
+                                    {{ $cow->name }} <span class="text-xs text-muted">({{ $cow->breed }})</span>
+                                </div>
+                                <div class="text-xs text-muted">
+                                    Pemilik: <strong style="color: var(--text);">{{ $farmer->name ?? '-' }}</strong>
+                                    @if(!$farmer?->nik)
+                                        <span class="badge badge-warning">Tanpa NIK</span>
+                                    @endif
+                                </div>
+                            </div>
                         </div>
-                        <a href="{{ route('cows.show', $cow->id) }}" class="min-h-[34px] px-3 py-1 bg-emerald-600 text-white font-bold text-[11px] rounded-lg shrink-0 inline-flex items-center">
-                            Detail
-                        </a>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px]">
+                    <div class="grid-2 sub-box text-xs">
                         <div>
-                            <span class="block text-[10px] text-slate-500">Pejantan (Straw)</span>
-                            <strong class="text-slate-900 dark:text-white">{{ $rec->straw_identity_label }}</strong>
+                            <span class="text-muted" style="display:block;">Pejantan (Straw)</span>
+                            <strong>{{ $rec->straw_identity_label }}</strong>
                         </div>
                         <div>
-                            <span class="block text-[10px] text-slate-500">Lokasi</span>
-                            <strong class="text-slate-900 dark:text-white">{{ $cow->regency->name ?? '-' }}</strong>
+                            <span class="text-muted" style="display:block;">Lokasi</span>
+                            <strong>{{ $cow->regency->name ?? '-' }}</strong>
                         </div>
                         <div>
-                            <span class="block text-[10px] text-slate-500">Tgl Inseminasi</span>
-                            <strong class="text-slate-900 dark:text-white tabular-nums">{{ $rec->insemination_date?->format('d M Y') ?? '-' }}</strong>
+                            <span class="text-muted" style="display:block;">Tgl Inseminasi</span>
+                            <strong class="tabular-nums">{{ $rec->insemination_date?->format('d M Y') ?? '-' }}</strong>
                         </div>
                         <div>
-                            <span class="block text-[10px] text-slate-500">Inseminator</span>
-                            <strong class="text-emerald-700 dark:text-emerald-400">{{ $rec->officer_name ?? '-' }}</strong>
+                            <span class="text-muted" style="display:block;">Inseminator</span>
+                            <strong class="text-primary">{{ $rec->officer_name ?? '-' }}</strong>
                         </div>
                     </div>
                 </div>
             @empty
-                <div class="p-8 text-center text-xs text-slate-500">Belum ada data sapi bunting aktif sesuai filter.</div>
+                <div class="card-pad text-center text-xs text-muted">Belum ada data sapi bunting aktif sesuai filter.</div>
             @endforelse
         </div>
 
-        {{-- Desktop Table --}}
-        <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left text-xs text-slate-800 dark:text-slate-300 border-collapse">
-                <thead class="bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-300 font-extrabold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+        {{-- Tabel Desktop (Kolom Aksi di Kiri dengan Titik 3) --}}
+        <div class="desktop-table table-wrap">
+            <table class="data-table">
+                <thead>
                     <tr>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Sapi Betina &amp; IB ke-</th>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Umur Kebuntingan</th>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Identitas Pejantan (Straw)</th>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Pemilik &amp; Status NIK</th>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Lokasi</th>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Inseminator</th>
-                        <th class="px-4 py-3.5 whitespace-nowrap">Status Tahap</th>
-                        <th class="px-4 py-3.5 text-right whitespace-nowrap">Aksi</th>
+                        <th class="col-action">Aksi</th>
+                        <th>Sapi Betina &amp; IB ke-</th>
+                        <th>Umur Kebuntingan</th>
+                        <th>Identitas Pejantan (Straw)</th>
+                        <th>Pemilik &amp; Status NIK</th>
+                        <th>Lokasi</th>
+                        <th>Inseminator</th>
+                        <th>Status Tahap</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                <tbody>
                     @forelse($pregnancies as $rec)
                         @php $cow = $rec->cow; $farmer = $cow?->farmer; $badge = $rec->status_badge; @endphp
-                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-                            <td class="px-4 py-3.5">
-                                <span class="font-extrabold text-slate-900 dark:text-white block">{{ $cow->name }}</span>
-                                <span class="font-mono text-[11px] text-emerald-700 dark:text-emerald-400 tabular-nums">{{ $cow->cow_nik }}</span>
-                                <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">IB ke-{{ $rec->ib_ke ?? 1 }}</span>
+                        <tr>
+                            <td class="col-action">
+                                <div class="action-menu" data-action-menu>
+                                    <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Menu aksi {{ $cow->name }}">
+                                        <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                                    </button>
+                                    <div class="action-popover" role="menu">
+                                        <a href="{{ route('cows.show', $cow->id) }}" class="action-item action-item-primary" role="menuitem">
+                                            <i class="fa-solid fa-eye" aria-hidden="true"></i> Detail Sapi
+                                        </a>
+                                        <a href="{{ $rec->getGoogleCalendarUrl() }}" target="_blank" rel="noopener noreferrer" class="action-item action-item-info" role="menuitem">
+                                            <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> + Google Calendar
+                                        </a>
+                                        @if(auth()->check() && auth()->user()->canOperate())
+                                            <div class="action-divider"></div>
+                                            <form action="{{ route('pregnancy.update-status', $rec->id) }}" method="POST" onsubmit="return confirm('Tandai rekam IB sapi {{ $cow->cow_nik }} GAGAL / KEGUGURAN?')">
+                                                @csrf @method('PUT')
+                                                <input type="hidden" name="action" value="confirm_no">
+                                                <button type="submit" class="action-item action-item-danger" role="menuitem">
+                                                    <i class="fa-solid fa-xmark" aria-hidden="true"></i> Tandai Gagal
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </div>
                             </td>
-                            <td class="px-4 py-3.5 tabular-nums whitespace-nowrap">
-                                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-extrabold">
-                                    {{ $rec->pregnancy_age_label }}
-                                </span>
-                                <span class="block text-[10px] text-slate-500 mt-1">
-                                    IB: {{ $rec->insemination_date?->format('d M Y') ?? '-' }}
-                                </span>
+                            <td>
+                                <div class="fw-bold">{{ $cow->name }}</div>
+                                <span class="font-mono text-xs text-primary tabular-nums">{{ $cow->cow_nik }}</span>
+                                <span class="badge badge-neutral" style="margin-left: 4px;">IB ke-{{ $rec->ib_ke ?? 1 }}</span>
                             </td>
-                            <td class="px-4 py-3.5">
-                                <span class="font-bold text-slate-900 dark:text-white block">{{ $rec->straw_rumpun ?: ($cow->breed ?? '-') }}</span>
-                                <span class="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                            <td class="tabular-nums nowrap">
+                                <span class="badge badge-success">{{ $rec->pregnancy_age_label }}</span>
+                                <div class="text-xs text-muted" style="margin-top: 3px;">IB: {{ $rec->insemination_date?->format('d M Y') ?? '-' }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-bold">{{ $rec->straw_rumpun ?: ($cow->breed ?? '-') }}</div>
+                                <div class="font-mono text-xs text-muted">
                                     Bull: {{ $rec->straw_kode_bull ?: ($rec->semen_code ?: '-') }}
-                                    @if($rec->straw_kode_batch) · Batch: {{ $rec->straw_kode_batch }} @endif
-                                </span>
+                                    @if($rec->straw_kode_batch) &middot; Batch: {{ $rec->straw_kode_batch }} @endif
+                                </div>
                             </td>
-                            <td class="px-4 py-3.5">
-                                <span class="font-bold text-slate-900 dark:text-white block">{{ $farmer->name ?? '-' }}</span>
+                            <td>
+                                <div class="fw-bold">{{ $farmer->name ?? '-' }}</div>
                                 @if($farmer && $farmer->nik)
-                                    <span class="font-mono text-[10px] text-slate-500 tabular-nums">
+                                    <span class="font-mono text-xs text-muted tabular-nums">
                                         {{ (auth()->check() && !auth()->user()->isGuest()) ? $farmer->nik : substr($farmer->nik, 0, 6) . '******' . substr($farmer->nik, -4) }}
                                     </span>
                                 @else
-                                    <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-bold">
-                                        Tanpa NIK
-                                    </span>
+                                    <span class="badge badge-warning" style="margin-top: 2px;">Tanpa NIK</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3.5 text-slate-600 dark:text-slate-400">
-                                <strong class="text-slate-800 dark:text-slate-200 block">{{ $cow->regency->name ?? '-' }}</strong>
-                                <span class="text-[11px]">Kec. {{ $cow->district->name ?? '-' }}, {{ $cow->village->name ?? '-' }}</span>
+                            <td class="text-muted">
+                                <strong style="color: var(--text); display: block;">{{ $cow->regency->name ?? '-' }}</strong>
+                                <span class="text-xs">Kec. {{ $cow->district->name ?? '-' }}, {{ $cow->village->name ?? '-' }}</span>
                             </td>
-                            <td class="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-200">
-                                {{ $rec->officer_name ?? '-' }}
-                            </td>
-                            <td class="px-4 py-3.5">
-                                <span class="inline-block px-2 py-1 rounded-lg text-[10px] font-bold border {{ $badge['bg'] }}">
-                                    {{ $badge['label'] }}
-                                </span>
-                            </td>
-                            <td class="px-4 py-3.5 text-right whitespace-nowrap">
-                                <a href="{{ route('cows.show', $cow->id) }}" class="min-h-[32px] px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-[11px] inline-flex items-center transition">
-                                    Detail
-                                </a>
+                            <td class="fw-600">{{ $rec->officer_name ?? '-' }}</td>
+                            <td>
+                                <span class="badge {{ $badge['bg'] }}">{{ $badge['label'] }}</span>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-8 text-center text-slate-500 dark:text-slate-400">
-                                Belum ada data sapi bunting aktif sesuai filter yang dipilih.
-                            </td>
+                            <td colspan="8" class="text-center text-muted" style="padding: 28px;">Belum ada data sapi bunting aktif sesuai filter yang dipilih.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -251,9 +285,7 @@
         </div>
 
         @if($pregnancies->hasPages())
-            <div class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
-                {{ $pregnancies->links() }}
-            </div>
+            {{ $pregnancies->links() }}
         @endif
     </div>
 

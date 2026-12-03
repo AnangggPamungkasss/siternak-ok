@@ -288,6 +288,10 @@ class CowController extends Controller
                 'notes' => $request->notes ?: 'Pendaftaran sapi betina baru beserta laporan Inseminasi Buatan (IB ke-1).',
             ]);
 
+            if ($user->isOperator() && !$user->isAdmin()) {
+                session()->put('operator_new_ib_record_id', $record->id);
+            }
+
             // Jika input backdate, otomatis sesuaikan tahap berdasarkan tanggal_inseminasi
             $record->checkAndAutoAdvance();
         }
