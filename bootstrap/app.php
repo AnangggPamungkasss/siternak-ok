@@ -23,5 +23,27 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $e, \Illuminate\Http\Request $request) {
+            if ($response->getStatusCode() === 419 && !$request->expectsJson()) {
+                if ($request->is('login')) {
+                    if (\Illuminate\Support\Facades\Auth::check() && !\Illuminate\Support\Facades\Auth::user()->isGuest()) {
+                        return redirect()->route('dashboard');
+                    }
+
+                    return redirect()->route('login')
+                        ->withInput($request->except(['password', '_token']))
+                        ->with('error', 'Sesi halaman login sempat kedaluwarsa. Token keamanan telah diperbarui otomatis, silakan klik masuk kembali.');
+                }
+
+                if ($request->is('logout')) {
+                    return redirect()->route('home');
+                }
+
+                return redirect()->back()
+                    ->withInput($request->except(['password', '_token']))
+                    ->with('error', 'Sesi formulir kedaluwarsa. Halaman telah diperbarui, silakan coba kirim ulang.');
+            }
+
+            return $response;
+        });
     })->create();

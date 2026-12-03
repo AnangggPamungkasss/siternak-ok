@@ -1418,22 +1418,47 @@ a.stat-card:hover {
     gap: 8px;
 }
 
+@keyframes toastSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
 .toast-float {
     position: fixed;
     top: 14px;
     right: 16px;
-    width: 370px;
+    width: 390px;
     max-width: calc(100vw - 24px);
     z-index: 4000;
     background: #1c2128;
     color: #f0f6fc;
     border: 1px solid var(--primary);
+    border-left: 4px solid #2ea043;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-pop);
     padding: 14px;
+    animation: toastSlideIn 0.2s ease-out;
 }
 .toast-float.is-hidden {
     display: none;
+}
+.notif-channel-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: rgba(46, 160, 67, 0.2);
+    color: #7ee787;
+    border: 1px solid rgba(46, 160, 67, 0.45);
 }
 
 /* ==========================================================================
@@ -1602,7 +1627,212 @@ a.page-link:hover {
 }
 .auth-container {
     width: 100%;
-    max-width: 480px;
+    max-width: 540px;
+}
+.auth-role-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+.auth-role-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    width: 100%;
+    min-height: 76px;
+    padding: 10px 11px;
+    text-align: left;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.auth-role-tab:hover {
+    background: var(--bg-muted);
+    border-color: var(--border-strong);
+    color: var(--text);
+}
+.auth-role-tab-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-soft);
+}
+.auth-role-tab-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--text);
+}
+.auth-role-tab-sub {
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: var(--text-muted);
+}
+.auth-role-tab.is-active-primary {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+}
+.auth-role-tab.is-active-primary .auth-role-tab-kicker,
+.auth-role-tab.is-active-primary .auth-role-tab-title {
+    color: var(--primary-text);
+}
+.auth-role-tab.is-active-info {
+    background: var(--info-soft);
+    border-color: var(--info);
+    box-shadow: 0 0 0 1px var(--info);
+}
+.auth-role-tab.is-active-info .auth-role-tab-kicker,
+.auth-role-tab.is-active-info .auth-role-tab-title {
+    color: var(--info-text);
+}
+.auth-role-tab.is-active-warning {
+    background: var(--warning-soft);
+    border-color: var(--warning);
+    box-shadow: 0 0 0 1px var(--warning);
+}
+.auth-role-tab.is-active-warning .auth-role-tab-kicker,
+.auth-role-tab.is-active-warning .auth-role-tab-title {
+    color: var(--warning-text);
+}
+.auth-role-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 9px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    line-height: 1.4;
+}
+.auth-role-banner.is-primary {
+    background: var(--primary-soft);
+    border-color: var(--primary-border);
+    color: var(--primary-text);
+}
+.auth-role-banner.is-info {
+    background: var(--info-soft);
+    border-color: var(--info-border);
+    color: var(--info-text);
+}
+.auth-role-banner.is-warning {
+    background: var(--warning-soft);
+    border-color: var(--warning-border);
+    color: var(--warning-text);
+}
+.auth-role-banner > i {
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+.input-password-wrap > .form-control {
+    padding-right: 38px;
+}
+.password-toggle-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-soft);
+    cursor: pointer;
+}
+.password-toggle-btn:hover {
+    background: var(--bg-muted);
+    color: var(--text);
+}
+.btn-auth-warning {
+    background: #b45309;
+    border-color: #b45309;
+    color: #fff;
+}
+.btn-auth-warning:hover {
+    background: #92400e;
+    border-color: #92400e;
+}
+.dev-quick-box {
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    border: 1px dashed var(--border-strong);
+    background: var(--bg-subtle);
+}
+.dev-quick-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.dev-quick-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+}
+.dev-quick-list.is-single {
+    grid-template-columns: 1fr;
+}
+.dev-quick-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    text-align: left;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+    color: var(--text);
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.dev-quick-btn:hover {
+    background: var(--bg-muted);
+    border-color: var(--primary);
+}
+.dev-quick-btn-name {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+.dev-quick-btn-email {
+    display: block;
+    font-size: 10.5px;
+    color: var(--text-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    word-break: break-all;
+}
+@media (max-width: 480px) {
+    .auth-role-tabs {
+        grid-template-columns: 1fr;
+    }
+    .auth-role-tab {
+        min-height: 54px;
+        padding: 9px 12px;
+    }
+    .dev-quick-list {
+        grid-template-columns: 1fr;
+    }
 }
 .auth-header {
     text-align: center;

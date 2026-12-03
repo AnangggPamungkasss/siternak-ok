@@ -17,7 +17,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=4">
 
     <script>
         (function() {
@@ -35,7 +35,7 @@
 
     <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
 
-    {{-- Toast Notifikasi Peramban --}}
+    {{-- Toast Notifikasi Peramban (Universal: Chrome, Firefox, Opera, Edge, Safari, HP & Laptop) --}}
     <div id="mobile-push-toast" role="status" aria-live="polite" class="toast-float hidden">
         <div class="flex-row" style="align-items: flex-start; gap: 12px;">
             <div class="brand-mark" style="flex-shrink: 0;">
@@ -44,7 +44,7 @@
             <div class="flex-1 min-w-0">
                 <div class="flex-between" style="gap: 6px;">
                     <span class="text-xs fw-bold" style="color: #7ee787; text-transform: uppercase;">
-                        <i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Notifikasi Peramban
+                        <i class="fa-solid fa-bell" aria-hidden="true"></i> Notifikasi SiTernak-OK
                     </span>
                     <button type="button" onclick="window.SiTernakNotifier && window.SiTernakNotifier.hideToast()" aria-label="Tutup notifikasi" class="modal-close" style="color: #9ca3af;">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
@@ -52,12 +52,13 @@
                 </div>
                 <p id="mobile-push-toast-title" class="fw-bold text-sm" style="color: #fff; margin-top: 2px;">SiTernak-OK Gorontalo</p>
                 <p id="mobile-push-toast-body" class="text-xs" style="color: #d1d5db; margin-top: 4px;"></p>
+                <div id="mobile-push-toast-channel" class="notif-channel-pill hidden"></div>
                 <div class="flex-row flex-wrap" style="margin-top: 10px;">
                     <button id="mobile-push-toast-perm-btn" type="button" onclick="window.SiTernakNotifier && window.SiTernakNotifier.requestPermission()" class="btn btn-warning btn-sm hidden">
                         <i class="fa-solid fa-bell" aria-hidden="true"></i>
-                        <span>Izinkan Notifikasi Bar HP</span>
+                        <span>Aktifkan Notifikasi Browser/OS</span>
                     </button>
-                    <a id="mobile-push-toast-link" href="{{ route('dashboard') }}#reminder-section" class="btn btn-primary btn-sm">
+                    <a id="mobile-push-toast-link" href="{{ route('confirmations.index') }}" class="btn btn-primary btn-sm">
                         <i class="fa-solid fa-check-double" aria-hidden="true"></i>
                         <span>Buka &amp; Konfirmasi</span>
                     </a>
@@ -326,12 +327,19 @@
 
                                 <div class="sub-box stack-xs">
                                     <div class="flex-between text-xs">
-                                        <span class="text-muted fw-600">Status Peramban:</span>
-                                        <span id="browser-perm-badge" class="badge badge-success">Mendeteksi...</span>
+                                        <span class="text-muted fw-600">Peramban:</span>
+                                        <strong data-browser-name class="text-primary">Mendeteksi...</strong>
                                     </div>
-                                    <button id="btn-request-perm" type="button" onclick="window.SiTernakNotifier && window.SiTernakNotifier.requestPermission()" class="btn btn-warning btn-sm btn-block">
+                                    <div class="flex-between text-xs">
+                                        <span class="text-muted fw-600">Status Notifikasi:</span>
+                                        <span id="browser-perm-badge" data-browser-perm-badge class="badge badge-info">Mendeteksi...</span>
+                                    </div>
+                                    <p data-browser-perm-hint class="text-xs text-muted" style="line-height: 1.4;">
+                                        Klik tombol di bawah agar pop-up notifikasi tampil di Chrome, Firefox, Opera, Edge, Safari, &amp; HP.
+                                    </p>
+                                    <button id="btn-request-perm" data-btn-request-perm type="button" onclick="window.SiTernakNotifier && window.SiTernakNotifier.requestPermission()" class="btn btn-warning btn-sm btn-block">
                                         <i class="fa-solid fa-bell"></i>
-                                        <span>Aktifkan Izin Notifikasi HP</span>
+                                        <span>Aktifkan Izin Notifikasi Browser</span>
                                     </button>
                                     <button type="button" onclick="window.SiTernakNotifier && window.SiTernakNotifier.testMobileNotification()" class="btn btn-primary btn-sm btn-block">
                                         <i class="fa-solid fa-paper-plane"></i>
@@ -555,41 +563,86 @@
     @if(auth()->check() && !auth()->user()->isGuest())
     <script>
         (function() {
+            const CURRENT_USER_ID = @json(auth()->id());
             const IS_OPERATOR = @json(auth()->user()->isOperator());
             const POLL_URL = @json(route('notifications.poll'));
             const SYNC_CRON_URL = @json(route('notifications.sync-cron'));
             const LOGIN_URL = @json(route('login'));
             const DASHBOARD_REMINDER_URL = @json(route('confirmations.index'));
+            const NOTIF_ICON_URL = '/icon-siternak.png';
             const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
             const INITIAL_REMAINING_SECONDS = @json(auth()->user()->getRemainingSessionSeconds());
             const SERVER_EXPIRES_AT = @json(auth()->user()->getOperatorExpiresAtTimestamp());
             const MAX_OPERATOR_SECONDS = 8 * 3600;
+            const STORAGE_PREFIX = 'siternak_u' + String(CURRENT_USER_ID) + '_';
+            const IS_SECURE_CONTEXT = Boolean(
+                window.isSecureContext ||
+                location.protocol === 'https:' ||
+                location.hostname === 'localhost' ||
+                location.hostname === '127.0.0.1' ||
+                location.hostname === '[::1]'
+            );
+
+            function detectBrowserName() {
+                const ua = navigator.userAgent || '';
+                if (ua.indexOf('OPR/') !== -1 || ua.indexOf('Opera') !== -1) return 'Opera';
+                if (ua.indexOf('Edg/') !== -1 || ua.indexOf('EdgA/') !== -1 || ua.indexOf('EdgiOS/') !== -1) return 'Microsoft Edge';
+                if (ua.indexOf('SamsungBrowser/') !== -1) return 'Samsung Internet';
+                if (ua.indexOf('Firefox/') !== -1 || ua.indexOf('FxiOS/') !== -1) return 'Mozilla Firefox';
+                if (navigator.brave && typeof navigator.brave.isBrave === 'function') return 'Brave';
+                if (ua.indexOf('Chrome/') !== -1 || ua.indexOf('CriOS/') !== -1) return 'Google Chrome';
+                if (ua.indexOf('Safari/') !== -1) return 'Safari';
+                return 'Peramban Web';
+            }
+            const BROWSER_NAME = detectBrowserName();
 
             let clientDeadlineMs = null;
             if (IS_OPERATOR && INITIAL_REMAINING_SECONDS !== null) {
                 const clampedInitialSec = Math.max(0, Math.min(MAX_OPERATOR_SECONDS, Number(INITIAL_REMAINING_SECONDS)));
-                const storedServerExp = sessionStorage.getItem('siternak_operator_server_exp');
-                const storedDeadlineMs = Number(sessionStorage.getItem('siternak_operator_deadline_ms') || 0);
+                const storedServerExp = sessionStorage.getItem(STORAGE_PREFIX + 'operator_server_exp');
+                const storedDeadlineMs = Number(sessionStorage.getItem(STORAGE_PREFIX + 'operator_deadline_ms') || 0);
 
                 if (SERVER_EXPIRES_AT && storedServerExp === String(SERVER_EXPIRES_AT) && storedDeadlineMs > Date.now()) {
                     clientDeadlineMs = storedDeadlineMs;
                 } else {
                     clientDeadlineMs = Date.now() + (clampedInitialSec * 1000);
                     if (SERVER_EXPIRES_AT) {
-                        sessionStorage.setItem('siternak_operator_server_exp', String(SERVER_EXPIRES_AT));
+                        sessionStorage.setItem(STORAGE_PREFIX + 'operator_server_exp', String(SERVER_EXPIRES_AT));
                     }
-                    sessionStorage.setItem('siternak_operator_deadline_ms', String(clientDeadlineMs));
+                    sessionStorage.setItem(STORAGE_PREFIX + 'operator_deadline_ms', String(clientDeadlineMs));
                 }
             }
 
             let latestReminders = [];
             let swRegistration = null;
             let toastTimeout = null;
+            let titleFlashTimer = null;
+            let originalDocTitle = document.title;
             let warned15Min = false;
+            let sharedAudioCtx = null;
 
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('/sw.js?v=3').then(function(reg) {
+            function ensureAudioUnlocked() {
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return null;
+                    if (!sharedAudioCtx) {
+                        sharedAudioCtx = new AudioCtx();
+                    }
+                    if (sharedAudioCtx.state === 'suspended') {
+                        sharedAudioCtx.resume().catch(function() {});
+                    }
+                    return sharedAudioCtx;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            document.addEventListener('pointerdown', ensureAudioUnlocked, { passive: true });
+            document.addEventListener('keydown', ensureAudioUnlocked, { passive: true });
+
+            if ('serviceWorker' in navigator && IS_SECURE_CONTEXT) {
+                navigator.serviceWorker.register('/sw.js?v=4').then(function(reg) {
                     swRegistration = reg;
                 }).catch(function() {});
             }
@@ -597,35 +650,68 @@
             function playMobileAlertFeedback() {
                 try {
                     if ('vibrate' in navigator) {
-                        navigator.vibrate([250, 120, 250, 120, 350]);
+                        navigator.vibrate([220, 100, 220]);
                     }
                 } catch (e) {}
 
                 try {
-                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (AudioCtx) {
-                        const ctx = new AudioCtx();
+                    const ctx = ensureAudioUnlocked();
+                    if (!ctx) return;
+                    const startTone = function() {
+                        const now = ctx.currentTime;
                         const osc = ctx.createOscillator();
                         const gain = ctx.createGain();
                         osc.type = 'sine';
-                        osc.frequency.setValueAtTime(880, ctx.currentTime);
-                        osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.12);
-                        gain.gain.setValueAtTime(0.08, ctx.currentTime);
-                        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+                        osc.frequency.setValueAtTime(880, now);
+                        osc.frequency.setValueAtTime(1174.66, now + 0.12);
+                        gain.gain.setValueAtTime(0.08, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
                         osc.connect(gain);
                         gain.connect(ctx.destination);
-                        osc.start();
-                        osc.stop(ctx.currentTime + 0.35);
+                        osc.start(now);
+                        osc.stop(now + 0.36);
+                    };
+                    if (ctx.state === 'suspended') {
+                        ctx.resume().then(startTone).catch(function() {});
+                    } else {
+                        startTone();
                     }
                 } catch (e) {}
             }
 
-            function showInBrowserToast(title, body, targetUrl) {
+            function flashDocumentTitle(alertTitle) {
+                if (titleFlashTimer) {
+                    clearInterval(titleFlashTimer);
+                    titleFlashTimer = null;
+                }
+                let tick = 0;
+                const prefix = '🔔 ' + (alertTitle || 'Pengingat SiTernak-OK');
+                titleFlashTimer = setInterval(function() {
+                    document.title = (tick % 2 === 0) ? prefix : originalDocTitle;
+                    tick++;
+                    if (tick >= 8 || !document.hidden) {
+                        clearInterval(titleFlashTimer);
+                        titleFlashTimer = null;
+                        document.title = originalDocTitle;
+                    }
+                }, 1100);
+            }
+
+            document.addEventListener('visibilitychange', function() {
+                if (!document.hidden && titleFlashTimer) {
+                    clearInterval(titleFlashTimer);
+                    titleFlashTimer = null;
+                    document.title = originalDocTitle;
+                }
+            });
+
+            function showInBrowserToast(title, body, targetUrl, channelLabel) {
                 const toastEl = document.getElementById('mobile-push-toast');
                 const titleEl = document.getElementById('mobile-push-toast-title');
                 const bodyEl = document.getElementById('mobile-push-toast-body');
                 const linkEl = document.getElementById('mobile-push-toast-link');
                 const permBtnEl = document.getElementById('mobile-push-toast-perm-btn');
+                const channelEl = document.getElementById('mobile-push-toast-channel');
 
                 if (!toastEl || !titleEl || !bodyEl) return;
 
@@ -635,8 +721,17 @@
                     linkEl.setAttribute('href', targetUrl);
                 }
 
+                if (channelEl) {
+                    if (channelLabel) {
+                        channelEl.textContent = channelLabel;
+                        channelEl.classList.remove('hidden');
+                    } else {
+                        channelEl.classList.add('hidden');
+                    }
+                }
+
                 if (permBtnEl) {
-                    if ('Notification' in window && Notification.permission !== 'granted') {
+                    if ('Notification' in window && IS_SECURE_CONTEXT && Notification.permission !== 'granted') {
                         permBtnEl.classList.remove('hidden');
                     } else {
                         permBtnEl.classList.add('hidden');
@@ -647,7 +742,7 @@
                 if (toastTimeout) clearTimeout(toastTimeout);
                 toastTimeout = setTimeout(function() {
                     toastEl.classList.add('hidden');
-                }, 11000);
+                }, 12000);
             }
 
             function hideToast() {
@@ -655,84 +750,163 @@
                 if (toastEl) toastEl.classList.add('hidden');
             }
 
-            function sendNativeSystemNotification(title, body, url, tag) {
-                if (!('Notification' in window) || Notification.permission !== 'granted') {
+            function sendNativeSystemNotification(title, body, url, tag, onResult) {
+                const report = function(status) {
+                    if (typeof onResult === 'function') onResult(status);
+                };
+
+                if (!('Notification' in window)) {
+                    report('unsupported');
+                    return;
+                }
+                if (!IS_SECURE_CONTEXT) {
+                    report('insecure');
+                    return;
+                }
+                if (Notification.permission !== 'granted') {
+                    report(Notification.permission);
                     return;
                 }
 
                 const uniqueTag = tag || ('siternak-' + Date.now());
-                const notifOptions = {
+                const desktopOptions = {
                     body: body,
-                    vibrate: [250, 120, 250, 120, 350],
-                    tag: uniqueTag,
-                    renotify: true,
-                    requireInteraction: false,
-                    data: { url: url }
+                    icon: NOTIF_ICON_URL,
+                    tag: uniqueTag
                 };
 
-                function fallbackWindowNotification() {
-                    try {
-                        const n = new Notification(title, { body: body, tag: uniqueTag });
-                        n.onclick = function() {
-                            window.focus();
-                            window.location.href = url;
-                        };
-                    } catch (err) {}
-                }
+                function fallbackServiceWorkerNotification() {
+                    if (!('serviceWorker' in navigator)) {
+                        report('failed');
+                        return;
+                    }
 
-                if (swRegistration && typeof swRegistration.showNotification === 'function') {
-                    swRegistration.showNotification(title, notifOptions).catch(function() {
-                        fallbackWindowNotification();
-                    });
-                    return;
-                }
-
-                if ('serviceWorker' in navigator) {
-                    navigator.serviceWorker.register('/sw.js?v=3').then(function(reg) {
-                        swRegistration = reg;
-                        if (reg && typeof reg.showNotification === 'function') {
-                            return reg.showNotification(title, notifOptions);
+                    const swPromise = navigator.serviceWorker.getRegistration().then(function(existing) {
+                        if (!existing) {
+                            return navigator.serviceWorker.register('/sw.js?v=4');
                         }
-                        return navigator.serviceWorker.ready.then(function(readyReg) {
-                            swRegistration = readyReg;
-                            return readyReg.showNotification(title, notifOptions);
+                        return existing;
+                    }).then(function() {
+                        return navigator.serviceWorker.ready;
+                    });
+
+                    swPromise.then(function(readyReg) {
+                        swRegistration = readyReg;
+                        const swOptions = {
+                            body: body,
+                            icon: NOTIF_ICON_URL,
+                            badge: NOTIF_ICON_URL,
+                            tag: uniqueTag,
+                            data: { url: url }
+                        };
+                        if ('vibrate' in navigator) {
+                            swOptions.vibrate = [220, 100, 220];
+                        }
+                        return readyReg.showNotification(title, swOptions).then(function() {
+                            report('sent_sw');
                         });
                     }).catch(function() {
-                        fallbackWindowNotification();
+                        report('failed');
                     });
-                } else {
-                    fallbackWindowNotification();
+                }
+
+                // Desktop Chrome, Firefox, Opera, Edge, Brave, Safari -> panggil new Notification() langsung (sinkron & stabil)
+                // Android Chrome / Opera Mobile / Samsung Internet -> otomatis fallback ke ServiceWorker ready.showNotification()
+                try {
+                    const nativeNotif = new Notification(title, desktopOptions);
+                    let errored = false;
+                    nativeNotif.onerror = function() {
+                        if (errored) return;
+                        errored = true;
+                        fallbackServiceWorkerNotification();
+                    };
+                    nativeNotif.onclick = function() {
+                        try { window.focus(); } catch (e) {}
+                        if (url) window.location.href = url;
+                        try { nativeNotif.close(); } catch (e) {}
+                    };
+                    report('sent_native');
+                } catch (err) {
+                    fallbackServiceWorkerNotification();
                 }
             }
 
             function dispatchUniversalNotification(title, body, targetUrl, tag) {
                 const url = targetUrl || DASHBOARD_REMINDER_URL;
                 playMobileAlertFeedback();
-                showInBrowserToast(title, body, url);
-                sendNativeSystemNotification(title, body, url, tag);
+                flashDocumentTitle(title);
+
+                const defaultLabel = ('Notification' in window && IS_SECURE_CONTEXT && Notification.permission === 'granted')
+                    ? ('Pop-up Sistem ' + BROWSER_NAME + ' + In-App Aktif')
+                    : ('Notifikasi Dalam Peramban (' + BROWSER_NAME + ')');
+
+                showInBrowserToast(title, body, url, defaultLabel);
+
+                sendNativeSystemNotification(title, body, url, tag, function(status) {
+                    const channelEl = document.getElementById('mobile-push-toast-channel');
+                    if (!channelEl) return;
+                    if (status === 'sent_native' || status === 'sent_sw') {
+                        channelEl.textContent = 'Terkirim ke Pop-up Sistem (' + BROWSER_NAME + ') & In-App';
+                    } else if (status === 'denied') {
+                        channelEl.textContent = 'In-App Aktif · Pop-up Sistem diblokir di ' + BROWSER_NAME;
+                    } else if (status === 'default') {
+                        channelEl.textContent = 'In-App Aktif · Klik "Aktifkan Notifikasi Browser/OS" untuk pop-up sistem';
+                    } else if (status === 'insecure') {
+                        channelEl.textContent = 'In-App Aktif · Buka lewat localhost / HTTPS untuk pop-up OS';
+                    }
+                });
             }
 
             function updatePermissionUI() {
+                const browserNameEls = document.querySelectorAll('[data-browser-name]');
                 const badges = document.querySelectorAll('#browser-perm-badge, [data-browser-perm-badge]');
+                const hints = document.querySelectorAll('[data-browser-perm-hint]');
                 const requestBtns = document.querySelectorAll('#btn-request-perm, [data-btn-request-perm], #mobile-push-toast-perm-btn');
+
+                browserNameEls.forEach(function(el) {
+                    el.textContent = BROWSER_NAME;
+                });
+
                 const hasNotifApi = ('Notification' in window);
-                const perm = hasNotifApi ? Notification.permission : 'unsupported';
+                const perm = !hasNotifApi
+                    ? 'unsupported'
+                    : (!IS_SECURE_CONTEXT ? 'insecure' : Notification.permission);
 
                 badges.forEach(function(badge) {
                     if (perm === 'granted') {
-                        badge.textContent = 'AKTIF';
+                        badge.textContent = 'AKTIF (OS & BROWSER)';
                         badge.className = 'badge badge-success';
                     } else if (perm === 'denied') {
                         badge.textContent = 'DIBLOKIR BROWSER';
                         badge.className = 'badge badge-danger';
+                    } else if (perm === 'default') {
+                        badge.textContent = 'BELUM DIIZINKAN';
+                        badge.className = 'badge badge-warning';
+                    } else if (perm === 'insecure') {
+                        badge.textContent = 'MODE HTTP (IN-APP)';
+                        badge.className = 'badge badge-info';
                     } else {
-                        badge.textContent = 'SIAP';
+                        badge.textContent = 'MODE IN-APP';
                         badge.className = 'badge badge-info';
                     }
                 });
 
-                requestBtns.forEach(function(btn) {
+                hints.forEach(function(hint) {
                     if (perm === 'granted') {
+                        hint.innerHTML = 'Izin <strong>' + BROWSER_NAME + '</strong> sudah aktif. Jika pop-up Windows belum muncul, cek <em>Settings &rarr; System &rarr; Notifications</em> (pastikan <strong>' + BROWSER_NAME + '</strong> aktif &amp; Do Not Disturb nonaktif).';
+                    } else if (perm === 'denied') {
+                        hint.innerHTML = 'Notifikasi diblokir di <strong>' + BROWSER_NAME + '</strong>. Klik ikon <strong>Gembok / Pengaturan</strong> di samping kiri kolom alamat URL &rarr; ubah <strong>Notifications / Notifikasi</strong> menjadi <strong>Allow / Izinkan</strong>, lalu refresh.';
+                    } else if (perm === 'insecure') {
+                        hint.innerHTML = 'Notifikasi dalam peramban tetap bekerja. Untuk pop-up sistem OS/HP, buka aplikasi melalui <strong>http://127.0.0.1:8000</strong>, <strong>http://localhost:8000</strong>, atau link <strong>HTTPS</strong>.';
+                    } else if (perm === 'unsupported') {
+                        hint.innerHTML = 'Peramban ini menggunakan <strong>Notifikasi Dalam Peramban (In-App + Suara)</strong> secara otomatis.';
+                    } else {
+                        hint.innerHTML = 'Klik <strong>Aktifkan Izin Notifikasi Browser</strong> lalu pilih <em>Allow / Izinkan</em> pada pop-up <strong>' + BROWSER_NAME + '</strong>.';
+                    }
+                });
+
+                requestBtns.forEach(function(btn) {
+                    if (perm === 'granted' || perm === 'unsupported' || perm === 'insecure') {
                         btn.classList.add('hidden');
                     } else {
                         btn.classList.remove('hidden');
@@ -741,29 +915,41 @@
             }
 
             function requestBrowserPermissionInteractive(onDone) {
+                let finished = false;
+                const finish = function(result) {
+                    if (finished) return;
+                    finished = true;
+                    updatePermissionUI();
+                    if (typeof onDone === 'function') onDone(result);
+                };
+
                 if (!('Notification' in window)) {
-                    if (typeof onDone === 'function') onDone('unsupported');
+                    finish('unsupported');
+                    return;
+                }
+                if (!IS_SECURE_CONTEXT) {
+                    finish('insecure');
+                    return;
+                }
+                if (Notification.permission === 'granted' || Notification.permission === 'denied') {
+                    finish(Notification.permission);
                     return;
                 }
 
                 try {
                     const reqResult = Notification.requestPermission(function(cbPerm) {
-                        updatePermissionUI();
-                        if (typeof onDone === 'function' && (!reqResult || typeof reqResult.then !== 'function')) {
-                            onDone(cbPerm);
-                        }
+                        finish(cbPerm);
                     });
 
                     if (reqResult && typeof reqResult.then === 'function') {
                         reqResult.then(function(perm) {
-                            updatePermissionUI();
-                            if (typeof onDone === 'function') onDone(perm);
+                            finish(perm);
                         }).catch(function() {
-                            if (typeof onDone === 'function') onDone(Notification.permission);
+                            finish(Notification.permission);
                         });
                     }
                 } catch (e) {
-                    if (typeof onDone === 'function') onDone(Notification.permission);
+                    finish(Notification.permission);
                 }
             }
 
@@ -772,65 +958,51 @@
                     const first = latestReminders[0];
                     const extra = latestReminders.length > 1 ? ' (+' + (latestReminders.length - 1) + ' sapi lainnya)' : '';
                     return {
-                        title: 'Pengingat Lapangan: ' + latestReminders.length + ' Sapi Butuh Konfirmasi',
-                        body: first.cow_name + ' (' + first.cow_nik + ') masuk tahap ' + first.milestone_label + ' - Peternak: ' + first.farmer_name + extra,
+                        title: 'Pengingat SiTernak-OK: ' + latestReminders.length + ' Sapi Butuh Konfirmasi',
+                        body: first.cow_name + ' (' + first.cow_nik + ') masuk ' + first.milestone_label + ' · Pemilik: ' + first.farmer_name + extra,
                         url: first.action_url || DASHBOARD_REMINDER_URL,
                         tag: 'siternak-test-' + Date.now()
                     };
                 }
                 return {
-                    title: 'Notifikasi Peramban Ponsel SiTernak-OK Aktif',
-                    body: 'Peramban HP Anda siap menerima pengingat konfirmasi kebuntingan sapi selama sesi kerja 8 jam di lapangan.',
+                    title: 'Notifikasi ' + BROWSER_NAME + ' SiTernak-OK Aktif',
+                    body: 'Peramban ' + BROWSER_NAME + ' Anda siap menerima pengingat konfirmasi kebuntingan sapi 3 tahap.',
                     url: DASHBOARD_REMINDER_URL,
                     tag: 'siternak-test-' + Date.now()
                 };
             }
 
+            function handlePermissionOutcome(permission, payload) {
+                if (permission === 'denied') {
+                    dispatchUniversalNotification(
+                        'Izin Notifikasi Diblokir di ' + BROWSER_NAME,
+                        'Klik ikon Gembok/Pengaturan di sebelah kiri alamat URL ' + BROWSER_NAME + ', ubah Notifikasi ke Izinkan (Allow), lalu muat ulang halaman.',
+                        DASHBOARD_REMINDER_URL,
+                        'siternak-perm-denied'
+                    );
+                } else {
+                    dispatchUniversalNotification(payload.title, payload.body, payload.url, payload.tag);
+                }
+            }
+
             function requestPermission() {
+                ensureAudioUnlocked();
+                const payload = buildCurrentTestPayload();
                 requestBrowserPermissionInteractive(function(permission) {
-                    const payload = buildCurrentTestPayload();
-                    if (permission === 'denied') {
-                        dispatchUniversalNotification(
-                            'Izin Notifikasi Sistem Diblokir di Browser',
-                            'Ketuk ikon Gembok/Pengaturan di sebelah alamat URL atas browser HP Anda, lalu ubah Izin Notifikasi menjadi Izinkan (Allow).',
-                            DASHBOARD_REMINDER_URL,
-                            'siternak-perm-denied'
-                        );
-                    } else {
-                        dispatchUniversalNotification(payload.title, payload.body, payload.url, payload.tag);
-                    }
+                    handlePermissionOutcome(permission, payload);
                 });
             }
 
             function testMobileNotification() {
+                ensureAudioUnlocked();
                 const payload = buildCurrentTestPayload();
-                if ('Notification' in window && Notification.permission === 'default') {
+                if ('Notification' in window && IS_SECURE_CONTEXT && Notification.permission === 'default') {
                     requestBrowserPermissionInteractive(function(permission) {
-                        if (permission === 'denied') {
-                            dispatchUniversalNotification(
-                                'Izin Notifikasi Sistem Diblokir di Browser',
-                                'Ketuk ikon Gembok/Pengaturan di sebelah alamat URL atas browser HP Anda, lalu ubah Izin Notifikasi menjadi Izinkan (Allow).',
-                                DASHBOARD_REMINDER_URL,
-                                'siternak-perm-denied'
-                            );
-                        } else {
-                            dispatchUniversalNotification(payload.title, payload.body, payload.url, payload.tag);
-                        }
+                        handlePermissionOutcome(permission, payload);
                     });
                     return;
                 }
-
-                if ('Notification' in window && Notification.permission === 'denied') {
-                    dispatchUniversalNotification(
-                        'Izin Notifikasi Sistem Diblokir di Browser',
-                        'Ketuk ikon Gembok/Pengaturan di sebelah alamat URL atas browser HP Anda, lalu ubah Izin Notifikasi menjadi Izinkan (Allow).',
-                        DASHBOARD_REMINDER_URL,
-                        'siternak-perm-denied'
-                    );
-                    return;
-                }
-
-                dispatchUniversalNotification(payload.title, payload.body, payload.url, payload.tag);
+                handlePermissionOutcome(('Notification' in window && IS_SECURE_CONTEXT) ? Notification.permission : 'inapp', payload);
             }
 
             function renderDropdownReminders(reminders) {
@@ -913,7 +1085,7 @@
                 if (remaining <= 0) {
                     dispatchUniversalNotification(
                         'Batas Waktu Login 8 Jam Berakhir',
-                        'Sesi kerja Inseminator 8 jam telah selesai. Silakan login kembali melalui peramban ponsel Anda.',
+                        'Sesi kerja Inseminator 8 jam telah selesai. Silakan login kembali melalui peramban Anda.',
                         LOGIN_URL,
                         'siternak-session-expired'
                     );
@@ -949,12 +1121,12 @@
                         if (typeof data.session.remaining_seconds === 'number') {
                             const serverRemSec = Math.max(0, Math.min(MAX_OPERATOR_SECONDS, Number(data.session.remaining_seconds)));
                             const newDeadlineMs = Date.now() + (serverRemSec * 1000);
-                            const storedServerExp = sessionStorage.getItem('siternak_operator_server_exp');
+                            const storedServerExp = sessionStorage.getItem(STORAGE_PREFIX + 'operator_server_exp');
 
                             if (!clientDeadlineMs || String(data.session.expires_at_timestamp) !== storedServerExp || Math.abs(newDeadlineMs - clientDeadlineMs) > 5000) {
                                 clientDeadlineMs = newDeadlineMs;
-                                sessionStorage.setItem('siternak_operator_server_exp', String(data.session.expires_at_timestamp));
-                                sessionStorage.setItem('siternak_operator_deadline_ms', String(clientDeadlineMs));
+                                sessionStorage.setItem(STORAGE_PREFIX + 'operator_server_exp', String(data.session.expires_at_timestamp));
+                                sessionStorage.setItem(STORAGE_PREFIX + 'operator_deadline_ms', String(clientDeadlineMs));
                             }
                         }
                         const loginTimeEl = document.getElementById('operator-login-time');
@@ -967,7 +1139,8 @@
                     latestReminders = Array.isArray(data.reminders) ? data.reminders : [];
                     renderDropdownReminders(latestReminders);
 
-                    const reminderStateKey = 'siternak_reminder_stage_state';
+                    const reminderStateKey = STORAGE_PREFIX + 'reminder_stage_state';
+                    const lastNotifiedKey = STORAGE_PREFIX + 'last_notified_at';
                     let previousReminderStates = {};
                     try {
                         previousReminderStates = JSON.parse(sessionStorage.getItem(reminderStateKey) || '{}') || {};
@@ -993,7 +1166,7 @@
                             newlyAddedRecord.action_url || DASHBOARD_REMINDER_URL,
                             'siternak-ib-created-' + newlyAddedRecord.id
                         );
-                        sessionStorage.setItem('siternak_last_notified_at', String(Date.now()));
+                        sessionStorage.setItem(lastNotifiedKey, String(Date.now()));
                     }
 
                     const stageTransitions = newlyDueReminders.filter(function(item) {
@@ -1012,15 +1185,15 @@
                             firstDue.action_url || DASHBOARD_REMINDER_URL,
                             'siternak-stage-due-' + firstDue.id + '-' + firstDue.stage
                         );
-                        sessionStorage.setItem('siternak_last_notified_at', String(Date.now()));
+                        sessionStorage.setItem(lastNotifiedKey, String(Date.now()));
                     }
 
-                    const lastNotifiedAt = Number(sessionStorage.getItem('siternak_last_notified_at') || 0);
+                    const lastNotifiedAt = Number(sessionStorage.getItem(lastNotifiedKey) || 0);
                     const nowMs = Date.now();
                     const shouldAutoNotify = forceNotify || data.just_logged_in || (latestReminders.length > 0 && (nowMs - lastNotifiedAt > 30 * 60 * 1000));
 
                     if (!newlyAddedRecord && stageTransitions.length === 0 && shouldAutoNotify && latestReminders.length > 0) {
-                        sessionStorage.setItem('siternak_last_notified_at', String(nowMs));
+                        sessionStorage.setItem(lastNotifiedKey, String(nowMs));
                         const first = latestReminders[0];
                         const extra = latestReminders.length > 1 ? ' (+' + (latestReminders.length - 1) + ' sapi lainnya)' : '';
                         dispatchUniversalNotification(
@@ -1032,7 +1205,7 @@
                     } else if (data.just_logged_in && IS_OPERATOR) {
                         dispatchUniversalNotification(
                             'Sesi Lapangan 8 Jam Aktif',
-                            'Notifikasi peramban ponsel siap mengirimkan pengingat konfirmasi kebuntingan sapi selama Anda bertugas di lapangan.',
+                            'Notifikasi ' + BROWSER_NAME + ' siap mengirimkan pengingat konfirmasi kebuntingan sapi selama Anda bertugas.',
                             DASHBOARD_REMINDER_URL,
                             'siternak-login-welcome'
                         );
@@ -1042,7 +1215,12 @@
             }
 
             function syncCronAndNotify() {
-                function runSyncFetch() {
+                ensureAudioUnlocked();
+
+                function sendNowAndSync() {
+                    const immediatePayload = buildCurrentTestPayload();
+                    dispatchUniversalNotification(immediatePayload.title, immediatePayload.body, immediatePayload.url, immediatePayload.tag);
+
                     fetch(SYNC_CRON_URL, {
                         method: 'POST',
                         headers: {
@@ -1059,21 +1237,21 @@
                             latestReminders = data.reminders;
                             renderDropdownReminders(latestReminders);
                         }
-                        const payload = buildCurrentTestPayload();
-                        dispatchUniversalNotification(payload.title, payload.body, payload.url, payload.tag);
                     })
-                    .catch(function() {
-                        const payload = buildCurrentTestPayload();
-                        dispatchUniversalNotification(payload.title, payload.body, payload.url, payload.tag);
-                    });
+                    .catch(function() {});
                 }
 
-                if ('Notification' in window && Notification.permission === 'default') {
-                    requestBrowserPermissionInteractive(function() {
-                        runSyncFetch();
+                // Panggil requestPermission secara SINKRON di dalam event klik (syarat wajib Chrome/Firefox/Safari/Opera)
+                if ('Notification' in window && IS_SECURE_CONTEXT && Notification.permission === 'default') {
+                    requestBrowserPermissionInteractive(function(permission) {
+                        if (permission === 'denied') {
+                            handlePermissionOutcome('denied', buildCurrentTestPayload());
+                        } else {
+                            sendNowAndSync();
+                        }
                     });
                 } else {
-                    runSyncFetch();
+                    sendNowAndSync();
                 }
             }
 
@@ -1090,26 +1268,12 @@
             }
 
             document.addEventListener('DOMContentLoaded', function() {
+                originalDocTitle = document.title;
                 if (IS_OPERATOR) {
                     tickOperatorCountdown();
                 }
                 updatePermissionUI();
                 pollServerNotifications(false);
-
-                if ('Notification' in window && Notification.permission === 'default') {
-                    const askOnFirstTap = function() {
-                        document.removeEventListener('click', askOnFirstTap);
-                        if (Notification.permission === 'default') {
-                            requestBrowserPermissionInteractive(function(perm) {
-                                if (perm === 'granted') {
-                                    const payload = buildCurrentTestPayload();
-                                    sendNativeSystemNotification(payload.title, payload.body, payload.url, payload.tag);
-                                }
-                            });
-                        }
-                    };
-                    document.addEventListener('click', askOnFirstTap, { once: true });
-                }
 
                 if (IS_OPERATOR) {
                     setInterval(tickOperatorCountdown, 1000);

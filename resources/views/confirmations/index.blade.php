@@ -290,11 +290,11 @@
         </div>
     @endif
 
-    {{-- Modal Pengaturan Notifikasi Peramban Ponsel --}}
+    {{-- Modal Pengaturan Notifikasi Browser & Ponsel --}}
     <div x-show="showPushModal" x-cloak class="modal-overlay" role="dialog" aria-modal="true">
         <div @click.away="showPushModal = false" class="modal-box">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fa-solid fa-mobile-screen-button text-primary"></i> Pengaturan Notifikasi Peramban HP</h3>
+                <h3 class="modal-title"><i class="fa-solid fa-bell text-primary"></i> Pengaturan Notifikasi Browser &amp; HP</h3>
                 <button @click="showPushModal = false" type="button" class="modal-close" aria-label="Tutup">
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
@@ -302,20 +302,24 @@
             <div class="modal-body stack-sm">
                 <div class="sub-box stack-xs">
                     <div class="flex-between text-xs">
-                        <span class="fw-600 text-muted">Status Peramban:</span>
-                        <span data-browser-perm-badge class="badge badge-success">Mendeteksi...</span>
+                        <span class="fw-600 text-muted">Peramban Terdeteksi:</span>
+                        <strong data-browser-name class="text-primary">Mendeteksi...</strong>
                     </div>
-                    <p class="text-xs text-muted">
-                        <strong>Tips Android (Chrome / Opera):</strong> Jika status <em>Diblokir</em>, ketuk <strong>ikon Perisai / Gembok</strong> di samping kiri alamat URL atas &rarr; <strong>Izin Situs / Site Settings</strong> &rarr; <strong>Notifikasi &rarr; Izinkan</strong>.
+                    <div class="flex-between text-xs">
+                        <span class="fw-600 text-muted">Status Notifikasi:</span>
+                        <span data-browser-perm-badge class="badge badge-info">Mendeteksi...</span>
+                    </div>
+                    <p data-browser-perm-hint class="text-xs text-muted" style="line-height: 1.45;">
+                        Klik <strong>Aktifkan Izin Notifikasi</strong> lalu pilih <em>Izinkan (Allow)</em> pada pop-up browser Anda (Chrome, Firefox, Opera, Edge, Safari).
                     </p>
                 </div>
                 <button data-btn-request-perm type="button" onclick="window.SiTernakNotifier && window.SiTernakNotifier.requestPermission()" class="btn btn-warning btn-block">
                     <i class="fa-solid fa-bell" aria-hidden="true"></i>
-                    <span>Izinkan Notifikasi Bar Sistem HP</span>
+                    <span>Aktifkan Izin Notifikasi Browser / OS</span>
                 </button>
                 <button type="button" @click="showPushModal = false; window.SiTernakNotifier && window.SiTernakNotifier.syncCronAndNotify()" class="btn btn-primary btn-block">
                     <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
-                    <span>Kirim Uji Notifikasi ke HP Sekarang</span>
+                    <span>Kirim Uji Notifikasi Sekarang</span>
                 </button>
             </div>
         </div>

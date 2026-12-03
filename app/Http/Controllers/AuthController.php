@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Models\Cow;
 use App\Models\Calf;
@@ -60,17 +61,52 @@ class AuthController extends Controller
         if (Auth::check() && !Auth::user()->isGuest()) {
             return redirect()->route('dashboard');
         }
-        return view('auth.login');
+
+        return response()
+            ->view('auth.login')
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache')
+            ->header('Expires', 'Sat, 01 Jan 2000 00:00:00 GMT');
     }
 
     public function login(Request $request)
     {
-        $credentials = $request->validate([
+        $validated = $request->validate([
             'email' => 'required|email',
             'password' => 'required',
+            'login_role' => 'nullable|in:admin_provinsi,admin_kabupaten,inseminator',
         ]);
 
+        $credentials = [
+            'email' => $validated['email'],
+            'password' => $validated['password'],
+        ];
+        $loginRole = $validated['login_role'] ?? null;
+
         $candidate = User::where('email', $credentials['email'])->first();
+
+        if ($candidate && Hash::check($credentials['password'], $candidate->password) && $loginRole) {
+            $actualRoleKey = match (true) {
+                $candidate->isAdminProvinsi() => 'admin_provinsi',
+                $candidate->isAdminKabupaten() => 'admin_kabupaten',
+                $candidate->isOperator() => 'inseminator',
+                default => null,
+            };
+
+            if ($actualRoleKey !== $loginRole) {
+                $roleLabels = [
+                    'admin_provinsi' => 'Role 1 · Admin Provinsi',
+                    'admin_kabupaten' => 'Role 2 · Admin Kabupaten/Kota (Recorder Dinas)',
+                    'inseminator' => 'Role 3 · Inseminator (Mobile-First)',
+                ];
+                $actualLabel = $roleLabels[$actualRoleKey] ?? $candidate->getRoleBadgeText();
+
+                return back()->withErrors([
+                    'email' => "Akun ini terdaftar sebagai {$actualLabel}. Silakan pilih pintu login {$actualLabel} di atas.",
+                ])->withInput($request->only('email', 'login_role'));
+            }
+        }
+
         $remember = ($candidate && $candidate->isOperator()) ? false : $request->boolean('remember');
 
         if (Auth::attempt($credentials, $remember)) {
@@ -113,7 +149,7 @@ class AuthController extends Controller
 
         return back()->withErrors([
             'email' => 'Email atau kata sandi tidak cocok.',
-        ])->onlyInput('email');
+        ])->withInput($request->only('email', 'login_role'));
     }
 
     public function guestLogin(Request $request)

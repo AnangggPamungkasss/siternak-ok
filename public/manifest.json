@@ -5,19 +5,14 @@
   "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#0f172a",
-  "theme_color": "#059669",
+  "theme_color": "#157347",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/2395/2395796.png",
+      "src": "/icon-siternak.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
-    },
-    {
-      "src": "https://cdn-icons-png.flaticon.com/512/2395/2395796.png",
-      "sizes": "512x512",
-      "type": "image/png"
     }
   ]
 }

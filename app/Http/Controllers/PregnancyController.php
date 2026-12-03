@@ -166,6 +166,45 @@ class PregnancyController extends Controller
         ]);
     }
 
+    /**
+     * Ekspor Laporan PDF Data Kebuntingan Sapi Aktif mengikuti filter aktif
+     */
+    public function exportPdf(Request $request)
+    {
+        $user = auth()->user();
+        $filters = $this->extractPregnancyFilters($request, $user);
+        $records = $this->buildPregnancyListQuery($filters, $user)
+            ->orderBy('insemination_date', 'asc')
+            ->get();
+
+        $totalBunting = $records->count();
+        $totalTahapPkb90 = $records->where('status', 'Bunting (PKB 90 Hari)')->count();
+        $totalTerkonfirmasi = $records->where('status', 'Siap Melahirkan (245 Hari)')->count();
+        $totalBulan9 = $records->where('status', 'Fase Melahirkan')->count();
+
+        $breedSummary = $records
+            ->groupBy(fn($r) => $r->straw_rumpun ?: ($r->cow->breed ?? 'Lainnya'))
+            ->map(fn($group) => $group->count())
+            ->sortDesc();
+
+        $regencyName = !empty($filters['regencyId'])
+            ? Regency::where('id', $filters['regencyId'])->value('name')
+            : null;
+
+        $isPublic = !auth()->check() || auth()->user()->isGuest();
+
+        return view('pregnancies.pdf', array_merge($filters, compact(
+            'records',
+            'totalBunting',
+            'totalTahapPkb90',
+            'totalTerkonfirmasi',
+            'totalBulan9',
+            'breedSummary',
+            'regencyName',
+            'isPublic'
+        )));
+    }
+
     private function extractPregnancyFilters(Request $request, $user): array
     {
         $regencyId = $request->query('regency_id');

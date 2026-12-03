@@ -131,21 +131,115 @@ class ReportController extends Controller
         $user             = auth()->user();
         $isAdminKabupaten = $user && $user->isAdminKabupaten();
 
-        $regencyId = $request->query('regency_id');
+        $leaderboard = $this->buildInseminatorLeaderboardData($request, $user);
+
+        $regencies = $isAdminKabupaten
+            ? Regency::where('id', $user->regency_id)->get()
+            : Regency::orderBy('name')->get();
+
+        return view('reports.inseminators', array_merge($leaderboard, compact('regencies')));
+    }
+
+    /**
+     * Cetak PDF Khusus Leaderboard Inseminator (Data Pelayanan IB Terbanyak)
+     */
+    public function exportInseminatorsPdf(Request $request)
+    {
+        $user = auth()->user();
+        $leaderboard = $this->buildInseminatorLeaderboardData($request, $user);
+
+        $regencyName = !empty($leaderboard['regencyId'])
+            ? Regency::where('id', $leaderboard['regencyId'])->value('name')
+            : null;
+
+        return view('reports.pdf-inseminators', array_merge($leaderboard, compact('regencyName')));
+    }
+
+    /**
+     * Ekspor Excel (.xlsx) Leaderboard Inseminator (Data Pelayanan IB Terbanyak)
+     */
+    public function exportInseminatorsExcel(Request $request)
+    {
+        $user = auth()->user();
+        $leaderboard = $this->buildInseminatorLeaderboardData($request, $user);
+
+        $regencyName = !empty($leaderboard['regencyId'])
+            ? Regency::where('id', $leaderboard['regencyId'])->value('name')
+            : 'Seluruh Provinsi Gorontalo';
+
+        $rows = [];
+        foreach ($leaderboard['inseminatorRecap'] as $idx => $row) {
+            $statusKinerja = $row->cr >= 60 ? 'Sangat Baik' : ($row->cr >= 40 ? 'Cukup' : 'Perlu Evaluasi');
+            $rows[] = [
+                $idx + 1,
+                $row->officer_name,
+                (int) $row->total_ib,
+                (int) $row->total_bunting,
+                (int) $row->total_melahirkan,
+                (int) $row->total_gagal,
+                $row->cr . '%',
+                $row->cvr . '%',
+                $statusKinerja,
+            ];
+        }
+
+        $rows[] = [
+            '',
+            'TOTAL / RATA-RATA KESELURUHAN',
+            (int) $leaderboard['totalIbAll'],
+            (int) $leaderboard['totalBuntingAll'],
+            (int) $leaderboard['totalMelahirkanAll'],
+            (int) $leaderboard['totalGagalAll'],
+            $leaderboard['avgCr'] . '%',
+            $leaderboard['avgCvr'] . '%',
+            '-',
+        ];
+
+        $filterNotes = array_filter([
+            'Wilayah: ' . $regencyName,
+            $leaderboard['startDate'] ? 'Dari ' . $leaderboard['startDate'] : null,
+            $leaderboard['endDate'] ? 's/d ' . $leaderboard['endDate'] : null,
+            $leaderboard['search'] ? 'Pencarian: ' . $leaderboard['search'] : null,
+        ]);
+
+        $filename = 'Leaderboard_Inseminator_' . date('Ymd_His') . '.xlsx';
+
+        return XlsxExportService::download($filename, [
+            [
+                'title' => 'Leaderboard Inseminator',
+                'subtitle' => 'SiTernak-OK · Peringkat Kinerja Inseminator (Pelayanan IB Terbanyak) | ' . implode(' · ', $filterNotes),
+                'headers' => [
+                    'Peringkat',
+                    'Nama Inseminator / Petugas',
+                    'Total Pelayanan IB',
+                    'Sapi Bunting Positif',
+                    'Pedet Lahir Selesai',
+                    'Tidak Bunting / Gagal',
+                    'Conception Rate (CR %)',
+                    'Calving Rate (CvR %)',
+                    'Status Kinerja',
+                ],
+                'rows' => $rows,
+            ],
+        ]);
+    }
+
+    private function buildInseminatorLeaderboardData(Request $request, $user): array
+    {
+        $isAdminKabupaten = $user && $user->isAdminKabupaten();
+
+        $regencyId = $isAdminKabupaten ? $user->regency_id : $request->query('regency_id');
         $search    = $request->query('search');
         $startDate = $request->query('start_date');
         $endDate   = $request->query('end_date');
-
-        if ($isAdminKabupaten) {
-            $regencyId = $user->regency_id;
-        }
 
         $inseminatorQuery = DB::table('pregnancy_records')
             ->select(
                 'officer_name',
                 DB::raw('COUNT(*) as total_ib'),
                 DB::raw("SUM(CASE WHEN status IN ('Bunting (PKB 90 Hari)', 'Siap Melahirkan (245 Hari)', 'Fase Melahirkan', 'Melahirkan (Selesai)') THEN 1 ELSE 0 END) as total_bunting"),
-                DB::raw("SUM(CASE WHEN status = 'Melahirkan (Selesai)' THEN 1 ELSE 0 END) as total_melahirkan")
+                DB::raw("SUM(CASE WHEN status = 'Melahirkan (Selesai)' THEN 1 ELSE 0 END) as total_melahirkan"),
+                DB::raw("SUM(CASE WHEN status = 'Gagal/Keguguran' THEN 1 ELSE 0 END) as total_gagal")
             )
             ->whereNotNull('officer_name')
             ->where('officer_name', '!=', '')
@@ -176,32 +270,35 @@ class ReportController extends Controller
 
         $inseminatorRecap = $inseminatorQuery->get()->map(function ($row) {
             $row->cr = $row->total_ib > 0 ? round(($row->total_bunting / $row->total_ib) * 100, 1) : 0;
+            $row->cvr = $row->total_bunting > 0 ? round(($row->total_melahirkan / $row->total_bunting) * 100, 1) : 0;
             return $row;
         });
 
         $totalIbAll = $inseminatorRecap->sum('total_ib');
         $totalBuntingAll = $inseminatorRecap->sum('total_bunting');
         $totalMelahirkanAll = $inseminatorRecap->sum('total_melahirkan');
+        $totalGagalAll = $inseminatorRecap->sum('total_gagal');
         $avgCr = $totalIbAll > 0 ? round(($totalBuntingAll / $totalIbAll) * 100, 1) : 0;
+        $avgCvr = $totalBuntingAll > 0 ? round(($totalMelahirkanAll / $totalBuntingAll) * 100, 1) : 0;
 
-        $regencies = $isAdminKabupaten
-            ? Regency::where('id', $user->regency_id)->get()
-            : Regency::orderBy('name')->get();
-
-        return view('reports.inseminators', compact(
+        return compact(
             'inseminatorRecap',
             'totalIbAll',
             'totalBuntingAll',
             'totalMelahirkanAll',
+            'totalGagalAll',
             'avgCr',
-            'regencies',
+            'avgCvr',
             'regencyId',
             'search',
             'startDate',
             'endDate'
-        ));
+        );
     }
 
+    /**
+     * Cetak PDF Rekapitulasi Kinerja IB, Kebuntingan & Kelahiran (mengikuti seluruh filter aktif)
+     */
     public function exportPdf(Request $request)
     {
         $user             = auth()->user();
@@ -213,18 +310,119 @@ class ReportController extends Controller
         $breedFilter = $request->query('breed');
         $regencyId   = $isAdminKabupaten ? $user->regency_id : $request->query('regency_id');
         $officerName = $request->query('officer_name');
+        $nikStatus   = $request->query('nik_status');
+        $status      = $request->query('status');
+        $isPublic    = !auth()->check() || auth()->user()->isGuest();
+
+        $pregnancyRecords = $this->buildFilteredPregnancyQuery($request, $user, $regencyId)
+            ->latest('insemination_date')
+            ->get();
 
         $bornCalves = $this->buildFilteredCalvesQuery($request, $user, $regencyId)
             ->latest('birth_date')
             ->get();
 
+        $totalIb = $pregnancyRecords->count();
+        $totalConfirmedBunting = $pregnancyRecords->whereIn('status', [
+            'Bunting (PKB 90 Hari)',
+            'Siap Melahirkan (245 Hari)',
+            'Fase Melahirkan',
+            'Melahirkan (Selesai)',
+        ])->count();
+        $totalActiveBunting = $pregnancyRecords->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count();
+        $totalMelahirkan = $pregnancyRecords->where('status', 'Melahirkan (Selesai)')->count();
+        $totalGagal = $pregnancyRecords->where('status', 'Gagal/Keguguran')->count();
+
+        $maleCalvesCount = $bornCalves->where('gender', 'Jantan')->count();
+        $femaleCalvesCount = $bornCalves->where('gender', 'Betina')->count();
+
+        $conceptionRate = $totalIb > 0 ? round(($totalConfirmedBunting / $totalIb) * 100, 1) : 0;
+        $calvingRate    = $totalConfirmedBunting > 0 ? round(($totalMelahirkan / $totalConfirmedBunting) * 100, 1) : 0;
+
+        $breedRecap = $pregnancyRecords
+            ->groupBy(fn($r) => $r->cow->breed ?? 'Lainnya')
+            ->map(function ($group, $breedName) {
+                $ib = $group->count();
+                $confirmed = $group->whereIn('status', [
+                    'Bunting (PKB 90 Hari)',
+                    'Siap Melahirkan (245 Hari)',
+                    'Fase Melahirkan',
+                    'Melahirkan (Selesai)',
+                ])->count();
+
+                return (object) [
+                    'breed' => $breedName,
+                    'total_ib' => $ib,
+                    'total_bunting' => $group->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count(),
+                    'total_confirmed' => $confirmed,
+                    'total_lahir' => $group->where('status', 'Melahirkan (Selesai)')->count(),
+                    'total_gagal' => $group->where('status', 'Gagal/Keguguran')->count(),
+                    'cr' => $ib > 0 ? round(($confirmed / $ib) * 100, 1) : 0,
+                ];
+            })
+            ->sortByDesc('total_ib')
+            ->values();
+
+        $regencyName = $regencyId ? Regency::where('id', $regencyId)->value('name') : null;
+
         return view('reports.pdf', compact(
+            'pregnancyRecords',
+            'bornCalves',
+            'breedRecap',
+            'totalIb',
+            'totalConfirmedBunting',
+            'totalActiveBunting',
+            'totalMelahirkan',
+            'totalGagal',
+            'maleCalvesCount',
+            'femaleCalvesCount',
+            'conceptionRate',
+            'calvingRate',
+            'startDate',
+            'endDate',
+            'calfGender',
+            'breedFilter',
+            'officerName',
+            'nikStatus',
+            'status',
+            'regencyName',
+            'isPublic'
+        ));
+    }
+
+    /**
+     * Cetak PDF Khusus Data Pedet & Kelahiran (/calves/pdf)
+     */
+    public function exportCalvesPdf(Request $request)
+    {
+        $user             = auth()->user();
+        $isAdminKabupaten = $user && $user->isAdminKabupaten();
+
+        $startDate   = $request->query('start_date');
+        $endDate     = $request->query('end_date');
+        $calfGender  = $request->query('calf_gender') ?: $request->query('gender');
+        $breedFilter = $request->query('breed');
+        $regencyId   = $isAdminKabupaten ? $user->regency_id : $request->query('regency_id');
+        $officerName = $request->query('officer_name');
+        $nikStatus   = $request->query('nik_status');
+        $isPublic    = !auth()->check() || auth()->user()->isGuest();
+
+        $bornCalves = $this->buildFilteredCalvesQuery($request, $user, $regencyId)
+            ->latest('birth_date')
+            ->get();
+
+        $regencyName = $regencyId ? Regency::where('id', $regencyId)->value('name') : null;
+
+        return view('reports.pdf-calves', compact(
             'bornCalves',
             'startDate',
             'endDate',
             'calfGender',
             'breedFilter',
-            'officerName'
+            'officerName',
+            'nikStatus',
+            'regencyName',
+            'isPublic'
         ));
     }
 

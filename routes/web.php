@@ -34,9 +34,10 @@ Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard
 Route::get('/cows', [CowController::class, 'index'])->name('cows.index');
 Route::get('/cows/{id}', [CowController::class, 'show'])->name('cows.show');
 
-// Menu Khusus: Data Kebuntingan Aktif & Ekspor Excel
+// Menu Khusus: Data Kebuntingan Aktif & Ekspor Excel / PDF
 Route::get('/pregnancies', [PregnancyController::class, 'index'])->name('pregnancies.index');
 Route::get('/pregnancies/excel', [PregnancyController::class, 'exportExcel'])->name('pregnancies.excel');
+Route::get('/pregnancies/pdf', [PregnancyController::class, 'exportPdf'])->name('pregnancies.pdf');
 
 // Menu Khusus: Notifikasi & Konfirmasi 3 Tahap Kebuntingan (Dipisah dari Dashboard)
 Route::get('/confirmations', [NotificationController::class, 'index'])->name('confirmations.index');
@@ -44,7 +45,7 @@ Route::get('/confirmations', [NotificationController::class, 'index'])->name('co
 // Menu Terpadu: Data Pedet & Kelahiran
 Route::get('/calves', [CalfController::class, 'index'])->name('calves.index');
 Route::get('/calves/excel', [ReportController::class, 'exportExcel'])->name('calves.excel');
-Route::get('/calves/pdf', [ReportController::class, 'exportPdf'])->name('calves.pdf');
+Route::get('/calves/pdf', [ReportController::class, 'exportCalvesPdf'])->name('calves.pdf');
 Route::get('/calves/{id}', [CalfController::class, 'show'])->name('calves.show');
 
 // Rekapitulasi Laporan & Ekspor Excel (.xlsx) / PDF
@@ -52,8 +53,10 @@ Route::get('/reports', [ReportController::class, 'index'])->name('reports.index'
 Route::get('/reports/pdf', [ReportController::class, 'exportPdf'])->name('reports.pdf');
 Route::get('/reports/excel', [ReportController::class, 'exportExcel'])->name('reports.excel');
 
-// Leaderboard & Evaluasi Kinerja Inseminator
+// Leaderboard & Evaluasi Kinerja Inseminator (+ Ekspor Excel & PDF)
 Route::get('/inseminators', [ReportController::class, 'inseminators'])->name('reports.inseminators');
+Route::get('/inseminators/pdf', [ReportController::class, 'exportInseminatorsPdf'])->name('reports.inseminators.pdf');
+Route::get('/inseminators/excel', [ReportController::class, 'exportInseminatorsExcel'])->name('reports.inseminators.excel');
 
 // Data Peternak (Pemilik Sapi)
 Route::get('/farmers', [FarmerController::class, 'index'])->name('farmers.index');

@@ -15,9 +15,17 @@
         </div>
 
         <div class="page-header-actions">
+            <a href="{{ route('reports.inseminators.excel', request()->query()) }}" class="btn btn-primary">
+                <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
+                <span>Ekspor Excel (.xlsx)</span>
+            </a>
+            <a href="{{ route('reports.inseminators.pdf', request()->query()) }}" target="_blank" rel="noopener noreferrer" class="btn btn-danger">
+                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+                <span>Cetak PDF</span>
+            </a>
             <a href="{{ route('reports.index') }}" class="btn btn-secondary">
                 <i class="fa-solid fa-file-invoice text-primary" aria-hidden="true"></i>
-                <span>Rekapan Kelahiran Pedet</span>
+                <span>Rekap Laporan</span>
             </a>
         </div>
     </div>

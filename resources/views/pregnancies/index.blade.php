@@ -21,6 +21,10 @@
                 <i class="fa-solid fa-file-excel" aria-hidden="true"></i>
                 <span>Ekspor Excel (.xlsx)</span>
             </a>
+            <a href="{{ route('pregnancies.pdf', request()->query()) }}" target="_blank" rel="noopener noreferrer" class="btn btn-danger">
+                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+                <span>Cetak PDF</span>
+            </a>
         </div>
     </div>
 

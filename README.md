@@ -1,162 +1,157 @@
-# 🐄 SiTernak-OK — Sistem Pemantauan Kehamilan Sapi
+# 🐄 SiTernak-OK — Sistem Pemantauan Kebuntingan Sapi
 ### **Dinas Peternakan dan Perkebunan Provinsi Gorontalo**
 
-Aplikasi sistem informasi berbasis web (**Laravel**) yang dirancang khusus untuk **Dinas Peternakan dan Perkebunan Provinsi Gorontalo** guna memantau siklus kebuntingan sapi betina hasil Inseminasi Buatan (IB), memperhitungkan Hari Perkiraan Lahir (HPL), mengotomatisasi pengingat (*milestone reminder*), mencatat kelahiran anak sapi (*pedet*), mengelola master Kode Straw Pejantan IB, mengelola data administratif wilayah se-Provinsi Gorontalo (Kabupaten/Kota, Kecamatan, Desa/Kelurahan), serta menyajikan papan peringkat (*Leaderboard*) performa inseminator.
+Aplikasi sistem informasi berbasis web (**Laravel 12 + MySQL + Vanilla CSS + Alpine.js**) untuk **Dinas Peternakan dan Perkebunan Provinsi Gorontalo** guna memantau siklus kebuntingan sapi betina hasil Inseminasi Buatan (IB) dalam **3 tahap otomatis**, mencatat kelahiran anak sapi (*pedet*), mengelola master Identitas Pejantan (Straw 3 kolom), mengelola data administratif wilayah se-Provinsi Gorontalo (6 Kab/Kota, 77 Kecamatan, 722 Desa/Kelurahan), serta menghasilkan **4 laporan resmi PDF & Excel (`.xlsx`)** yang selalu mengikuti filter aktif.
 
 ---
 
 ## 📌 Daftar Isi
-1. [Fitur Utama & Alur Bisnis](#-fitur-utama--alur-bisnis)
-2. [Hierarki Hak Akses & Tampilan Home Berbasis Role](#-hierarki-hak-akses--tampilan-home-berbasis-role)
-3. [Siklus Kebuntingan & Otomatisasi Reminder 3 Hari](#-siklus-kebuntingan--otomatisasi-reminder-3-hari)
-4. [Master Kode Straw Pejantan IB & Promosi Pedet Betina](#-master-kode-straw-pejantan-ib--promosi-pedet-betina)
-5. [Pengelolaan Wilayah Administratif Gorontalo](#-pengelolaan-wilayah-administratif-gorontalo)
-6. [Privasi & Keamanan Data (Sensor NIK Publik)](#-privasi--keamanan-data-sensor-nik-publik)
-7. [Persyaratan Sistem](#-persyaratan-sistem)
-8. [Panduan Instalasi & Setup Database](#-panduan-instalasi--setup-database)
-9. [Kredensial Akun Login Demo](#-kredensial-akun-login-demo)
-10. [Struktur Folder & Arsitektur Kode](#-struktur-folder--arsitektur-kode)
+1. [Fitur Utama](#-fitur-utama)
+2. [3 Role Utama & 3 Pintu Login](#-3-role-utama--3-pintu-login)
+3. [Logika Siklus Kebuntingan 3 Tahap & IB Berulang](#-logika-siklus-kebuntingan-3-tahap--ib-berulang)
+4. [Laporan Resmi PDF & Ekspor Excel (.xlsx)](#-laporan-resmi-pdf--ekspor-excel-xlsx)
+5. [Notifikasi Lintas Browser & Sesi Kerja 8 Jam](#-notifikasi-lintas-browser--sesi-kerja-8-jam)
+6. [Privasi & Keamanan Data](#-privasi--keamanan-data)
+7. [Persyaratan Sistem & Panduan Instalasi (MySQL / XAMPP)](#-persyaratan-sistem--panduan-instalasi-mysql--xampp)
+8. [Kredensial Akun Login Demo](#-kredensial-akun-login-demo)
+9. [Struktur Folder & Arsitektur Kode](#-struktur-folder--arsitektur-kode)
+10. [Pengujian Otomatis (PHPUnit)](#-pengujian-otomatis-phpunit)
 
 ---
 
-## 🌟 Fitur Utama & Alur Bisnis
+## 🌟 Fitur Utama
 
-1. **Formulasi NIK Sapi Otomatis Berbasis Wilayah Gorontalo**:
-   - Format NIK Sapi: `[Kode_Kecamatan].[Kode_Desa].[Tahun].[Nomor_Urut_4_Digit]` (Contoh: `75.02.01.2001.26.0001`).
-   - Struktur hirarki wilayah mencakup **6 Kabupaten/Kota, 77 Kecamatan, dan 722 Desa/Kelurahan** di seluruh Provinsi Gorontalo.
+1. **Formulasi NIK Sapi & Penamaan Otomatis**:
+   - Format NIK Sapi otomatis berbasis kode wilayah Gorontalo: `[Kode_Kecamatan].[Kode_Desa].[Tahun].[Nomor_Urut_4_Digit]` (Contoh: `75.01.042.2004.26.0001`).
+   - Jika nama sapi dikosongkan saat pendaftaran, sistem otomatis menamai `"[Nama Pemilik] 1"`, `"[Nama Pemilik] 2"`, dst.
+   - Mendukung **1 peternak memiliki banyak sapi** (`one-to-many`), serta menampilkan daftar & jumlah sapi terdaftar milik peternak saat input IB.
 
-2. **Khusus Ternak Sapi Betina**:
-   - Seluruh populasi ternak utama dalam sistem ini adalah sapi betina produktif yang dipantau siklus kehamilannya pasca-IB.
+2. **Input Fleksibel Lapangan (Peternak Custom, NIK Opsional, Straw Custom, & Tanggal Mundur)**:
+   - **Peternak:** Bisa memilih peternak terdaftar atau mengetik manual peternak baru (*custom*). **NIK KTP bersifat opsional** (`nullable`), dilengkapi filter khusus **"Pemilik Tanpa NIK"**.
+   - **Identitas Pejantan / Straw (3 Kolom):** `Rumpun/Ras`, `Kode Bull`, dan `Kode Batch` — bisa memilih dari Master Straw (`/straws`) atau input manual (*custom straw*) untuk stok semen beku lapangan.
+   - **Input Tanggal Mundur (*Backdate*):** Admin Kab/Kota maupun Inseminator dapat memasukkan tanggal inseminasi lampau; sistem otomatis menyesuaikan tahap kebuntingannya saat itu juga.
 
-3. **Master Database Kode Straw Pejantan IB (Bisa Tambah, Edit, Hapus)**:
-   - Manajemen kode semen beku pejantan (misal: `LIM-8890`, `SIM-5520`, `PO-1102`, `BRM-9912`) dari BBIB Singosari/BIB Lembang dengan fitur status aktif/nonaktif dan pemilihan otomatis saat pendaftaran IB baru.
+3. **Riwayat IB Berulang (`IB ke-1`, `IB ke-2`, `IB ke-3`, dst.)**:
+   - Jika suatu pelayanan IB berstatus **Tidak Bunting / Gagal** atau sudah **Melahirkan (Selesai)**, petugas cukup mencatat **IB Lanjutan** langsung pada profil sapi yang sama (`/cows/{id}`) tanpa perlu menginput ulang data peternak maupun induk sapi.
 
-4. **Pendaftaran IB Baru Khusus Operator Inseminator**:
-   - Petugas inseminator lapangan memiliki kewenangan khusus mendaftarkan rekam IB baru dan sapi betina baru, sementara admin wilayah fokus pada supervisi dan administrasi data.
+4. **Menu Terpisah & Terstruktur**:
+   - **Konfirmasi 3 Tahap (`/confirmations`):** Antrean konfirmasi khusus Hari ke-30, PKB Hari ke-90, dan Bulan ke-9 (terpisah dari Dashboard).
+   - **Data Kebuntingan Sapi Aktif (`/pregnancies`):** Daftar khusus sapi bunting aktif dengan hitung umur kebuntingan otomatis (bulan & hari) dari tanggal IB, sebaran rumpun/ras, serta ekspor PDF & Excel.
+   - **Data Pedet & Kelahiran (`/calves`):** Daftar anak sapi yang lahir dilengkapi fitur 1-klik **"Tarik ke Sapi Siap IB"** untuk mempromosikan pedet betina menjadi induk baru di tabel `cows`.
+   - **Rekap Laporan (`/reports`) & Leaderboard Inseminator (`/inseminators`):** Analisis total IB, bunting aktif, kelahiran, *Conception Rate* (CR %), dan *Calving Rate* (CvR %).
 
-5. **Peringkat Kinerja & Rekapitulasi Kelahiran**:
-   - **Leaderboard Inseminator**: Memperingkatkan inseminator berdasarkan total tindakan IB, kebuntingan positif, pedet lahir, serta nilai *Conception Rate* (CR %).
-   - **Rekapan Kelahiran Pedet (Filter Otomatis 1 Jan 2025 - Sekarang)**: Menampilkan statistik dan rincian kelahiran pedet yang secara otomatis mencakup data dari tanggal **1 Januari 2025 hingga hari ini**, rasio kelamin pedet (Jantan vs Betina), metrik *Calving Rate* (CvR %), silsilah induk, serta filter kustom (ras, inseminator, rentang tanggal manual).
-
-6. **Promosi Pedet Betina ("Tarik ke Sapi Siap IB")**:
-   - Anak sapi betina yang lahir dapat langsung dipromosikan menjadi sapi indukan baru dengan 1-klik, otomatis mengalokasikan NIK ternak induk baru.
-
-7. **Ekspor Laporan Resmi (PDF & Excel)**:
-   - Cetak laporan rekapitulasi kelahiran berformat **PDF resmi dengan Kop Dinas Peternakan dan Perkebunan Provinsi Gorontalo**, filter periode tanggal aktif, serta tanda tangan resmi Kepala Dinas (**Ir. Ramdhan Pade, M.Si** - NIP. 19691115 200212 1 008).
-   - Ekspor data lengkap ke format **Excel / CSV** dengan penamaan file otomatis berdasarkan rentang tanggal.
-
-8. **Antarmuka Modern & Optimalisasi Layar Ponsel (*Mobile UI/UX*)**:
-   - Tampilan responsif dengan Vanilla CSS (`public/css/app.css`) & Alpine.js, mode Gelap/Terang, pagination kustom, tombol aksi adaptif, serta menu drawer terisolasi di root overlay agar tidak menimpa konten ponsel.
-
-9. **Cronjob Sesi Login 8 Jam Operator & Notifikasi Peramban Ponsel (HP) Saat Turun Lapangan**:
-   - Waktu login **Operator Inseminator** dibatasi maksimal **8 jam kerja** (`480 menit`) melalui *middleware* dan *cronjob* otomatis (`ternak:operator-session-cron`), dilengkapi penghitung waktu mundur (*live countdown* `08:00:00`) di layar HP.
-   - Pengingat konfirmasi sapi dikirimkan melalui **Service Worker (`/sw.js`) & Banner Push Melayang** yang kompatibel di semua peramban ponsel (**Chrome Android, Safari iOS, Samsung Internet, Firefox Mobile, Opera/Edge**) lengkap dengan getar (`vibrate`) dan nada dering, sehingga petugas di lapangan cukup menggunakan ponsel tanpa perlu membawa laptop.
+5. **Antarmuka Ringan Vanilla CSS & Mode Gelap/Terang**:
+   - Menggunakan **Vanilla CSS** terpusat di `public/css/app.css` (tanpa Tailwind) + **Alpine.js**, pagination kustom (`resources/views/pagination/`), mode Gelap/Terang, dan tampilan khusus *Mobile-First* untuk Inseminator.
 
 ---
 
-## 👥 Hierarki Hak Akses & Tampilan Home Berbasis Role
+## 👥 3 Role Utama & 3 Pintu Login
 
-Halaman depan (**Home**) dan dashboard secara dinamis menyesuaikan banner, statistik ringkas, dan 6 kartu aksi cepat sesuai peran pengguna:
+Halaman `/login` menyediakan **3 tab pintu login** dengan validasi kecocokan role di backend (`AuthController`):
 
-| Role Akun | Scope Wilayah | Tema Visual | Hak Akses & Fitur Utama |
-| :--- | :--- | :--- | :--- |
-| 👑 **Admin Provinsi** | Seluruh Prov. Gorontalo (6 Kab/Kota) | *Royal Purple & Emerald* | **Super Admin**: Kelola seluruh sapi se-provinsi, peternak, data wilayah (Kab/Kota, Kec, Desa), kelola user/role, master straw, dan rekapitulasi laporan provinsi. |
-| 🏛️ **Admin Kota Gorontalo** | Kota Gorontalo (9 Kec & 50 Kelurahan) | *Modern Teal & Cyan* | **Admin Kota**: Menggunakan terminologi **Kelurahan**, mengedit data 50 kelurahan & kecamatan kota, data peternak kota, user/operator kota, dan laporan kelahiran kota. |
-| 🛡️ **Admin Kabupaten** | Kabupaten Lokal (Kab. Gorontalo, Boalemo, Bone Bolango, Pohuwato, Gorut) | *Ocean Sapphire Blue* | **Admin Kab**: Menggunakan terminologi **Desa**, mengedit data desa & kecamatan lokal, peternak lokal, operator lokal, dan laporan lokal. |
-| 💉 **Operator Lapangan** | Wilayah Pelayanan IB Sendiri | *High-Energy Emerald & Amber* | **Petugas Inseminator**: Pendaftaran IB & Sapi Baru, konfirmasi milestone kebuntingan (Batas 3 Hari), tandai gagal/gugur, database straw, dan leaderboard skor IB. |
-| 👁️ **Pengunjung / Tamu** | Seluruh Wilayah (Read-Only) | *Clean Slate Blue* | **Publik**: Mode pemantauan umum, melihat statistik agregat dan leaderboard. NIK Peternak disensor otomatis demi privasi. |
+| Pintu Login / Role | Nilai Database (`users`) | Cakupan Data & Hak Akses |
+| :--- | :--- | :--- |
+| **Role 1 · Admin Provinsi** | `role = 'admin'`, `regency_id = NULL` | Super Admin untuk seluruh **6 Kab/Kota se-Gorontalo**. Mengelola Master Wilayah (Kab/Kota, Kec, Desa/Kel), Master Straw Pejantan, Kelola Akun & Role, Peternak, input IB susulan, dan seluruh laporan provinsi. |
+| **Role 2 · Admin Kab/Kota (Recorder Dinas)** | `role = 'admin'`, `regency_id != NULL` | Data otomatis terkunci pada kabupaten/kota akunnya. Dapat mencatat IB susulan (*backdate*), mengonfirmasi 3 tahap, mengelola peternak/operator daerahnya, dan mencetak laporan wilayahnya. |
+| **Role 3 · Inseminator (Mobile-First)** | `role = 'operator'` | Antarmuka ringan khusus lapangan (`inseminator/dashboard.blade.php`). Bebas mencatat IB **lintas kabupaten**, melihat riwayat sapi yang ia tangani sendiri, mengonfirmasi 3 tahap, dan dibatasi **sesi kerja 8 jam**. |
+| **Mode Lihat Publik (Tanpa Login)** | *(Tidak login)* | Akses *Read-Only* untuk pemantauan publik. NIK KTP peternak otomatis disensor demi privasi data warga. |
+
+> *Catatan Pengembangan:* Selama tahap pengembangan, halaman `/login` menyertakan kotak sementara **Login Cepat (Dev)** (1 klik langsung masuk per tab role) yang ditandai komentar `[SEMENTARA - MODE PENGEMBANGAN]` di `resources/views/auth/login.blade.php` untuk dihapus saat rilis produksi.
 
 ---
 
-## ⏰ Siklus Kebuntingan & Otomatisasi Reminder 3 Hari
+## ⏰ Logika Siklus Kebuntingan 3 Tahap & IB Berulang
 
-Setelah sapi betina diinseminasi, sistem otomatis membentuk 4 milestone utama:
+Seluruh perhitungan tahap mengacu pada **`insemination_date`** (Tanggal Suntik IB) di model `App\Models\PregnancyRecord`:
 
 ```
-[Hari 0] Suntik Inseminasi Buatan (IB)
+[Hari 0] Suntik IB (status: 'Pasca IB', ib_ke = 1, 2, ...)
    │
-   ├──► [Hari 30 Pasca IB]   : Estimasi 30 Hari (Cek Birahi Kembali / Bunting Awal)
-   ├──► [Hari 90 Pasca IB]   : Pemeriksaan Kebuntingan (PKB 90 Hari oleh Petugas)
-   ├──► [Hari 245 Pasca IB]  : Persiapan Kandang Melahirkan (Siap Melahirkan)
-   └──► [Hari 283 Pasca IB]  : HPL (Hari Perkiraan Lahir Normal, Jendela s/d +50 Hari)
+   ├──► [Tahap 1 · Hari ke-30]  Evaluasi Awal Pasca IB
+   │      • Konfirmasi YA (atau lewat 3 hari otomatis lanjut)  ──► status: 'Bunting (PKB 90 Hari)'
+   │      • Konfirmasi TIDAK / Minta Kawin Ulang               ──► status: 'Gagal/Keguguran' (Siap IB Ulang)
+   │
+   ├──► [Tahap 2 · Hari ke-90]  Pemeriksaan Kebuntingan (PKB Pasti / 3 Bulan)
+   │      • Konfirmasi YA (atau lewat 3 hari otomatis lanjut)  ──► status: 'Siap Melahirkan (245 Hari)'
+   │                                                               (tampil di UI: "Bunting Terkonfirmasi")
+   │      • Konfirmasi TIDAK / Kosong                          ──► status: 'Gagal/Keguguran' (Siap IB Ulang)
+   │
+   └──► [Tahap 3 · Bulan ke-9]  Hari ke-270 s/d HPL (~Hari ke-280, jendela s/d Hari ke-330)
+          • Otomatis masuk status: 'Fase Melahirkan'
+          • Konfirmasi MELAHIRKAN ──► status: 'Melahirkan (Selesai)' + otomatis buat data di tabel `calves`
+          • Konfirmasi GAGAL      ──► status: 'Gagal/Keguguran' (Siap IB Ulang)
 ```
 
-### ⚡ Aturan Auto-Advance 3 Hari & Cronjob Sesi 8 Jam Operator
-* Jika jadwal milestone (Hari 30, 90, atau 245) melewati **3 hari kalender tanpa konfirmasi manual**, sistem otomatis memajukan fase sapi ke tahap berikutnya agar rantai pemantauan tidak berhenti.
-* Tombol **Check Auto-Advance (3 Hari)** dan **Tes Notifikasi HP** tersedia pada header/dashboard untuk simulasi atau eksekusi instan.
-* **Cronjob Sesi 8 Jam & Notifikasi Peramban Ponsel**:
-  * Memastikan sesi login operator lapangan berakhir otomatis setelah **8 jam** sejak login, memberikan peringatan saat tersisa **15 menit**, serta menyinkronkan pengingat konfirmasi sapi ke peramban ponsel.
-* Perintah Artisan Scheduler:
-  ```bash
-  # Menjalankan cronjob pembatasan sesi 8 jam operator & sinkronisasi pengingat HP
-  php artisan ternak:operator-session-cron
+> Untuk penjelasan logika sapi yang jauh lebih rinci (kamus istilah peternakan, alur database, dan peta status DB vs tampilan layar), baca **[PANDUAN_PRESENTASI_SITERNAK.md](PANDUAN_PRESENTASI_SITERNAK.md)**.
 
-  # Menjalankan pengecekan auto-advance status kebuntingan 3 hari
-  php artisan ternak:update-pregnancy-status
+### Perintah Artisan Scheduler (Cronjob)
+```bash
+# Pembatasan sesi 8 jam Inseminator & pembaruan antrean notifikasi 3 tahap
+php artisan ternak:operator-session-cron
 
-  # Menjalankan worker penjadwal otomatis (berjalan terus di latar belakang)
-  php artisan schedule:work
-  ```
+# Pengecekan auto-lanjut 3 hari & masuk Bulan ke-9
+php artisan ternak:update-pregnancy-status
+
+# Menjalankan penjadwal otomatis terus-menerus di latar belakang
+php artisan schedule:work
+```
 
 ---
 
-## 🧪 Master Kode Straw Pejantan IB & Promosi Pedet Betina
+## 📄 Laporan Resmi PDF & Ekspor Excel (`.xlsx`)
 
-### 🧬 Master Kode Straw Pejantan (`BullStraw`)
-* Dikelola melalui menu khusus `/straws`.
-* Fitur mencakup: **Tambah Straw Baru**, **Edit Data Straw** (Kode unik, Nama Bull, Ras, Balai Produsen, Status Aktif/Nonaktif, Catatan Genetik), dan **Hapus Straw**.
-* Pilihan kode straw otomatis muncul di form pendaftaran IB sapi baru.
+Seluruh laporan PDF (format resmi ber-Kop Dinas Peternakan & Perkebunan Provinsi Gorontalo + Tanda Tangan Kepala Dinas **Ir. Ramdhan Pade, M.Si**) dan Excel asli (`.xlsx` via `App\Services\XlsxExportService`) otomatis mengikuti filter aktif:
 
-### 🐄 Promosi Pedet Betina
-* Pada menu Data Anak Sapi (`/calves`), setiap pedet betina memiliki tombol **"Tarik ke Sapi Siap IB"**.
-* Aksi ini otomatis mempromosikan pedet menjadi sapi betina indukan di tabel `cows` dengan NIK induk baru.
-
----
-
-## 🗺️ Pengelolaan Wilayah Administratif Gorontalo
-
-Data seluruh wilayah Provinsi Gorontalo tersimpan lengkap dan dapat dikelola pada menu `/regions`:
-
-* **Admin Provinsi**: Dapat menambah dan mengedit nama/kode **Kabupaten/Kota**, **Kecamatan**, dan **Desa/Kelurahan**.
-* **Admin Kota**: Dapat mengedit nama/kode **Kecamatan** dan **Kelurahan** di Kota Gorontalo.
-* **Admin Kabupaten**: Dapat mengedit nama/kode **Kecamatan** dan **Desa** di Kabupaten terkait.
+| Menu | Rute PDF | Rute Excel (`.xlsx`) | Isi Laporan |
+| :--- | :--- | :--- | :--- |
+| **Data Kebuntingan Sapi Aktif** | `/pregnancies/pdf` | `/pregnancies/excel` | 4 KPI kebuntingan, sebaran rumpun/ras, & daftar sapi bunting aktif + umur bulan |
+| **Rekapitulasi Kinerja IB** | `/reports/pdf` | `/reports/excel` | 6 KPI kinerja (CR% & CvR%), Rekap per Ras + Total, Rincian IB, & Rincian Pedet (3 sheet Excel) |
+| **Data Pedet & Kelahiran** | `/calves/pdf` | `/calves/excel` | Rincian khusus kelahiran anak sapi (pedet), induk, pemilik, dan wilayah |
+| **Leaderboard Inseminator** | `/inseminators/pdf` | `/inseminators/excel` | Peringkat inseminator (IB terbanyak), bunting, pedet, CR%, CvR%, status kinerja & total |
 
 ---
 
-## 🔒 Privasi & Keamanan Data (Sensor NIK Publik)
+## 🔔 Notifikasi Lintas Browser & Sesi Kerja 8 Jam
 
-* **Pengunjung Publik / Tamu**: NIK KTP Peternak disensor otomatis menjadi `7502************` atau disembunyikan pada seluruh kartu detail sapi dan direktori guna mematuhi prinsip perlindungan data pribadi (UU PDP).
-* **Pengguna Login (Admin & Operator)**: NIK KTP Peternak tampil lengkap untuk keperluan verifikasi lapangan.
-
----
-
-## 🛠️ Persyaratan Sistem
-
-- **PHP**: Versi 8.2 atau lebih baru
-- **Composer**: Package Manager PHP
-- **Node.js & NPM**: Untuk build asset front-end
-- **Database**: **MySQL / MariaDB (XAMPP)** — nama database `siternak_ok` *(SQLite tidak digunakan lagi)*
+- **Kompatibel Semua Peramban (Desktop & Ponsel):** Mendukung **Chrome, Firefox, Opera, Edge, Brave, Safari, dan Samsung Internet**.
+  - **Desktop:** Memanggil Web Notifications API (`new Notification`) secara langsung dengan ikon lokal `/icon-siternak.png`.
+  - **Android / Mobile PWA:** Otomatis *fallback* ke Service Worker (`public/sw.js` v4 → `registration.showNotification`).
+  - **Lapisan Jaminan In-App:** Toast melayang di pojok kanan atas, bunyi notifikasi (Web Audio API), dan kilas judul tab (`🔔`) agar tetap terlihat walau pop-up OS diblokir atau dibuka lewat HTTP LAN.
+- **Sesi Kerja 8 Jam Inseminator:** Hitung mundur *live* (`08:00:00`), peringatan sisa 15 menit, dan *logout* otomatis lewat *middleware* `OperatorSessionTimeout` & *cronjob* `ternak:operator-session-cron`.
+- **Tips Windows 10/11:** Jika status di menu Lonceng sudah **AKTIF (OS & BROWSER)** tetapi pop-up belum muncul di Action Center Windows, pastikan notifikasi browser terkait aktif di `Windows Settings → System → Notifications`.
 
 ---
 
-## 🚀 Panduan Instalasi & Setup Database (MySQL / XAMPP)
+## 🔒 Privasi & Keamanan Data
 
-Seluruh data aplikasi SiTernak-OK tersimpan di database **MySQL (`siternak_ok`)** dan dapat dipantau langsung melalui **phpMyAdmin** (`http://localhost/phpmyadmin`).
+- **Sensor NIK Publik:** Pada mode publik (tanpa login), NIK KTP peternak otomatis disensor menjadi format `750201******0001` baik di tampilan web maupun di ekspor PDF/Excel.
+- **Pemulihan Otomatis `419 Page Expired`:** Halaman `/login` dikirim dengan header `Cache-Control: no-store`, dilindungi kunci anti-klik ganda, serta dilengkapi *exception handler* di `bootstrap/app.php` yang otomatis menyegarkan token CSRF bila formulir kedaluwarsa.
+
+---
+
+## 🛠️ Persyaratan Sistem & Panduan Instalasi (MySQL / XAMPP)
+
+### Persyaratan Sistem
+- **PHP** ≥ 8.2 (dengan ekstensi `pdo_mysql`, `gd`, `zip`)
+- **Composer**
+- **Node.js & NPM**
+- **MySQL / MariaDB (XAMPP)** — nama database: **`siternak_ok`** *(SQLite tidak digunakan lagi)*
+
+### Langkah Instalasi
 
 1. **Clone Repositori & Install Dependensi**:
    ```bash
-   git clone https://github.com/BieM363/siternak-ok-laravel.git
-   cd siternak-ok-laravel
+   git clone https://github.com/AnangggPamungkasss/siternak-ok.git
+   cd siternak-ok
    composer install
    npm install
    ```
 
 2. **Nyalakan MySQL di XAMPP & Buat Database**:
-   - Buka **XAMPP Control Panel** lalu klik **Start** pada **MySQL** (dan **Apache** jika ingin membuka phpMyAdmin).
-   - Buka `http://localhost/phpmyadmin` lalu buat database baru bernama **`siternak_ok`** (collation `utf8mb4_unicode_ci`).
+   - Buka **XAMPP Control Panel** → klik **Start** pada **MySQL** (dan **Apache** untuk phpMyAdmin).
+   - Buka `http://localhost/phpmyadmin` → buat database baru bernama **`siternak_ok`** (`utf8mb4_unicode_ci`).
 
 3. **Setup Environment (`.env`)**:
-   Salin `.env.example` ke `.env`, lalu generate `APP_KEY`:
    ```bash
    cp .env.example .env
    php artisan key:generate
@@ -172,111 +167,138 @@ Seluruh data aplikasi SiTernak-OK tersimpan di database **MySQL (`siternak_ok`)*
    ```
 
 4. **Isi Struktur & Data Database** *(pilih salah satu cara)*:
-   - **Cara A — Migrasi & Seeder via Laravel Artisan (Direkomendasikan):**
+   - **Cara A — Migrasi & Seeder Laravel (Direkomendasikan):**
      ```bash
      php artisan migrate:fresh --seed
      ```
-   - **Cara B — Import File SQL Langsung di phpMyAdmin:**
-     Pilih database `siternak_ok` di phpMyAdmin → buka tab **Import** → pilih file `database/siternak_ok.sql` → klik **Import**.
+   - **Cara B — Import File SQL di phpMyAdmin:**
+     Pilih database `siternak_ok` di phpMyAdmin → tab **Import** → pilih file `database/siternak_ok.sql` → klik **Import**.
 
-5. **Build Asset & Jalankan Server Lokal**:
+5. **Build Asset & Jalankan Aplikasi**:
    ```bash
    npm run build
    php artisan serve
    ```
-   Buka di browser: `http://127.0.0.1:8000`.
+   Buka di browser: **`http://127.0.0.1:8000`** *(atau jalankan `SiTernak-OK.exe` untuk peluncur otomatis + Cloudflare HTTPS Tunnel)*.
 
 ---
 
 ## 🔑 Kredensial Akun Login Demo
 
-Semua password akun demo di bawah adalah: `password`
+Semua kata sandi akun demo di bawah adalah: `password`
 
-| Peran / Jabatan | Email Login | Password | Cakupan Wilayah |
+| Pintu Login | Peran / Jabatan | Email Login | Cakupan Wilayah |
 | :--- | :--- | :--- | :--- |
-| **Admin Provinsi Gorontalo** | `admin@siternak.go.id` | `password` | Seluruh 6 Kab/Kota se-Gorontalo |
-| **Admin Kota Gorontalo** | `admin.kotagorontalo@siternak.go.id` | `password` | Khusus 9 Kec & 50 Kelurahan Kota |
-| **Admin Kab. Gorontalo** | `admin.gorontalo@siternak.go.id` | `password` | Khusus Kabupaten Gorontalo |
-| **Admin Kab. Boalemo** | `admin.boalemo@siternak.go.id` | `password` | Khusus Kabupaten Boalemo |
-| **Operator Inseminator (Budi)** | `operator@siternak.go.id` | `password` | Lapangan Inseminasi Kab. Gorontalo |
-| **Operator Inseminator (M. Taufik)** | `operator2@siternak.go.id` | `password` | Lapangan Inseminasi Kab. Gorontalo |
-| **Operator Inseminator (HASMAN ALI)** | `hasman.ali@siternak.go.id` | `password` | Lapangan Inseminasi Kab. Boalemo |
-| **Operator Inseminator (YUDI PRASETYO)** | `yudi.prasetyo@siternak.go.id` | `password` | Lapangan Inseminasi Kab. Boalemo |
-| **Tamu / Pengunjung Publik** | *(Tanpa Login)* | - | Akses Publik / Read-Only |
+| **Role 1** | **Admin Provinsi Gorontalo** | `admin@siternak.go.id` | Seluruh 6 Kab/Kota se-Gorontalo |
+| **Role 2** | **Admin Kab. Gorontalo** | `admin.gorontalo@siternak.go.id` | Kabupaten Gorontalo |
+| **Role 2** | **Admin Kota Gorontalo** | `admin.kotagorontalo@siternak.go.id` | Kota Gorontalo (9 Kec, 50 Kelurahan) |
+| **Role 2** | **Admin Kab. Boalemo** | `admin.boalemo@siternak.go.id` | Kabupaten Boalemo |
+| **Role 3** | **Inseminator (Budi)** | `operator@siternak.go.id` | Lapangan IB (Lintas Kabupaten) |
+| **Role 3** | **Inseminator (M. Taufik)** | `operator2@siternak.go.id` | Lapangan IB (Lintas Kabupaten) |
+| **Role 3** | **Inseminator (HASMAN ALI)** | `hasman.ali@siternak.go.id` | Lapangan IB (Boalemo / Lintas Kab.) |
+| **Role 3** | **Inseminator (YUDI PRASETYO)** | `yudi.prasetyo@siternak.go.id` | Lapangan IB (Boalemo / Lintas Kab.) |
+| **Publik** | **Pengunjung / Tamu** | *(Tanpa Login)* | Read-Only (NIK Disensor) |
 
 ---
 
 ## 📂 Struktur Folder & Arsitektur Kode
 
 ```
-siternak-ok-laravel/
+siternak-ok/
 ├── app/
 │   ├── Console/Commands/
-│   │   ├── AutoAdvancePregnancyPhases.php  # Otomatisasi milestone 3 hari tanpa konfirmasi
-│   │   ├── OperatorSessionCron.php         # Cronjob batas login 8 jam operator & pengingat HP
-│   │   ├── ScrapeGorontaloRegions.php      # Command scraping data 6 Kab/Kota se-Gorontalo
-│   │   └── UpdatePregnancyStatus.php       # Command update otomatis status kebuntingan sapi
+│   │   ├── AutoAdvancePregnancyPhases.php  # Auto-lanjut fase kebuntingan > 3 hari
+│   │   ├── OperatorSessionCron.php         # Cron sesi 8 jam Inseminator & pengingat
+│   │   ├── ScrapeGorontaloRegions.php      # Scraping data 6 Kab/Kota se-Gorontalo
+│   │   └── UpdatePregnancyStatus.php       # Update status kebuntingan berkala
 │   ├── Http/
 │   │   ├── Controllers/
-│   │   │   ├── AuthController.php          # Login (sesi 8 jam operator), Logout & Home per-Role
-│   │   │   ├── BullStrawController.php     # Manajemen Database Straw Pejantan (CRUD)
-│   │   │   ├── CalfController.php          # Data Anak Sapi & Promosi Pedet Betina
-│   │   │   ├── CowController.php           # Direktori Sapi Betina & Scoping Regional
-│   │   │   ├── DashboardController.php     # Dashboard utama, status kebuntingan, filter
-│   │   │   ├── FarmerController.php        # Data Peternak & Proteksi NIK
-│   │   │   ├── NotificationController.php  # API polling notifikasi peramban ponsel & sesi 8 jam
-│   │   │   ├── PregnancyController.php     # Pendaftaran IB, Konfirmasi & Tandai Gagal
-│   │   │   ├── RegionController.php        # Manajemen Hirarki Wilayah (CRUD Kab, Kec, Desa/Kel)
-│   │   │   ├── ReportController.php        # Leaderboard Inseminator & Rekapitulasi Kelahiran
-│   │   │   └── UserController.php          # Manajemen Akun & Role Pengguna
+│   │   │   ├── AuthController.php          # 3 pintu login role, sesi 8 jam, logout & home
+│   │   │   ├── BullStrawController.php     # Master Straw Pejantan (Rumpun, Kode Bull, Batch)
+│   │   │   ├── CalfController.php          # Data Pedet & promosi pedet betina -> sapi induk
+│   │   │   ├── CowController.php           # Data Sapi IB, peternak/straw custom & NIK otomatis
+│   │   │   ├── DashboardController.php     # Dashboard Admin & Dashboard ringan Inseminator
+│   │   │   ├── FarmerController.php        # Direktori Pemilik Sapi, NIK opsional & pencarian JSON
+│   │   │   ├── NotificationController.php  # Halaman Konfirmasi 3 Tahap & API polling notifikasi
+│   │   │   ├── PregnancyController.php     # Data Kebuntingan Aktif, IB ke-2+, konfirmasi & PDF/Excel
+│   │   │   ├── RegionController.php        # Master Wilayah Administratif (Kab/Kota, Kec, Desa/Kel)
+│   │   │   ├── ReportController.php        # Rekap Kinerja, Leaderboard Inseminator & 3 PDF + 2 Excel
+│   │   │   └── UserController.php          # Kelola Akun & 3 Role Pengguna
 │   │   └── Middleware/
-│   │       ├── OperatorSessionTimeout.php  # Proteksi batas waktu login maksimal 8 jam operator
+│   │       ├── OperatorSessionTimeout.php  # Proteksi batas login 8 jam Inseminator
 │   │       └── RoleMiddleware.php          # Proteksi hak akses berbasis role
 │   ├── Models/
-│   │   ├── BullStraw.php                   # Model Kode Straw Pejantan
+│   │   ├── BullStraw.php                   # Model Master Pejantan (Straw)
 │   │   ├── Calf.php                        # Model Anak Sapi (Pedet)
-│   │   ├── Cow.php                         # Model Sapi Indukan Betina
+│   │   ├── Cow.php                         # Model Sapi Betina, auto-name, & scoping role
 │   │   ├── District.php                    # Model Kecamatan
-│   │   ├── Farmer.php                      # Model Peternak
-│   │   ├── PregnancyRecord.php             # Model Rekam Kebuntingan & HPL
+│   │   ├── Farmer.php                      # Model Pemilik Sapi (NIK opsional)
+│   │   ├── PregnancyRecord.php             # Inti logika 3 tahap, umur bunting & auto-advance 3 hari
 │   │   ├── Regency.php                     # Model Kabupaten / Kota
-│   │   ├── User.php                        # Model Pengguna, Role & Helper Sesi 8 Jam
+│   │   ├── User.php                        # Model User, helper 3 role & sisa waktu sesi 8 jam
 │   │   └── Village.php                     # Model Desa / Kelurahan
 │   └── Services/
-│       └── CattleNikGenerator.php          # Formulasi NIK Sapi Berbasis Kode Wilayah
+│       ├── CattleNikGenerator.php          # Generator NIK Sapi berbasis kode wilayah
+│       └── XlsxExportService.php           # Generator file Excel asli (.xlsx) multi-sheet
+├── bootstrap/
+│   └── app.php                             # Middleware & pemulihan otomatis 419 Page Expired
 ├── database/
 │   ├── data/
-│   │   ├── boalemo_inseminations.json      # Data riwayat IB Kabupaten Boalemo
-│   │   └── gorontalo_regions.json          # Data master 6 Kab/Kota, 77 Kec, 722 Desa se-Gorontalo
-│   ├── migrations/                         # Skema tabel database MySQL (siternak_ok)
+│   │   ├── boalemo_inseminations.json      # Data pelayanan IB Kabupaten Boalemo
+│   │   └── gorontalo_regions.json          # Data 6 Kab/Kota, 77 Kec, 722 Desa se-Gorontalo
+│   ├── migrations/                         # 15 skema tabel database MySQL (siternak_ok)
 │   ├── seeders/
-│   │   ├── BoalemoInseminationSeeder.php   # Seeder data pelayanan IB Kabupaten Boalemo
-│   │   ├── DatabaseSeeder.php              # Seeder wilayah, akun demo, straw, peternak & sapi
-│   │   └── ReadyToGiveBirthSeeder.php      # Data uji coba sapi bunting siap melahirkan
-│   └── siternak_ok.sql                     # File dump SQL MySQL terbaru (siap import phpMyAdmin)
+│   │   ├── BoalemoInseminationSeeder.php   # Seeder riwayat IB Boalemo
+│   │   ├── DatabaseSeeder.php              # Seeder utama (wilayah, user, straw, peternak, sapi)
+│   │   └── ReadyToGiveBirthSeeder.php      # Seeder sampel sapi mendekati melahirkan
+│   └── siternak_ok.sql                     # Dump MySQL terbaru siap import phpMyAdmin
+├── launcher/
+│   ├── SiTernakLauncher.cs                 # Peluncur Windows (Web + Cron + Cloudflare HTTPS)
+│   └── build-exe.bat                       # Script kompilasi SiTernak-OK.exe
 ├── public/
-│   ├── css/app.css                         # Stylesheet utama Vanilla CSS aplikasi
-│   ├── manifest.json                       # Konfigurasi Web App Manifest (PWA Ponsel)
-│   └── sw.js                               # Service Worker untuk Notifikasi Peramban Ponsel
-├── resources/views/                        # Antarmuka Blade UI (Vanilla CSS + Alpine.js)
-│   ├── auth/login.blade.php                # Form login petugas/admin
-│   ├── calves/                             # Tampilan data anak sapi
-│   ├── cows/                               # Direktori sapi, detail kartu digital & QR code
-│   ├── farmers/                            # Direktori peternak
-│   ├── layouts/app.blade.php               # Layout utama, notifikasi HP, countdown 8 jam & navbar
-│   ├── pagination/                         # Template pagination kustom (default & simple)
-│   ├── regions/index.blade.php             # Manajemen wilayah & modal edit
-│   ├── reports/                            # Leaderboard & rekapan kelahiran
-│   ├── straws/index.blade.php              # Database straw pejantan & modal edit
-│   ├── users/index.blade.php               # Kelola pengguna & modal edit role
-│   ├── dashboard.blade.php                 # Dashboard monitoring interaktif
+│   ├── css/app.css                         # Stylesheet utama Vanilla CSS (Light & Dark Mode)
+│   ├── icon-siternak.png                   # Ikon lokal notifikasi & PWA
+│   ├── manifest.json                       # Web App Manifest (PWA)
+│   └── sw.js                               # Service Worker v4 (notifikasi browser & ponsel)
+├── resources/views/                        # Template Blade UI (Vanilla CSS + Alpine.js)
+│   ├── auth/login.blade.php                # 3 pintu login role
+│   ├── calves/                             # Daftar, detail & edit Pedet
+│   ├── confirmations/index.blade.php       # Menu khusus Konfirmasi 3 Tahap
+│   ├── cows/                               # Daftar, form input IB, edit & detail sapi
+│   ├── farmers/index.blade.php             # Direktori pemilik sapi + filter Tanpa NIK
+│   ├── inseminator/dashboard.blade.php     # Dashboard ringan Mobile-First Inseminator
+│   ├── layouts/app.blade.php               # Layout utama, sidebar, notifikasi lintas browser
+│   ├── pagination/                         # Pagination kustom (default & simple)
+│   ├── pregnancies/                        # Data Kebuntingan Aktif + template PDF
+│   ├── regions/index.blade.php             # Master Wilayah Administratif
+│   ├── reports/                            # Rekap Kinerja, Leaderboard & 3 template PDF
+│   ├── straws/index.blade.php              # Master Straw Pejantan
+│   ├── users/index.blade.php               # Manajemen Akun & Role
+│   ├── dashboard.blade.php                 # Dashboard Admin & Publik
 │   └── home.blade.php                      # Landing page adaptif per-role
 ├── routes/
-│   ├── console.php                         # Jadwal Cronjob (Sesi 8 Jam & Auto-Advance)
-│   └── web.php                             # Definisi rute & proteksi middleware
-├── PANDUAN_PRESENTASI_SITERNAK.md          # Buku saku penjelasan aplikasi untuk presentasi
-└── README.md                               # Dokumentasi resmi aplikasi
+│   ├── console.php                         # Jadwal Cronjob
+│   └── web.php                             # Definisi seluruh rute aplikasi
+├── PANDUAN_PRESENTASI_SITERNAK.md          # Buku saku presentasi + penjelasan lengkap logika sapi
+└── README.md                               # Dokumentasi teknis aplikasi
 ```
+
+---
+
+## 🧪 Pengujian Otomatis (PHPUnit)
+
+Jalankan seluruh *automated test* (menggunakan SQLite `:memory:` di `phpunit.xml` agar tidak mengganggu database MySQL `siternak_ok`):
+
+```bash
+php artisan test
+```
+
+Cakupan pengujian (`tests/Feature/ExampleTest.php`):
+- Render seluruh halaman lintas 3 role + publik.
+- Alur revisi Disnakbun (peternak custom tanpa NIK, auto-nama sapi, straw custom 3 kolom, tanggal *backdate*, konfirmasi gagal, dan IB ke-2).
+- Polling notifikasi operator (Tahap 1, 2, 3 & flag `is_due`).
+- Keempat laporan PDF (`/pregnancies/pdf`, `/reports/pdf`, `/calves/pdf`, `/inseminators/pdf`) dan ekspor Excel `.xlsx`.
+- Validasi 3 pintu login role (menerima role sesuai & menolak login lintas pintu).
 
 ---
 

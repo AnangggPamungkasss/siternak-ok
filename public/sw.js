@@ -1,4 +1,5 @@
-const CACHE_NAME = 'siternak-ok-v3';
+const CACHE_NAME = 'siternak-ok-v4';
+const DEFAULT_ICON = '/icon-siternak.png';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -25,18 +26,14 @@ self.addEventListener('message', (event) => {
   const title = payload.title || 'SiTernak-OK Gorontalo';
   const options = {
     body: payload.body || 'Terdapat jadwal konfirmasi kebuntingan sapi yang memerlukan tindakan Anda.',
+    icon: payload.icon || DEFAULT_ICON,
+    badge: payload.badge || DEFAULT_ICON,
     tag: payload.tag || ('siternak-reminder-' + Date.now()),
-    renotify: true,
     requireInteraction: false,
-    vibrate: [250, 120, 250, 120, 350],
     data: {
-      url: payload.url || '/dashboard#reminder-section'
+      url: payload.url || '/confirmations'
     }
   };
-
-  if (payload.icon) {
-    options.icon = payload.icon;
-  }
 
   event.waitUntil(
     self.registration.showNotification(title, options)
@@ -56,11 +53,11 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'SiTernak-OK - Pengingat Lapangan';
   const options = {
     body: data.body || 'Ada sapi betina yang memasuki batas konfirmasi 3 hari.',
+    icon: data.icon || DEFAULT_ICON,
+    badge: data.badge || DEFAULT_ICON,
     tag: 'siternak-push-' + Date.now(),
-    renotify: true,
-    vibrate: [250, 120, 250, 120, 350],
     data: {
-      url: data.url || '/dashboard#reminder-section'
+      url: data.url || '/confirmations'
     }
   };
 
@@ -72,15 +69,18 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  const targetUrl = (event.notification.data && event.notification.data.url)
+  const targetPath = (event.notification.data && event.notification.data.url)
     ? event.notification.data.url
-    : '/dashboard#reminder-section';
+    : '/confirmations';
+  const targetUrl = new URL(targetPath, self.location.origin).href;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if ('focus' in client) {
-          client.navigate(targetUrl);
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          if ('navigate' in client) {
+            client.navigate(targetUrl).catch(() => {});
+          }
           return client.focus();
         }
       }

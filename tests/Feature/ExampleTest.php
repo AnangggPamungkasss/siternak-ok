@@ -104,7 +104,8 @@ class ExampleTest extends TestCase
 
         $publicRoutes = [
             '/', '/login', '/dashboard', '/confirmations', '/cows', '/pregnancies',
-            '/calves', '/farmers', '/reports', '/reports/pdf', '/inseminators',
+            '/pregnancies/pdf', '/calves', '/calves/pdf', '/farmers', '/reports', '/reports/pdf',
+            '/inseminators', '/inseminators/pdf',
         ];
         foreach ($publicRoutes as $uri) {
             $this->get($uri)->assertStatus(200);
@@ -231,5 +232,90 @@ class ExampleTest extends TestCase
 
         // 4. Filter Tanpa NIK berfungsi pada Daftar Pemilik
         $this->actingAs($adminKab)->get('/farmers?nik_status=without_nik')->assertStatus(200);
+    }
+
+    public function test_pdf_reports_match_each_menu_and_three_role_login_portals_work(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        // 1. PDF Data Kebuntingan Sapi Aktif
+        $this->get('/pregnancies/pdf')
+            ->assertOk()
+            ->assertSee('LAPORAN DATA KEBUNTINGAN SAPI AKTIF')
+            ->assertSee('Total Sapi Bunting Aktif')
+            ->assertSee('Sebaran Rumpun / Ras Sapi Bunting Aktif');
+
+        // 2. PDF Rekapitulasi Kinerja IB, Kebuntingan & Kelahiran (bukan hanya Pedet)
+        $this->get('/reports/pdf')
+            ->assertOk()
+            ->assertSee('LAPORAN REKAPITULASI KINERJA IB, KEBUNTINGAN')
+            ->assertSee('Rekapitulasi Per Jenis / Ras Sapi')
+            ->assertSee('Rincian Pelayanan Inseminasi Buatan (IB)')
+            ->assertSee('TOTAL KESELURUHAN');
+
+        // 3. PDF Khusus Pedet & Kelahiran tetap terpisah di /calves/pdf
+        $this->get('/calves/pdf')
+            ->assertOk()
+            ->assertSee('REKAPITULASI KELAHIRAN ANAK SAPI (PEDET)');
+
+        // 3b. PDF & Excel Leaderboard Inseminator
+        $this->get('/inseminators/pdf')
+            ->assertOk()
+            ->assertSee('LAPORAN LEADERBOARD INSEMINATOR (DATA PELAYANAN IB TERBANYAK)')
+            ->assertSee('TOTAL / RATA-RATA KESELURUHAN');
+
+        $this->get('/inseminators/excel')
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        // 4. Halaman login memiliki 3 tab pintu login dan tidak menampilkan blok demo bawah
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Admin Provinsi')
+            ->assertSee('Admin Kab/Kota')
+            ->assertSee('Inseminator')
+            ->assertDontSee('3 Role Utama (Contoh Akun Demo)')
+            ->assertDontSee('setCredentials');
+
+        $adminProv = User::where('role', 'admin')->whereNull('regency_id')->firstOrFail();
+        $adminKab = User::where('role', 'admin')->whereNotNull('regency_id')->firstOrFail();
+        $inseminator = User::where('role', 'operator')->firstOrFail();
+
+        // Salah pintu role ditolak
+        $this->from('/login')->post('/login', [
+            'login_role' => 'admin_provinsi',
+            'email' => $inseminator->email,
+            'password' => 'password',
+        ])->assertRedirect('/login')->assertSessionHasErrors('email');
+
+        $this->from('/login')->post('/login', [
+            'login_role' => 'admin_provinsi',
+            'email' => $adminKab->email,
+            'password' => 'password',
+        ])->assertRedirect('/login')->assertSessionHasErrors('email');
+
+        // Login sesuai masing-masing 3 pintu role berhasil
+        $this->post('/login', [
+            'login_role' => 'admin_provinsi',
+            'email' => $adminProv->email,
+            'password' => 'password',
+        ])->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($adminProv);
+        $this->post('/logout');
+
+        $this->post('/login', [
+            'login_role' => 'admin_kabupaten',
+            'email' => $adminKab->email,
+            'password' => 'password',
+        ])->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($adminKab);
+        $this->post('/logout');
+
+        $this->post('/login', [
+            'login_role' => 'inseminator',
+            'email' => $inseminator->email,
+            'password' => 'password',
+        ])->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($inseminator);
     }
 }
