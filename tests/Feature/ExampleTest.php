@@ -78,6 +78,22 @@ class ExampleTest extends TestCase
             'officer_name' => $operator->name,
         ]);
 
+        // Sapi Tahap 3 yang sudah lewat birth_window_end_date (> 330 hari) tetap harus muncul sampai dikonfirmasi
+        $stageThreeOverdue = PregnancyRecord::create([
+            'cow_id' => $cow->id,
+            'operator_id' => $operator->id,
+            'ib_ke' => 22,
+            'insemination_date' => $today->copy()->subDays(365),
+            'day30_date' => $today->copy()->subDays(335),
+            'day90_date' => $today->copy()->subDays(275),
+            'day245_date' => $today->copy()->subDays(120),
+            'day270_date' => $today->copy()->subDays(95),
+            'estimated_birth_date' => $today->copy()->subDays(85),
+            'birth_window_end_date' => $today->copy()->subDays(35),
+            'status' => 'Fase Melahirkan',
+            'officer_name' => $operator->name,
+        ]);
+
         $response = $this->actingAs($operator)->getJson('/notifications/poll');
 
         $response->assertOk()
@@ -95,7 +111,17 @@ class ExampleTest extends TestCase
                 'id' => $stageThree->id,
                 'stage' => 3,
                 'is_due' => true,
+            ])
+            ->assertJsonFragment([
+                'id' => $stageThreeOverdue->id,
+                'stage' => 3,
+                'is_due' => true,
             ]);
+
+        $this->actingAs($operator)
+            ->get('/confirmations?stage=3')
+            ->assertOk()
+            ->assertSee('Lewat HPL');
     }
 
     public function test_all_updated_blade_views_render_successfully_across_roles(): void

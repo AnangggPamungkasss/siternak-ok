@@ -112,6 +112,9 @@
                     $stageOnePending = in_array($rec->status, ['Pasca IB', 'Estimasi 30 Hari'])
                         && $targetDate
                         && \Carbon\Carbon::parse($targetDate)->isFuture();
+                    $stageThreeOverdue = $rec->status === 'Fase Melahirkan'
+                        && $rec->estimated_birth_date
+                        && $rec->estimated_birth_date->isPast();
                 @endphp
 
                 @if($cow)
@@ -161,6 +164,10 @@
                             </a>
                             @if($stageOnePending)
                                 <span class="text-info fw-bold">Menunggu Hari ke-30</span>
+                            @elseif($stageThreeOverdue)
+                                <span class="text-danger fw-bold">Lewat HPL &middot; Wajib Konfirmasi</span>
+                            @elseif($rec->status === 'Fase Melahirkan')
+                                <span class="text-warning fw-bold">Menunggu Konfirmasi Lahir</span>
                             @else
                                 <span class="text-warning fw-bold">Auto-Lanjut 3 Hari</span>
                             @endif

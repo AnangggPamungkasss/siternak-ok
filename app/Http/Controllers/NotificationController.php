@@ -211,7 +211,8 @@ class NotificationController extends Controller
             $isDue = match ($stageInfo['stage']) {
                 1 => $rec->day30_date && $rec->day30_date->lessThanOrEqualTo($today),
                 2 => $rec->day90_date && $rec->day90_date->lessThanOrEqualTo($today),
-                3 => ($rec->day270_date && $rec->day270_date->lessThanOrEqualTo($today))
+                3 => $rec->status === 'Fase Melahirkan'
+                    || ($rec->day270_date && $rec->day270_date->lessThanOrEqualTo($today))
                     || ($rec->estimated_birth_date && $rec->estimated_birth_date->lessThanOrEqualTo($today)),
                 default => false,
             };

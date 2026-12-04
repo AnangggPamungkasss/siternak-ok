@@ -388,18 +388,8 @@ class PregnancyRecord extends Model
                         ->whereDate('day90_date', '<=', $today)
                         ->whereDate('day90_date', '>=', $threeDaysAgo);
                 })
-                // Tahap 3: Bulan ke-9 (~Hari ke-270 s/d 280+) Konfirmasi Kelahiran
-                ->orWhere(function ($sub) use ($today) {
-                    $sub->where('status', 'Fase Melahirkan')
-                        ->where(function ($d) use ($today) {
-                            $d->whereDate('day270_date', '<=', $today)
-                              ->orWhereDate('estimated_birth_date', '<=', $today);
-                        })
-                        ->where(function ($w) use ($today) {
-                            $w->whereNull('birth_window_end_date')
-                              ->orWhereDate('birth_window_end_date', '>=', $today);
-                        });
-                });
+                // Tahap 3: Bulan ke-9 (~Hari ke-270 s/d HPL dan seterusnya sampai dikonfirmasi Melahirkan/Gagal)
+                ->orWhere('status', 'Fase Melahirkan');
             });
     }
 
@@ -509,6 +499,13 @@ class PregnancyRecord extends Model
         }
 
         if ($this->status === 'Fase Melahirkan') {
+            if ($this->estimated_birth_date && $today->greaterThan($this->estimated_birth_date)) {
+                return [
+                    'bg' => 'badge-danger',
+                    'label' => 'Tahap 3 (Lewat HPL): Wajib Konfirmasi',
+                ];
+            }
+
             return [
                 'bg' => 'badge-solid-amber',
                 'label' => 'Tahap 3 (Bulan ke-9): Konfirmasi Kelahiran',
