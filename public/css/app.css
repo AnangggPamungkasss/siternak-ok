@@ -1933,6 +1933,54 @@ a.page-link:hover {
     font-size: 12px;
 }
 
+.landing-section-title {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.landing-settings-grid {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+}
+
+.landing-banner-preview {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    aspect-ratio: 16 / 8;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-subtle);
+    color: var(--text-muted);
+}
+
+.landing-banner-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.landing-slide-setting {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+}
+
+.landing-slide-setting summary {
+    padding: 11px 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.landing-slide-setting > div {
+    padding: 0 14px 14px;
+}
+
+@media (max-width: 760px) {
+    .landing-settings-grid { grid-template-columns: 1fr; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation-duration: 0.01ms !important;

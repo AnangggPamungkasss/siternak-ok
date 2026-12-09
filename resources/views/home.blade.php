@@ -5,7 +5,7 @@
 @section('content')
 <div class="stack">
 
-    @if(auth()->check())
+    @if(auth()->user()?->canOperate())
         @if(auth()->user()->isAdminProvinsi())
         <section class="page-header">
             <div>
@@ -79,22 +79,6 @@
             </div>
         </section>
         @endif
-    @else
-        <section class="page-header">
-            <div>
-                <h1 class="page-header-title">
-                    <span>Sistem Pemantauan Kebuntingan Sapi SiTernak-OK</span>
-                </h1>
-                <p class="page-header-sub">
-                    Layanan informasi resmi Dinas Peternakan dan Perkebunan Provinsi Gorontalo untuk memantau siklus kebuntingan sapi betina 3 tahap (Hari ke-30, PKB Hari ke-90, dan Bulan ke-9), rekapitulasi pedet &amp; kelahiran, serta kinerja inseminator.
-                </p>
-            </div>
-            <div class="page-header-actions tabular-nums">
-                <span class="badge badge-neutral"><i class="fa-solid fa-cow text-primary"></i> {{ number_format($totalCows) }} Sapi Betina</span>
-                <span class="badge badge-neutral"><i class="fa-solid fa-syringe text-info"></i> {{ number_format($totalIb) }} Rekam IB</span>
-                <span class="badge badge-neutral"><i class="fa-solid fa-baby-carriage text-teal"></i> {{ number_format($totalCalves) }} Pedet</span>
-            </div>
-        </section>
     @endif
 
     @if(auth()->check() && auth()->user()->isAdminProvinsi())
@@ -284,57 +268,6 @@
             </div>
         </section>
 
-    @else
-        <section class="stack-sm">
-            <div>
-                <h2 class="fw-bold" style="font-size: 16px;">Layanan Informasi &amp; Pemantauan Publik</h2>
-                <p class="text-xs text-muted">Pilih menu di bawah untuk memantau data populasi secara langsung (Mode Lihat Publik) atau masuk ke akun petugas.</p>
-            </div>
-            <div class="grid-3">
-                <div class="card card-pad col-span-2 flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <span class="badge badge-success" style="align-self: flex-start;">Akses Publik Terbuka</span>
-                        <h3 class="fw-bold" style="font-size: 15px;">Dashboard Pemantauan Kebuntingan &amp; HPL Sapi</h3>
-                        <p class="text-xs text-muted">Pantau statistik populasi sapi betina produktif, jadwal milestone kebuntingan 30, 90, dan 245 hari, serta estimasi Hari Perkiraan Lahir (HPL 283 hari) di 6 Kabupaten dan Kota Provinsi Gorontalo.</p>
-                    </div>
-                    <div>
-                        <a href="{{ route('dashboard') }}" class="btn btn-primary">Buka Dashboard Pemantauan</a>
-                    </div>
-                </div>
-
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-user-shield text-warning"></i> Masuk Akun Petugas &amp; Admin</h3>
-                        <p class="text-xs text-muted">Akses khusus Operator Inseminator Lapangan, Admin Kabupaten/Kota, dan Admin Provinsi.</p>
-                    </div>
-                    <a href="{{ route('login') }}" class="btn btn-secondary btn-block"><i class="fa-solid fa-right-to-bracket"></i> Masuk ke Akun Pengelola</a>
-                </div>
-
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-file-invoice text-teal"></i> Rekapan Kelahiran Bulanan</h3>
-                        <p class="text-xs text-muted">Rekapitulasi kelahiran pedet bulanan, metrik CR % dan CvR %, serta unduh laporan PDF dan Excel.</p>
-                    </div>
-                    <a href="{{ route('reports.index') }}" class="btn btn-secondary btn-block">Lihat Rekapan Kelahiran</a>
-                </div>
-
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-trophy text-warning"></i> Peringkat Kinerja Inseminator</h3>
-                        <p class="text-xs text-muted">Daftar capaian petugas inseminator lapangan berdasarkan jumlah pelayanan IB dan tingkat keberhasilan.</p>
-                    </div>
-                    <a href="{{ route('reports.inseminators') }}" class="btn btn-secondary btn-block">Lihat Peringkat Inseminator</a>
-                </div>
-
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-baby-carriage text-info"></i> Direktori Anak Sapi (Pedet)</h3>
-                        <p class="text-xs text-muted">Data anak sapi hasil Inseminasi Buatan lengkap dengan filter ras dan silsilah induk sapi.</p>
-                    </div>
-                    <a href="{{ route('calves.index') }}" class="btn btn-secondary btn-block">Lihat Data Anak Sapi</a>
-                </div>
-            </div>
-        </section>
     @endif
 
 </div>

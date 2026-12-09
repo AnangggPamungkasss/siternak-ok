@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Hash;
 use App\Models\User;
 use App\Models\Cow;
 use App\Models\Calf;
+use App\Models\LandingPageSetting;
 use App\Models\PregnancyRecord;
 
 class AuthController extends Controller
@@ -15,7 +16,7 @@ class AuthController extends Controller
     /**
      * Tampilan Landing Page / Home Utama (Disesuaikan Per-Role)
      */
-    public function showHome()
+    public function showHome(Request $request)
     {
         $user = Auth::user();
 
@@ -37,6 +38,12 @@ class AuthController extends Controller
             $totalIb = PregnancyRecord::count();
             $totalFarmers = \App\Models\Farmer::count();
             $totalInseminators = \App\Models\User::role('operator')->count();
+        }
+
+        if (!$user?->canOperate() || ($user->isAdminProvinsi() && $request->boolean('preview'))) {
+            $landing = LandingPageSetting::find(LandingPageSetting::PUBLIC_PAGE_ID);
+
+            return view('landing', compact('landing', 'totalCows', 'totalCalves', 'totalIb'));
         }
 
         return view('home', compact('totalCows', 'totalCalves', 'totalIb', 'totalFarmers', 'totalInseminators'));

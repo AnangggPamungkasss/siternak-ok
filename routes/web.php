@@ -12,6 +12,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\CalfController;
 use App\Http\Controllers\BullStrawController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\LandingPageSettingController;
 
 /*
 |--------------------------------------------------------------------------
@@ -21,6 +22,8 @@ use App\Http\Controllers\NotificationController;
 
 // Public Home Landing Page & Authentication Routes
 Route::get('/', [AuthController::class, 'showHome'])->name('home');
+Route::get('/landing/banner/{filename}', [LandingPageSettingController::class, 'banner'])
+    ->where('filename', '[A-Za-z0-9]+\.(?:jpe?g|png|webp)')->name('landing.banner');
 Route::get('/guest-access', [AuthController::class, 'guestAccess'])->name('guest.access');
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
@@ -94,6 +97,9 @@ Route::middleware(['auth', 'role:admin|operator'])->group(function () {
 
 // Administrasi Only Routes (Admin Provinsi & Admin Kabupaten/Kota)
 Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::get('/pengaturan/landing-page', [LandingPageSettingController::class, 'edit'])->name('settings.landing.edit');
+    Route::put('/pengaturan/landing-page', [LandingPageSettingController::class, 'update'])->name('settings.landing.update');
+
     Route::delete('/cows/{id}', [CowController::class, 'destroy'])->name('cows.destroy');
     Route::delete('/calves/{id}', [CalfController::class, 'destroy'])->name('calves.destroy');
 

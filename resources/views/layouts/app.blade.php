@@ -17,7 +17,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=4">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=6">
 
     <script>
         (function() {
@@ -213,6 +213,15 @@
                                 <span>Kelola Akun &amp; Role</span>
                             </span>
                         </a>
+                        @if(auth()->user()->isAdminProvinsi())
+                            <div class="sidebar-section-label">Pengaturan</div>
+                            <a href="{{ route('settings.landing.edit') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('settings.landing.*') ? 'is-active' : '' }}">
+                                <span class="sidebar-link-main">
+                                    <i class="fa-solid fa-image" aria-hidden="true"></i>
+                                    <span>Landing Page</span>
+                                </span>
+                            </a>
+                        @endif
                     @else
                         <div class="sidebar-section-label">Referensi</div>
                         <a href="{{ route('farmers.index') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('farmers.*') ? 'is-active' : '' }}">
