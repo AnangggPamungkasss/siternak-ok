@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\File;
 use App\Models\User;
 use App\Models\Regency;
@@ -74,11 +74,10 @@ class DatabaseSeeder extends Seeder
         $adminProvinsi = User::create([
             'name' => 'Admin Dinas Peternakan & Perkebunan Prov. Gorontalo',
             'email' => 'admin@siternak.go.id',
-            'password' => Hash::make('password'),
-            'role' => 'admin',
+            'password' => Str::random(48),
             'regency_id' => null, // Akses Semua Kabupaten/Kota
             'phone' => '081234567890',
-        ]);
+        ])->assignRole('admin');
 
         $regGorontalo = $regencyMap['75.02'] ?? array_values($regencyMap)[0];
         $regKotaGorontalo = $regencyMap['75.71'] ?? array_values($regencyMap)[0];
@@ -90,47 +89,42 @@ class DatabaseSeeder extends Seeder
         $adminKabGorontalo = User::create([
             'name' => 'Admin Kabupaten Gorontalo',
             'email' => 'admin.gorontalo@siternak.go.id',
-            'password' => Hash::make('password'),
-            'role' => 'admin',
+            'password' => Str::random(48),
             'regency_id' => $regGorontalo->id,
             'phone' => '081299887766',
-        ]);
+        ])->assignRole('admin');
 
         $adminKotaGorontalo = User::create([
             'name' => 'Admin Kota Gorontalo',
             'email' => 'admin.kotagorontalo@siternak.go.id',
-            'password' => Hash::make('password'),
-            'role' => 'admin',
+            'password' => Str::random(48),
             'regency_id' => $regKotaGorontalo->id,
             'phone' => '081377665544',
-        ]);
+        ])->assignRole('admin');
 
         $adminBoalemo = User::create([
             'name' => 'Admin Kabupaten Boalemo',
             'email' => 'admin.boalemo@siternak.go.id',
-            'password' => Hash::make('password'),
-            'role' => 'admin',
+            'password' => Str::random(48),
             'regency_id' => $regBoalemo->id,
             'phone' => '081344556677',
-        ]);
+        ])->assignRole('admin');
 
         $opA = User::create([
             'name' => 'Budi Santoso (Inseminator)',
             'email' => 'operator@siternak.go.id',
-            'password' => Hash::make('password'),
-            'role' => 'operator',
+            'password' => Str::random(48),
             'regency_id' => $regGorontalo->id,
             'phone' => '089876543210',
-        ]);
+        ])->assignRole('operator');
 
         $opB = User::create([
             'name' => 'M. Taufik (Inseminator)',
             'email' => 'operator2@siternak.go.id',
-            'password' => Hash::make('password'),
-            'role' => 'operator',
+            'password' => Str::random(48),
             'regency_id' => $regGorontalo->id,
             'phone' => '087711223344',
-        ]);
+        ])->assignRole('operator');
 
         // 3. Database Master Identitas Pejantan (Straw) IB — Dikelola Admin Provinsi
         $this->command->info('3. Membuat master data Straw Pejantan IB...');

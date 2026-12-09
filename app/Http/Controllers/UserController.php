@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Regency;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 /**
@@ -17,7 +18,7 @@ class UserController extends Controller
     public function index()
     {
         $user = auth()->user();
-        $query = User::with('regency')->latest();
+        $query = User::with(['regency', 'roles'])->latest();
 
         // Scope isolasi Admin Kabupaten / Kota
         if ($user && $user->isAdminKabupaten()) {
@@ -42,7 +43,7 @@ class UserController extends Controller
             'email' => 'required|email|unique:users,email',
             'role' => 'required|in:admin,operator',
             'regency_id' => 'nullable|exists:regencies,id',
-            'password' => 'required|string|min:6',
+            'password' => 'required|string|min:12|max:72',
             'phone' => 'nullable|string',
         ]);
 
@@ -51,14 +52,13 @@ class UserController extends Controller
             $regencyId = $user->regency_id; // Lock otomatis ke Kabupaten Admin terkait
         }
 
-        User::create([
+        DB::transaction(fn () => User::create([
             'name' => $request->name,
             'email' => $request->email,
-            'role' => strtolower($request->role),
             'regency_id' => $regencyId,
             'password' => Hash::make($request->password),
             'phone' => $request->phone,
-        ]);
+        ])->assignRole($request->input('role')));
 
         return back()->with('success', 'Pengguna baru berhasil ditambahkan.');
     }
@@ -77,7 +77,7 @@ class UserController extends Controller
             'email' => 'required|email|unique:users,email,' . $id,
             'role' => 'required|in:admin,operator',
             'regency_id' => 'nullable|exists:regencies,id',
-            'password' => 'nullable|string|min:6',
+            'password' => 'nullable|string|min:12|max:72',
             'phone' => 'nullable|string',
         ]);
 
@@ -89,7 +89,6 @@ class UserController extends Controller
         $data = [
             'name' => $request->name,
             'email' => $request->email,
-            'role' => strtolower($request->role),
             'regency_id' => $regencyId,
             'phone' => $request->phone,
         ];
@@ -98,7 +97,10 @@ class UserController extends Controller
             $data['password'] = Hash::make($request->password);
         }
 
-        $targetUser->update($data);
+        DB::transaction(function () use ($targetUser, $data, $request) {
+            $targetUser->update($data);
+            $targetUser->syncRoles($request->input('role'));
+        });
         return back()->with('success', 'Data pengguna berhasil diperbarui.');
     }
 

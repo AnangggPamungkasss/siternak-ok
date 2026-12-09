@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\XlsxExportService;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Carbon\Carbon;
 
 class PregnancyController extends Controller
@@ -25,17 +26,6 @@ class PregnancyController extends Controller
         $user = auth()->user();
         $isPureOperator = $user && $user->isOperator() && !$user->isAdmin();
         $isAdminKabupaten = $user && $user->isAdminKabupaten();
-
-        // Pastikan status otomatis maju bila batas 3 hari terlewati
-        $autoCheck = PregnancyRecord::whereNotIn('status', ['Melahirkan (Selesai)', 'Gagal/Keguguran']);
-        if ($isPureOperator) {
-            $autoCheck->where('operator_id', $user->id);
-        } elseif ($isAdminKabupaten) {
-            $autoCheck->whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id));
-        }
-        foreach ($autoCheck->get() as $rec) {
-            $rec->checkAndAutoAdvance();
-        }
 
         $filters = $this->extractPregnancyFilters($request, $user);
         $query = $this->buildPregnancyListQuery($filters, $user);
@@ -107,7 +97,7 @@ class PregnancyController extends Controller
             $nikDisplay = 'Tanpa NIK';
             if ($farmer && $farmer->nik) {
                 $nikDisplay = $isPublic
-                    ? substr($farmer->nik, 0, 6) . '******' . substr($farmer->nik, -4)
+                    ? 'Disembunyikan'
                     : $farmer->nik;
             }
 
@@ -263,8 +253,10 @@ class PregnancyController extends Controller
                       $cq->where('cow_nik', 'LIKE', "%{$s}%")
                          ->orWhere('name', 'LIKE', "%{$s}%")
                          ->orWhereHas('farmer', function ($fq) use ($s) {
-                             $fq->where('name', 'LIKE', "%{$s}%")
-                                ->orWhere('nik', 'LIKE', "%{$s}%");
+                             $fq->where('name', 'LIKE', "%{$s}%");
+                            if (auth()->user()?->canOperate()) {
+                                $fq->orWhere('nik', 'LIKE', "%{$s}%");
+                            }
                          });
                   });
             });
@@ -320,35 +312,26 @@ class PregnancyController extends Controller
             'straw_kode_bull' => 'nullable|string|max:80',
             'straw_kode_batch' => 'nullable|string|max:80',
             'straw_producer' => 'nullable|string|max:100',
-            'operator_id' => 'nullable|exists:users,id',
+            'operator_id' => 'nullable|integer|exists:users,id',
             'officer_name' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
         ]);
 
         $cow = Cow::findOrFail($request->cow_id);
+        Gate::authorize('update', $cow);
 
-        if ($user->isAdminKabupaten() && $cow->regency_id != $user->regency_id) {
-            return back()->with('error', 'Akses ditolak: Sapi ini berada di luar wilayah Kabupaten/Kota Anda.');
-        }
+        $operator = $user->resolveInseminator($request->input('operator_id'));
 
         $ibDate = Carbon::parse($request->insemination_date);
         $nextIbKe = $cow->getNextIbNumber();
         $strawMode = $request->input('straw_mode', 'master');
         $strawData = CowController::resolveStrawPayload($request, $strawMode);
 
-        $operator = null;
-        if ($request->filled('operator_id')) {
-            $operator = User::find($request->operator_id);
-        } elseif ($user->isOperator()) {
-            $operator = $user;
-        }
-
-        $officerName = trim((string) $request->input('officer_name', ''))
-            ?: ($operator?->name ?? $user->name);
+        $officerName = $operator?->name ?? (trim((string) $request->input('officer_name', '')) ?: $user->name);
 
         $record = PregnancyRecord::create([
             'cow_id' => $cow->id,
-            'operator_id' => $operator?->id ?? ($user->isOperator() ? $user->id : null),
+            'operator_id' => $operator?->id,
             'ib_ke' => $nextIbKe,
             'insemination_date' => $ibDate->format('Y-m-d'),
             'semen_code' => $strawData['semen_code'],

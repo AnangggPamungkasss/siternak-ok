@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use App\Models\Calf;
 use App\Models\Cow;
 use App\Models\PregnancyRecord;
@@ -64,7 +65,12 @@ class CalfController extends Controller
                   ->orWhereHas('motherCow', function ($mq) use ($search) {
                       $mq->where('cow_nik', 'LIKE', "%{$search}%")
                          ->orWhere('name', 'LIKE', "%{$search}%")
-                         ->orWhereHas('farmer', fn($fq) => $fq->where('name', 'LIKE', "%{$search}%")->orWhere('nik', 'LIKE', "%{$search}%"));
+                         ->orWhereHas('farmer', function ($fq) use ($search) {
+                             $fq->where('name', 'LIKE', "%{$search}%");
+                             if (auth()->user()?->canOperate()) {
+                                 $fq->orWhere('nik', 'LIKE', "%{$search}%");
+                             }
+                         });
                   });
             });
         }
@@ -204,12 +210,9 @@ class CalfController extends Controller
 
     public function edit($id)
     {
-        $user = auth()->user();
         $calf = Calf::with('motherCow')->findOrFail($id);
 
-        if ($user && $user->isAdminKabupaten() && $calf->motherCow && $calf->motherCow->regency_id != $user->regency_id) {
-            return redirect()->route('calves.index')->with('error', 'Akses ditolak. Pedet ini berada di luar wilayah Kabupaten/Kota Anda.');
-        }
+        Gate::authorize('update', $calf);
 
         $breeds = Cow::BREEDS;
 
@@ -218,12 +221,9 @@ class CalfController extends Controller
 
     public function update(Request $request, $id)
     {
-        $user = auth()->user();
         $calf = Calf::with('motherCow')->findOrFail($id);
 
-        if ($user && $user->isAdminKabupaten() && $calf->motherCow && $calf->motherCow->regency_id != $user->regency_id) {
-            return redirect()->route('calves.index')->with('error', 'Akses ditolak. Pedet ini berada di luar wilayah Kabupaten/Kota Anda.');
-        }
+        Gate::authorize('update', $calf);
 
         $request->validate([
             'calf_nik' => 'required|string|max:50|unique:calves,calf_nik,' . $id,
@@ -252,12 +252,9 @@ class CalfController extends Controller
 
     public function destroy($id)
     {
-        $user = auth()->user();
         $calf = Calf::with('motherCow')->findOrFail($id);
 
-        if ($user && $user->isAdminKabupaten() && $calf->motherCow && $calf->motherCow->regency_id != $user->regency_id) {
-            return back()->with('error', 'Akses ditolak. Pedet ini berada di luar wilayah Kabupaten/Kota Anda.');
-        }
+        Gate::authorize('delete', $calf);
 
         $calfNik = $calf->calf_nik;
         $calf->delete();
@@ -270,12 +267,9 @@ class CalfController extends Controller
      */
     public function promoteToCow($id)
     {
-        $user = auth()->user();
         $calf = Calf::with('motherCow')->findOrFail($id);
 
-        if ($user && $user->isAdminKabupaten() && $calf->motherCow && $calf->motherCow->regency_id != $user->regency_id) {
-            return back()->with('error', 'Akses ditolak. Pedet ini berada di luar wilayah Kabupaten/Kota Anda.');
-        }
+        Gate::authorize('update', $calf);
 
         if ($calf->gender !== 'Betina') {
             return back()->with('error', 'Hanya pedet Betina yang dapat dipromosikan menjadi sapi akseptor siap IB.');

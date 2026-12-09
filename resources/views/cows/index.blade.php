@@ -95,16 +95,20 @@
                                             <i class="fa-solid fa-repeat" aria-hidden="true"></i> + IB ke-{{ $cow->getNextIbNumber() }}
                                         </a>
                                     @endif
+                                    @can('update', $cow)
                                     <a href="{{ route('cows.edit', $cow->id) }}" class="action-item action-item-warning" role="menuitem">
                                         <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Data
                                     </a>
+                                    @endcan
                                     <div class="action-divider"></div>
+                                    @can('delete', $cow)
                                     <form action="{{ route('cows.destroy', $cow->id) }}" method="POST" onsubmit="return confirm('Hapus data sapi ini?')">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="action-item action-item-danger" role="menuitem">
                                             <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus Sapi
                                         </button>
                                     </form>
+                                    @endcan
                                 @endif
                             </div>
                         </div>
@@ -176,16 +180,20 @@
                                                 <i class="fa-solid fa-repeat" aria-hidden="true"></i> + IB ke-{{ $cow->getNextIbNumber() }}
                                             </a>
                                         @endif
+                                        @can('update', $cow)
                                         <a href="{{ route('cows.edit', $cow->id) }}" class="action-item action-item-warning" role="menuitem">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Data
                                         </a>
+                                        @endcan
                                         <div class="action-divider"></div>
+                                        @can('delete', $cow)
                                         <form action="{{ route('cows.destroy', $cow->id) }}" method="POST" onsubmit="return confirm('Hapus data sapi ini?')">
                                             @csrf @method('DELETE')
                                             <button type="submit" class="action-item action-item-danger" role="menuitem">
                                                 <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus Sapi
                                             </button>
                                         </form>
+                                        @endcan
                                     @endif
                                 </div>
                             </div>

@@ -264,7 +264,7 @@
                                 <div class="fw-bold">{{ $farmer->name ?? '-' }}</div>
                                 @if($farmer && $farmer->nik)
                                     <span class="font-mono text-xs text-muted tabular-nums">
-                                        {{ (auth()->check() && !auth()->user()->isGuest()) ? $farmer->nik : substr($farmer->nik, 0, 6) . '******' . substr($farmer->nik, -4) }}
+                                        {{ (auth()->check() && !auth()->user()->isGuest()) ? $farmer->nik : 'Disembunyikan' }}
                                     </span>
                                 @else
                                     <span class="badge badge-warning" style="margin-top: 2px;">Tanpa NIK</span>

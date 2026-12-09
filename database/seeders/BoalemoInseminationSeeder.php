@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\File;
 use App\Models\User;
 use App\Models\Regency;
@@ -34,8 +34,7 @@ class BoalemoInseminationSeeder extends Seeder
             ['email' => 'hasman.ali@siternak.go.id'],
             [
                 'name' => 'HASMAN ALI',
-                'password' => Hash::make('password'),
-                'role' => 'operator',
+                'password' => Str::random(48),
                 'regency_id' => $boalemo->id,
                 'phone' => '081242093301',
             ]
@@ -45,12 +44,17 @@ class BoalemoInseminationSeeder extends Seeder
             ['email' => 'yudi.prasetyo@siternak.go.id'],
             [
                 'name' => 'YUDI PRASETYO',
-                'password' => Hash::make('password'),
-                'role' => 'operator',
+                'password' => Str::random(48),
                 'regency_id' => $boalemo->id,
                 'phone' => '081242093302',
             ]
         );
+
+        foreach ([$hasman, $yudi] as $operator) {
+            if ($operator->wasRecentlyCreated) {
+                $operator->assignRole('operator');
+            }
+        }
 
         $operatorMap = [
             'HASMAN ALI' => $hasman,

@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Policies;
+
+use App\Models\Cow;
+use App\Models\User;
+
+class CowPolicy
+{
+    public function update(User $user, Cow $cow): bool
+    {
+        if ($user->isOperator() && !$user->isAdmin()) {
+            return $cow->pregnancyRecords()->where('operator_id', $user->id)->exists();
+        }
+
+        return $this->delete($user, $cow);
+    }
+
+    public function delete(User $user, Cow $cow): bool
+    {
+        return $user->isAdminProvinsi()
+            || ($user->isAdminKabupaten() && (int) $cow->regency_id === $user->getScopeRegencyId());
+    }
+}

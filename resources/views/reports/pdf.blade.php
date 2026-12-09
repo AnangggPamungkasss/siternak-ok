@@ -351,7 +351,7 @@
                         $nikDisplay = 'Tanpa NIK';
                         if ($farmer && $farmer->nik) {
                             $nikDisplay = $isPublic
-                                ? substr($farmer->nik, 0, 6) . '******' . substr($farmer->nik, -4)
+                                ? 'Disembunyikan'
                                 : $farmer->nik;
                         }
                     @endphp

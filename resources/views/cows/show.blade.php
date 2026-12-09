@@ -25,10 +25,13 @@
                     <span>Input IB Lanjutan (IB ke-{{ $nextIbNum }})</span>
                 </a>
             @endif
+            @can('update', $cow)
             <a href="{{ route('cows.edit', $cow->id) }}" class="btn btn-warning">
                 <i class="fa-solid fa-pen" aria-hidden="true"></i>
                 <span>Edit Sapi</span>
             </a>
+            @endcan
+            @can('delete', $cow)
             <form action="{{ route('cows.destroy', $cow->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data sapi ini?')">
                 @csrf @method('DELETE')
                 <button type="submit" class="btn btn-danger">
@@ -36,6 +39,7 @@
                     <span>Hapus</span>
                 </button>
             </form>
+            @endcan
         </div>
         @endif
     </div>
@@ -85,11 +89,11 @@
                     <span class="kv-label">NIK Pemilik:</span>
                     <span class="kv-value font-mono tabular-nums">{{ $cow->farmer->nik ?: 'Tanpa NIK' }}</span>
                 </div>
-                @endif
                 <div class="kv-row">
                     <span class="kv-label">No. HP Pemilik:</span>
                     <span class="kv-value tabular-nums">{{ $cow->farmer->phone ?? '-' }}</span>
                 </div>
+                @endif
                 <div class="kv-row">
                     <span class="kv-label">Wilayah:</span>
                     <span class="kv-value">{{ $cow->regency->name ?? '-' }}, Kec. {{ $cow->district->name ?? '-' }}, {{ ($cow->regency && str_contains(strtolower($cow->regency->name), 'kota')) ? 'Kel.' : 'Desa' }} {{ $cow->village->name ?? '-' }}</span>

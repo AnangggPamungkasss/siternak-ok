@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use App\Models\Cow;
 use App\Models\Farmer;
 use App\Models\Regency;
@@ -43,8 +44,10 @@ class CowController extends Controller
                 $sq->where('cow_nik', 'LIKE', "%{$search}%")
                     ->orWhere('name', 'LIKE', "%{$search}%")
                     ->orWhereHas('farmer', function ($q) use ($search) {
-                        $q->where('name', 'LIKE', "%{$search}%")
-                            ->orWhere('nik', 'LIKE', "%{$search}%");
+                        $q->where('name', 'LIKE', "%{$search}%");
+                        if (auth()->user()?->canOperate()) {
+                            $q->orWhere('nik', 'LIKE', "%{$search}%");
+                        }
                     });
             });
         }
@@ -117,8 +120,8 @@ class CowController extends Controller
             : District::with('villages')->get();
 
         $operators = $isAdminKab
-            ? User::where('role', 'operator')->where('regency_id', $user->regency_id)->orderBy('name')->get()
-            : User::where('role', 'operator')->orderBy('name')->get();
+            ? User::role('operator')->where('regency_id', $user->regency_id)->orderBy('name')->get()
+            : User::role('operator')->orderBy('name')->get();
 
         $straws = BullStraw::where('is_active', true)->orderBy('breed')->orderBy('kode_bull')->get();
         $breeds = Cow::BREEDS;
@@ -126,12 +129,9 @@ class CowController extends Controller
         // Opsi IB Lanjutan (IB ke-2, dst.) jika datang dari tombol "Input IB Lanjutan"
         $selectedCow = null;
         if ($request->filled('cow_id')) {
-            $candidate = Cow::with(['farmer', 'regency', 'district', 'village', 'pregnancyRecords'])->find($request->query('cow_id'));
-            if ($candidate) {
-                if (!$isAdminKab || $candidate->regency_id == $user->regency_id) {
-                    $selectedCow = $candidate;
-                }
-            }
+            $selectedCow = Cow::with(['farmer', 'regency', 'district', 'village', 'pregnancyRecords'])
+                ->findOrFail($request->integer('cow_id'));
+            Gate::authorize('update', $selectedCow);
         }
 
         return view('cows.create', compact(
@@ -189,7 +189,7 @@ class CowController extends Controller
             'straw_kode_bull' => ['nullable', 'string', 'max:80'],
             'straw_kode_batch' => ['nullable', 'string', 'max:80'],
             'straw_producer' => ['nullable', 'string', 'max:100'],
-            'operator_id' => ['nullable', 'exists:users,id'],
+            'operator_id' => ['nullable', 'integer', 'exists:users,id'],
             'officer_name' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string'],
         ];
@@ -212,6 +212,8 @@ class CowController extends Controller
             return back()->withInput()->with('error', 'Admin Kabupaten/Kota hanya dapat mendaftarkan data di wilayah Kabupaten/Kota sendiri.');
         }
 
+        $operator = $user->resolveInseminator($request->input('operator_id'));
+
         // 1. Resolve Pemilik Sapi (Existing atau Custom baru dengan NIK opsional)
         if ($farmerMode === 'custom') {
             $customNik = trim((string) $request->input('custom_farmer_nik', ''));
@@ -226,14 +228,9 @@ class CowController extends Controller
             ]);
         } else {
             $farmer = Farmer::findOrFail($request->farmer_id);
-        }
-
-        // 2. Resolve Inseminator
-        $operator = null;
-        if ($request->filled('operator_id')) {
-            $operator = User::find($request->operator_id);
-        } elseif ($user->isOperator()) {
-            $operator = $user;
+            if ($user->isAdminKabupaten() && (int) $farmer->regency_id !== $user->getScopeRegencyId()) {
+                return back()->withErrors(['farmer_id' => 'Peternak harus berada di wilayah Kabupaten/Kota Anda.']);
+            }
         }
 
         // 3. Auto-generate Nama Panggilan Sapi jika dikosongkan -> "[Nama Pemilik] 1", "[Nama Pemilik] 2", dst.
@@ -260,14 +257,13 @@ class CowController extends Controller
         // 4. Buat Rekam Inseminasi Buatan (IB ke-1) jika Tanggal Inseminasi diisi
         if ($request->filled('insemination_date')) {
             $ibDate = Carbon::parse($request->insemination_date);
-            $officerName = trim((string) $request->input('officer_name', ''))
-                ?: ($operator?->name ?? $user->name);
+            $officerName = $operator?->name ?? (trim((string) $request->input('officer_name', '')) ?: $user->name);
 
             $strawData = self::resolveStrawPayload($request, $strawMode);
 
             $record = PregnancyRecord::create([
                 'cow_id' => $cow->id,
-                'operator_id' => $operator?->id ?? ($user->isOperator() ? $user->id : null),
+                'operator_id' => $operator?->id,
                 'ib_ke' => 1,
                 'insemination_date' => $ibDate->format('Y-m-d'),
                 'semen_code' => $strawData['semen_code'],
@@ -384,8 +380,8 @@ class CowController extends Controller
 
         $straws = BullStraw::where('is_active', true)->orderBy('breed')->orderBy('kode_bull')->get();
         $inseminators = ($user && $user->isAdminKabupaten())
-            ? User::where('role', 'operator')->where('regency_id', $user->regency_id)->orderBy('name')->get()
-            : User::where('role', 'operator')->orderBy('name')->get();
+            ? User::role('operator')->where('regency_id', $user->regency_id)->orderBy('name')->get()
+            : User::role('operator')->orderBy('name')->get();
         $breeds = Cow::BREEDS;
 
         return view('cows.show', compact('cow', 'straws', 'inseminators', 'breeds'));
@@ -396,9 +392,7 @@ class CowController extends Controller
         $user = auth()->user();
         $cow = Cow::findOrFail($id);
 
-        if ($user && $user->isAdminKabupaten() && $cow->regency_id != $user->regency_id) {
-            return redirect()->route('cows.index')->with('error', 'Akses ditolak. Sapi ini berada di luar wilayah Kabupaten/Kota Anda.');
-        }
+        Gate::authorize('update', $cow);
 
         $farmers = ($user && $user->isAdminKabupaten())
             ? Farmer::where('regency_id', $user->regency_id)->orderBy('name')->get()
@@ -423,9 +417,7 @@ class CowController extends Controller
         $user = auth()->user();
         $cow = Cow::findOrFail($id);
 
-        if ($user && $user->isAdminKabupaten() && $cow->regency_id != $user->regency_id) {
-            return redirect()->route('cows.index')->with('error', 'Akses ditolak. Sapi ini berada di luar wilayah Kabupaten/Kota Anda.');
-        }
+        Gate::authorize('update', $cow);
 
         $request->validate([
             'name' => ['nullable', 'string', 'max:100'],
@@ -444,6 +436,10 @@ class CowController extends Controller
         }
 
         $farmer = Farmer::findOrFail($request->farmer_id);
+        if ($user->isAdminKabupaten() && (int) $farmer->regency_id !== $user->getScopeRegencyId()) {
+            return back()->withErrors(['farmer_id' => 'Peternak harus berada di wilayah Kabupaten/Kota Anda.']);
+        }
+
         $cowName = trim((string) $request->input('name', '')) ?: Cow::generateDefaultName($farmer);
 
         $cow->update([
@@ -462,12 +458,9 @@ class CowController extends Controller
 
     public function destroy($id)
     {
-        $user = auth()->user();
         $cow = Cow::findOrFail($id);
 
-        if ($user && $user->isAdminKabupaten() && $cow->regency_id != $user->regency_id) {
-            return redirect()->route('cows.index')->with('error', 'Akses ditolak. Sapi ini berada di luar wilayah Kabupaten/Kota Anda.');
-        }
+        Gate::authorize('delete', $cow);
 
         $cow->delete();
 

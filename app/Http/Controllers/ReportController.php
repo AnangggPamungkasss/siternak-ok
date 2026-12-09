@@ -476,7 +476,7 @@ class ReportController extends Controller
             $nikText = 'Tanpa NIK';
             if ($farmer && $farmer->nik) {
                 $nikText = $isPublic
-                    ? substr($farmer->nik, 0, 6) . '******' . substr($farmer->nik, -4)
+                    ? 'Disembunyikan'
                     : $farmer->nik;
             }
 
@@ -510,7 +510,7 @@ class ReportController extends Controller
             $nikText = 'Tanpa NIK';
             if ($farmer && $farmer->nik) {
                 $nikText = $isPublic
-                    ? substr($farmer->nik, 0, 6) . '******' . substr($farmer->nik, -4)
+                    ? 'Disembunyikan'
                     : $farmer->nik;
             }
 

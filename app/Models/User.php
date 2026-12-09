@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * Model User (Pengguna Sistem SiTernak-OK)
@@ -15,7 +17,7 @@ use Illuminate\Notifications\Notifiable;
  */
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasFactory, HasRoles, Notifiable;
 
     public const OPERATOR_SESSION_HOURS = 8;
 
@@ -23,7 +25,6 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'role', // 'admin', 'operator', 'guest'
         'regency_id',
         'phone',
         'last_login_at',
@@ -55,7 +56,7 @@ class User extends Authenticatable
      */
     public function isAdmin(): bool
     {
-        return strtolower($this->role) === 'admin';
+        return $this->hasRole('admin');
     }
 
     /**
@@ -114,12 +115,37 @@ class User extends Authenticatable
      */
     public function isOperator(): bool
     {
-        return strtolower($this->role) === 'operator';
+        return $this->hasRole('operator');
+    }
+
+    public function resolveInseminator(int|string|null $id): ?self
+    {
+        if ($this->isOperator() && !$this->isAdmin()) {
+            return $this;
+        }
+
+        if ($id === null) {
+            return null;
+        }
+
+        $query = self::role('operator');
+        if ($this->isAdminKabupaten()) {
+            $query->where('regency_id', $this->regency_id);
+        }
+
+        return $query->find($id) ?? throw ValidationException::withMessages([
+            'operator_id' => 'Inseminator tidak tersedia untuk akun ini.',
+        ]);
+    }
+
+    public function roleName(): string
+    {
+        return $this->getRoleNames()->first() ?? 'guest';
     }
 
     public function canOperate(): bool
     {
-        return in_array(strtolower($this->role), ['admin', 'operator']);
+        return $this->hasAnyRole('admin', 'operator');
     }
 
     /**
@@ -127,7 +153,7 @@ class User extends Authenticatable
      */
     public function isGuest(): bool
     {
-        return strtolower($this->role) === 'guest';
+        return !$this->canOperate();
     }
 
     /**

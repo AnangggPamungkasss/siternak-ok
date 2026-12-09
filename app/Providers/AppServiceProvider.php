@@ -3,10 +3,12 @@
 namespace App\Providers;
 
 use App\Models\PregnancyRecord;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -22,13 +24,16 @@ class AppServiceProvider extends ServiceProvider
         Paginator::defaultView('pagination.default');
         Paginator::defaultSimpleView('pagination.simple-default');
 
-        if (
-            request()->isSecure() ||
-            request()->header('X-Forwarded-Proto') === 'https' ||
-            str_contains((string) request()->getHost(), 'trycloudflare.com')
-        ) {
-            URL::forceScheme('https');
-        }
+        RateLimiter::for('login', function (Request $request) {
+            $email = $request->input('email');
+            $email = is_string($email) ? strtolower(trim($email)) : '';
+            $ip = $request->ip();
+
+            return [
+                Limit::perMinute(5)->by('account:'.hash('sha256', $email).'|'.$ip),
+                Limit::perMinute(30)->by('ip:'.$ip),
+            ];
+        });
 
         View::composer('layouts.app', function ($view) {
             $count = 0;

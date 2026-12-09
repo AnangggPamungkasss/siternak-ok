@@ -30,7 +30,7 @@ class OperatorSessionCron extends Command
         $deletedSessionsCount = 0;
 
         // 1. Cari operator yang batas waktu login 8 jam-nya sudah habis
-        $expiredOperators = User::where('role', 'operator')
+        $expiredOperators = User::role('operator')
             ->whereNotNull('login_expires_at')
             ->where('login_expires_at', '<=', $now)
             ->get();
@@ -53,7 +53,7 @@ class OperatorSessionCron extends Command
 
         // 2. Bersihkan juga sesi milik role operator di tabel sessions yang tidak aktif > 8 jam
         if (Schema::hasTable('sessions')) {
-            $operatorIds = User::where('role', 'operator')->pluck('id');
+            $operatorIds = User::role('operator')->pluck('id');
 
             if ($operatorIds->isNotEmpty()) {
                 $staleDeleted = DB::table('sessions')

@@ -99,7 +99,7 @@
                                     </button>
                                     <div class="action-popover" role="menu">
                                         <button type="button" class="action-item action-item-warning" role="menuitem"
-                                            @click="editData = { id: {{ $farmer->id }}, nik: '{{ $farmer->nik ?? '' }}', name: '{{ addslashes($farmer->name) }}', phone: '{{ $farmer->phone ?? '' }}', address: '{{ addslashes($farmer->address ?? '') }}', village_id: '{{ $farmer->village_id }}' }; openEditModal = true">
+                                            @click="editData = @js($farmer->only(['id', 'nik', 'name', 'phone', 'address', 'village_id'])); openEditModal = true">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Pemilik
                                         </button>
                                         <div class="action-divider"></div>
@@ -115,14 +115,14 @@
 
                             <div class="min-w-0 flex-1">
                                 @if($farmer->nik)
-                                    <span class="code-chip">{{ (auth()->check() && !auth()->user()->isGuest()) ? $farmer->nik : substr($farmer->nik, 0, 6) . '******' . substr($farmer->nik, -4) }}</span>
+                                    <span class="code-chip">{{ (auth()->check() && !auth()->user()->isGuest()) ? $farmer->nik : 'Disembunyikan' }}</span>
                                 @else
                                     <span class="badge badge-warning">Tanpa NIK</span>
                                 @endif
                                 <div class="fw-bold" style="margin-top: 4px;">{{ $farmer->name }}</div>
                                 <div class="text-xs text-muted">{{ $farmer->regency->name ?? '-' }} &middot; Kec. {{ $farmer->district->name ?? '-' }}</div>
                                 <div class="text-xs text-muted font-mono tabular-nums" style="margin-top: 2px;">
-                                    <i class="fa-solid fa-phone text-primary" aria-hidden="true"></i> {{ $farmer->phone ?? '-' }}
+                                    <i class="fa-solid fa-phone text-primary" aria-hidden="true"></i> {{ auth()->user()?->canOperate() ? ($farmer->phone ?? '-') : '-' }}
                                 </div>
                             </div>
                         </div>
@@ -161,7 +161,7 @@
                                 </button>
                                 <div class="action-popover" role="menu">
                                     <button type="button" class="action-item action-item-warning" role="menuitem"
-                                        @click="editData = { id: {{ $farmer->id }}, nik: '{{ $farmer->nik ?? '' }}', name: '{{ addslashes($farmer->name) }}', phone: '{{ $farmer->phone ?? '' }}', address: '{{ addslashes($farmer->address ?? '') }}', village_id: '{{ $farmer->village_id }}' }; openEditModal = true">
+                                        @click="editData = @js($farmer->only(['id', 'nik', 'name', 'phone', 'address', 'village_id'])); openEditModal = true">
                                         <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Pemilik
                                     </button>
                                     <div class="action-divider"></div>
@@ -178,14 +178,14 @@
                         <td class="font-mono nowrap tabular-nums">
                             @if($farmer->nik)
                                 <span class="fw-bold text-primary">
-                                    {{ (auth()->check() && !auth()->user()->isGuest()) ? $farmer->nik : substr($farmer->nik, 0, 6) . '******' . substr($farmer->nik, -4) }}
+                                    {{ (auth()->check() && !auth()->user()->isGuest()) ? $farmer->nik : 'Disembunyikan' }}
                                 </span>
                             @else
                                 <span class="badge badge-warning">Tanpa NIK</span>
                             @endif
                         </td>
                         <td class="fw-bold nowrap">{{ $farmer->name }}</td>
-                        <td class="nowrap tabular-nums text-muted">{{ $farmer->phone ?? '-' }}</td>
+                        <td class="nowrap tabular-nums text-muted">{{ auth()->user()?->canOperate() ? ($farmer->phone ?? '-') : '-' }}</td>
                         <td class="text-muted">
                             <strong style="color: var(--text);">{{ $farmer->regency->name ?? '-' }}</strong>,
                             Kec. {{ $farmer->district->name ?? '-' }}

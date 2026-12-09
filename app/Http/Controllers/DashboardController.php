@@ -23,24 +23,6 @@ class DashboardController extends Controller
         $isPureOperator = $user && $user->isOperator() && !$user->isAdmin();
         $isAdminKabupaten = $user && $user->isAdminKabupaten();
 
-        // 1. Auto-lanjut 3 hari berbasis tanggal_inseminasi
-        $activeCheckQuery = PregnancyRecord::whereNotIn('status', [
-            'Melahirkan (Selesai)',
-            'Gagal/Keguguran',
-        ]);
-
-        if ($isPureOperator) {
-            $activeCheckQuery->where('operator_id', $user->id);
-        } elseif ($isAdminKabupaten) {
-            $activeCheckQuery->whereHas('cow', function ($q) use ($user) {
-                $q->where('regency_id', $user->regency_id);
-            });
-        }
-
-        foreach ($activeCheckQuery->get() as $record) {
-            $record->checkAndAutoAdvance();
-        }
-
         // 2. MODE RINGAN KHUSUS INSEMINATOR (Mobile-First: Langsung Form Input IB + Riwayat Pribadi)
         if ($isPureOperator) {
             $search = $request->query('search');
@@ -146,8 +128,10 @@ class DashboardController extends Controller
                 $q->where('cow_nik', 'LIKE', "%{$search}%")
                     ->orWhere('name', 'LIKE', "%{$search}%")
                     ->orWhereHas('farmer', function ($fq) use ($search) {
-                        $fq->where('name', 'LIKE', "%{$search}%")
-                            ->orWhere('nik', 'LIKE', "%{$search}%");
+                        $fq->where('name', 'LIKE', "%{$search}%");
+                        if (auth()->user()?->canOperate()) {
+                            $fq->orWhere('nik', 'LIKE', "%{$search}%");
+                        }
                     });
             });
         }

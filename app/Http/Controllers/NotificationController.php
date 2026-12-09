@@ -31,17 +31,6 @@ class NotificationController extends Controller
         $isPureOperator = $user && $user->isOperator() && !$user->isAdmin();
         $isAdminKabupaten = $user && $user->isAdminKabupaten();
 
-        // Jalankan auto-advance 3 hari sesuai scope user
-        $autoQuery = PregnancyRecord::whereNotIn('status', ['Melahirkan (Selesai)', 'Gagal/Keguguran']);
-        if ($isPureOperator) {
-            $autoQuery->where('operator_id', $user->id);
-        } elseif ($isAdminKabupaten) {
-            $autoQuery->whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id));
-        }
-        foreach ($autoQuery->get() as $rec) {
-            $rec->checkAndAutoAdvance();
-        }
-
         $search      = $request->query('search');
         $stage       = $request->query('stage'); // '1', '2', '3'
         $regencyId   = $request->query('regency_id');
@@ -77,8 +66,10 @@ class NotificationController extends Controller
                 $q->where('cow_nik', 'LIKE', "%{$search}%")
                     ->orWhere('name', 'LIKE', "%{$search}%")
                     ->orWhereHas('farmer', function ($fq) use ($search) {
-                        $fq->where('name', 'LIKE', "%{$search}%")
-                            ->orWhere('nik', 'LIKE', "%{$search}%");
+                        $fq->where('name', 'LIKE', "%{$search}%");
+                        if (auth()->user()?->canOperate()) {
+                            $fq->orWhere('nik', 'LIKE', "%{$search}%");
+                        }
                     });
             });
         }
@@ -248,7 +239,7 @@ class NotificationController extends Controller
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
-                'role' => $user->role,
+                'role' => $user->roleName(),
                 'role_badge' => $user->getRoleBadgeText(),
             ],
             'session' => [

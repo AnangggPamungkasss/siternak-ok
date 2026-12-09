@@ -37,12 +37,12 @@
         <div class="mobile-list">
             @forelse($users as $u)
                 @php
-                    $roleBadge = match($u->role) {
+                    $roleBadge = match($u->roleName()) {
                         'admin' => $u->isAdminProvinsi() ? 'badge-success' : ($u->isAdminKota() ? 'badge-teal' : 'badge-info'),
                         'operator' => 'badge-warning',
                         default => 'badge-neutral',
                     };
-                    $roleName = match($u->role) {
+                    $roleName = match($u->roleName()) {
                         'admin' => $u->isAdminProvinsi() ? 'ADMIN PROVINSI' : 'ADMIN KAB/KOTA',
                         'operator' => 'INSEMINATOR',
                         default => 'PENGGUNA',
@@ -58,7 +58,7 @@
                                     </button>
                                     <div class="action-popover" role="menu">
                                         <button type="button" class="action-item action-item-warning" role="menuitem"
-                                            @click="editUserData = { id: {{ $u->id }}, name: '{{ addslashes($u->name) }}', email: '{{ $u->email }}', role: '{{ $u->role }}', regency_id: '{{ $u->regency_id ?? '' }}', phone: '{{ $u->phone ?? '' }}' }; openEditUserModal = true">
+                                            @click="editUserData = @js($u->only(['id', 'name', 'email', 'regency_id', 'phone']) + ['role' => $u->roleName()]); openEditUserModal = true">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit User
                                         </button>
                                         <div class="action-divider"></div>
@@ -110,12 +110,12 @@
                 <tbody>
                     @forelse($users as $u)
                     @php
-                        $roleBadge = match($u->role) {
+                        $roleBadge = match($u->roleName()) {
                             'admin' => $u->isAdminProvinsi() ? 'badge-success' : ($u->isAdminKota() ? 'badge-teal' : 'badge-info'),
                             'operator' => 'badge-warning',
                             default => 'badge-neutral',
                         };
-                        $roleName = match($u->role) {
+                        $roleName = match($u->roleName()) {
                             'admin' => $u->isAdminProvinsi() ? 'ADMIN PROVINSI' : ($u->isAdminKota() ? 'ADMIN KOTA' : 'ADMIN KABUPATEN'),
                             'operator' => 'OPERATOR / INSEMINATOR',
                             default => 'PENGGUNA',
@@ -130,7 +130,7 @@
                                     </button>
                                     <div class="action-popover" role="menu">
                                         <button type="button" class="action-item action-item-warning" role="menuitem"
-                                            @click="editUserData = { id: {{ $u->id }}, name: '{{ addslashes($u->name) }}', email: '{{ $u->email }}', role: '{{ $u->role }}', regency_id: '{{ $u->regency_id ?? '' }}', phone: '{{ $u->phone ?? '' }}' }; openEditUserModal = true">
+                                            @click="editUserData = @js($u->only(['id', 'name', 'email', 'regency_id', 'phone']) + ['role' => $u->roleName()]); openEditUserModal = true">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit User
                                         </button>
                                         <div class="action-divider"></div>
@@ -232,7 +232,7 @@
                     </div>
                     <div>
                         <label for="add-user-password" class="form-label">Kata Sandi (Password) <span class="req">*</span></label>
-                        <input id="add-user-password" type="password" name="password" required placeholder="Minimal 6 karakter" class="form-control">
+                        <input id="add-user-password" type="password" name="password" required placeholder="Minimal 12 karakter" class="form-control">
                     </div>
                     <div>
                         <label for="add-user-phone" class="form-label">No. Telepon / WhatsApp</label>

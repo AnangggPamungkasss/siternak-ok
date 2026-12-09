@@ -11,12 +11,12 @@
             <span>Kembali ke Data Anak Sapi</span>
         </a>
 
-        @if(auth()->check() && (auth()->user()->isOperator() || auth()->user()->isAdmin()))
+        @can('update', $calf)
             <a href="{{ route('calves.edit', $calf->id) }}" class="btn btn-warning">
                 <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                 <span>Edit Data</span>
             </a>
-        @endif
+        @endcan
     </div>
 
     <div class="card card-pad stack">
@@ -44,7 +44,7 @@
                         <a href="{{ route('cows.show', $calf->promoted_cow_id) }}" class="text-xs text-primary fw-600">Lihat Profil Sapi Siap IB</a>
                     </div>
                 </div>
-            @elseif($calf->gender === 'Betina')
+            @elseif($calf->gender === 'Betina' && auth()->user()?->can('update', $calf))
                 <form action="{{ route('calves.promote', $calf->id) }}" method="POST" onsubmit="return confirm('Promosikan anak sapi betina ini menjadi Sapi Siap IB dewasa?')">
                     @csrf
                     <button type="submit" class="btn btn-primary">
@@ -101,7 +101,7 @@
                 <div class="kv-row">
                     <span class="kv-label">No. HP:</span>
                     <span class="kv-value tabular-nums">
-                        @if(!empty($calf->motherCow->farmer->phone))
+                        @if(auth()->user()?->can('update', $calf) && !empty($calf->motherCow->farmer->phone))
                             <a href="tel:{{ $calf->motherCow->farmer->phone }}" class="text-primary">
                                 <i class="fa-solid fa-phone" aria-hidden="true"></i> {{ $calf->motherCow->farmer->phone }}
                             </a>
@@ -130,7 +130,7 @@
                 </div>
                 <div class="kv-row">
                     <span class="kv-label">Alamat Lengkap:</span>
-                    <span class="kv-value">{{ $calf->motherCow->farmer->address ?? '-' }}</span>
+                    <span class="kv-value">{{ auth()->user()?->can('update', $calf) ? ($calf->motherCow->farmer->address ?? '-') : '-' }}</span>
                 </div>
             </div>
         </div>

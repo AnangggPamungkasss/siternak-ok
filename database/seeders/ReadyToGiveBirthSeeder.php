@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -17,8 +18,7 @@ class ReadyToGiveBirthSeeder extends Seeder
         */
 
         // Operator yang sudah ada
-        $operator = DB::table('users')
-            ->where('role', 'operator')
+        $operator = User::role('operator')
             ->first();
 
         if (!$operator) {

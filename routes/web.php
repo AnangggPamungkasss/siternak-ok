@@ -23,7 +23,7 @@ use App\Http\Controllers\NotificationController;
 Route::get('/', [AuthController::class, 'showHome'])->name('home');
 Route::get('/guest-access', [AuthController::class, 'guestAccess'])->name('guest.access');
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/guest-login', [AuthController::class, 'guestLogin'])->name('guest.login');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
@@ -60,10 +60,10 @@ Route::get('/inseminators/excel', [ReportController::class, 'exportInseminatorsE
 
 // Data Peternak (Pemilik Sapi)
 Route::get('/farmers', [FarmerController::class, 'index'])->name('farmers.index');
-Route::get('/farmers/search-json', [FarmerController::class, 'searchJson'])->name('farmers.search-json');
 
 // Inseminator & Admin Actions (Admin Kab/Kota dapat input susulan/backdate, Inseminator input bebas wilayah)
-Route::middleware(['auth', 'role:admin,operator'])->group(function () {
+Route::middleware(['auth', 'role:admin|operator'])->group(function () {
+    Route::get('/farmers/search-json', [FarmerController::class, 'searchJson'])->name('farmers.search-json');
     Route::get('/cows-create', [CowController::class, 'create'])->name('cows.create');
     Route::post('/cows', [CowController::class, 'store'])->name('cows.store');
     Route::post('/pregnancy', [PregnancyController::class, 'store'])->name('pregnancy.store');
@@ -71,7 +71,6 @@ Route::middleware(['auth', 'role:admin,operator'])->group(function () {
     Route::get('/cows-auto-nik', [CowController::class, 'getAutoNik'])->name('cows.auto-nik');
     Route::get('/cows/{id}/edit', [CowController::class, 'edit'])->name('cows.edit');
     Route::put('/cows/{id}', [CowController::class, 'update'])->name('cows.update');
-    Route::delete('/cows/{id}', [CowController::class, 'destroy'])->name('cows.destroy');
 
     // Database Master Identitas Pejantan (Straw) — Lihat untuk semua petugas, kelola untuk Admin Provinsi
     Route::get('/straws', [BullStrawController::class, 'index'])->name('straws.index');
@@ -95,6 +94,7 @@ Route::middleware(['auth', 'role:admin,operator'])->group(function () {
 
 // Administrasi Only Routes (Admin Provinsi & Admin Kabupaten/Kota)
 Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::delete('/cows/{id}', [CowController::class, 'destroy'])->name('cows.destroy');
     Route::delete('/calves/{id}', [CalfController::class, 'destroy'])->name('calves.destroy');
 
     // Manajemen Peternak (NIK opsional)

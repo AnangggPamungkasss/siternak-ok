@@ -34,10 +34,12 @@ class FarmerController extends Controller
         }
 
         if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'LIKE', "%{$search}%")
-                  ->orWhere('nik', 'LIKE', "%{$search}%")
-                  ->orWhere('phone', 'LIKE', "%{$search}%");
+            $query->where(function ($q) use ($search, $user) {
+                $q->where('name', 'LIKE', "%{$search}%");
+                if ($user?->canOperate()) {
+                    $q->orWhere('nik', 'LIKE', "%{$search}%")
+                      ->orWhere('phone', 'LIKE', "%{$search}%");
+                }
             });
         }
 
@@ -86,23 +88,22 @@ class FarmerController extends Controller
     public function searchJson(Request $request)
     {
         $user = auth()->user();
-        $q = $request->query('q');
+        $search = $request->validate(['q' => 'required|string|min:2|max:100'])['q'];
 
-        $query = Farmer::query();
-        if (auth()->check()) {
-            $query->where(function ($sq) use ($q) {
-                $sq->where('name', 'LIKE', "%{$q}%")
-                   ->orWhere('nik', 'LIKE', "%{$q}%");
-            });
-        } else {
-            $query->where('name', 'LIKE', "%{$q}%");
-        }
+        $query = Farmer::where(function ($query) use ($search, $user) {
+            $query->where('name', 'LIKE', "%{$search}%");
+            if ($user->isAdmin()) {
+                $query->orWhere('nik', 'LIKE', "%{$search}%");
+            }
+        });
 
         if ($user && $user->isAdminKabupaten()) {
             $query->where('regency_id', $user->regency_id);
         }
 
-        $farmers = $query->limit(15)->get(['id', 'nik', 'name', 'phone']);
+        $farmers = $query->orderBy('name')->limit(15)->get($user->isAdmin()
+            ? ['id', 'nik', 'name', 'phone']
+            : ['id', 'name']);
 
         return response()->json($farmers);
     }

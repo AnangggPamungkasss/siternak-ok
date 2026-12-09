@@ -24,19 +24,19 @@ class AuthController extends Controller
             $totalCalves = Calf::whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id))->count();
             $totalIb = PregnancyRecord::whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id))->count();
             $totalFarmers = \App\Models\Farmer::where('regency_id', $user->regency_id)->count();
-            $totalInseminators = \App\Models\User::where('role', 'operator')->where('regency_id', $user->regency_id)->count();
+            $totalInseminators = \App\Models\User::role('operator')->where('regency_id', $user->regency_id)->count();
         } elseif ($user && $user->isOperator()) {
             $totalCows = Cow::forOperator($user)->count();
             $totalCalves = Calf::whereHas('cow', fn($q) => $q->forOperator($user))->count();
             $totalIb = PregnancyRecord::where('operator_id', $user->id)->count();
             $totalFarmers = \App\Models\Farmer::count();
-            $totalInseminators = \App\Models\User::where('role', 'operator')->count();
+            $totalInseminators = \App\Models\User::role('operator')->count();
         } else {
             $totalCows = Cow::count();
             $totalCalves = Calf::count();
             $totalIb = PregnancyRecord::count();
             $totalFarmers = \App\Models\Farmer::count();
-            $totalInseminators = \App\Models\User::where('role', 'operator')->count();
+            $totalInseminators = \App\Models\User::role('operator')->count();
         }
 
         return view('home', compact('totalCows', 'totalCalves', 'totalIb', 'totalFarmers', 'totalInseminators'));
@@ -73,7 +73,7 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'email' => 'required|email',
-            'password' => 'required',
+            'password' => 'required|string|max:1024',
             'login_role' => 'nullable|in:admin_provinsi,admin_kabupaten,inseminator',
         ]);
 
@@ -82,6 +82,11 @@ class AuthController extends Controller
             'password' => $validated['password'],
         ];
         $loginRole = $validated['login_role'] ?? null;
+
+        if ($credentials['password'] === 'password') {
+            return back()->withErrors(['email' => 'Email atau kata sandi tidak cocok.'])
+                ->withInput($request->only('email', 'login_role'));
+        }
 
         $candidate = User::where('email', $credentials['email'])->first();
 

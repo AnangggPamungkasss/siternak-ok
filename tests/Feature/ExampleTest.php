@@ -29,7 +29,7 @@ class ExampleTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $operator = User::where('role', 'operator')->firstOrFail();
+        $operator = User::role('operator')->firstOrFail();
         $cow = Cow::firstOrFail();
         $today = Carbon::today();
 
@@ -161,7 +161,7 @@ class ExampleTest extends TestCase
         }
 
         // Role 3: Inseminator (Mobile-First Dashboard + Input IB lintas kabupaten)
-        $operator = User::where('role', 'operator')->first();
+        $operator = User::role('operator')->first();
         $this->assertNotNull($operator);
         $this->actingAs($operator)->get('/dashboard')->assertStatus(200);
         $this->actingAs($operator)->get('/cows-create')->assertStatus(200);
@@ -170,16 +170,18 @@ class ExampleTest extends TestCase
         $this->actingAs($operator)->get('/notifications/poll')->assertStatus(200);
 
         // Role 2: Admin Kabupaten/Kota (Recorder Dinas — dapat input IB susulan / backdate)
-        $adminKab = User::where('role', 'admin')->whereNotNull('regency_id')->first();
+        $adminKab = User::role('admin')->whereNotNull('regency_id')->first();
         $this->assertNotNull($adminKab);
+        $this->flushSession();
         $this->actingAs($adminKab)->get('/dashboard')->assertStatus(200);
         $this->actingAs($adminKab)->get('/cows-create')->assertStatus(200);
         $this->actingAs($adminKab)->get('/pregnancies')->assertStatus(200);
         $this->actingAs($adminKab)->get('/farmers?nik_status=without_nik')->assertStatus(200);
 
         // Role 1: Admin Provinsi
-        $adminProv = User::where('role', 'admin')->whereNull('regency_id')->first();
+        $adminProv = User::role('admin')->whereNull('regency_id')->first();
         $this->assertNotNull($adminProv);
+        $this->flushSession();
         $this->actingAs($adminProv)->get('/dashboard')->assertStatus(200);
         $this->actingAs($adminProv)->get('/regions')->assertStatus(200);
         $this->actingAs($adminProv)->get('/users')->assertStatus(200);
@@ -190,8 +192,8 @@ class ExampleTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $inseminator = User::where('role', 'operator')->firstOrFail();
-        $adminKab = User::where('role', 'admin')->whereNotNull('regency_id')->firstOrFail();
+        $inseminator = User::role('operator')->firstOrFail();
+        $adminKab = User::role('admin')->whereNotNull('regency_id')->firstOrFail();
         $village = Village::with('district.regency')->firstOrFail();
 
         // 1. Inseminator input IB dengan Peternak Custom TANPA NIK, Nama Sapi KOSONG (auto "[Nama Pemilik] 1"), Straw Custom (3 kolom), dan Tanggal Inseminasi Backdate
@@ -257,6 +259,7 @@ class ExampleTest extends TestCase
         $this->assertEquals($masterStraw->effective_kode_bull, $ib2->straw_kode_bull);
 
         // 4. Filter Tanpa NIK berfungsi pada Daftar Pemilik
+        $this->flushSession();
         $this->actingAs($adminKab)->get('/farmers?nik_status=without_nik')->assertStatus(200);
     }
 
@@ -303,28 +306,33 @@ class ExampleTest extends TestCase
             ->assertDontSee('3 Role Utama (Contoh Akun Demo)')
             ->assertDontSee('setCredentials');
 
-        $adminProv = User::where('role', 'admin')->whereNull('regency_id')->firstOrFail();
-        $adminKab = User::where('role', 'admin')->whereNotNull('regency_id')->firstOrFail();
-        $inseminator = User::where('role', 'operator')->firstOrFail();
+        $adminProv = User::role('admin')->whereNull('regency_id')->firstOrFail();
+        $adminKab = User::role('admin')->whereNotNull('regency_id')->firstOrFail();
+        $inseminator = User::role('operator')->firstOrFail();
+
+        $testPassword = 'KataSandiUji-2026';
+        foreach ([$adminProv, $adminKab, $inseminator] as $account) {
+            $account->update(['password' => $testPassword]);
+        }
 
         // Salah pintu role ditolak
         $this->from('/login')->post('/login', [
             'login_role' => 'admin_provinsi',
             'email' => $inseminator->email,
-            'password' => 'password',
+            'password' => $testPassword,
         ])->assertRedirect('/login')->assertSessionHasErrors('email');
 
         $this->from('/login')->post('/login', [
             'login_role' => 'admin_provinsi',
             'email' => $adminKab->email,
-            'password' => 'password',
+            'password' => $testPassword,
         ])->assertRedirect('/login')->assertSessionHasErrors('email');
 
         // Login sesuai masing-masing 3 pintu role berhasil
         $this->post('/login', [
             'login_role' => 'admin_provinsi',
             'email' => $adminProv->email,
-            'password' => 'password',
+            'password' => $testPassword,
         ])->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($adminProv);
         $this->post('/logout');
@@ -332,7 +340,7 @@ class ExampleTest extends TestCase
         $this->post('/login', [
             'login_role' => 'admin_kabupaten',
             'email' => $adminKab->email,
-            'password' => 'password',
+            'password' => $testPassword,
         ])->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($adminKab);
         $this->post('/logout');
@@ -340,7 +348,7 @@ class ExampleTest extends TestCase
         $this->post('/login', [
             'login_role' => 'inseminator',
             'email' => $inseminator->email,
-            'password' => 'password',
+            'password' => $testPassword,
         ])->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($inseminator);
     }

@@ -172,7 +172,7 @@ Seluruh laporan PDF (format resmi ber-Kop Dinas Peternakan & Perkebunan Provinsi
      php artisan migrate:fresh --seed
      ```
    - **Cara B — Import File SQL di phpMyAdmin:**
-     Pilih database `siternak_ok` di phpMyAdmin → tab **Import** → pilih file `database/siternak_ok.sql` → klik **Import**.
+     Untuk database baru, impor dump dari cadangan privat di phpMyAdmin, lalu jalankan `php artisan migrate --force`. Simpan salinan dump di luar repositori. Untuk database yang sudah berjalan, jalankan migration tanpa impor ulang.
 
 5. **Build Asset & Jalankan Aplikasi**:
    ```bash
@@ -183,9 +183,15 @@ Seluruh laporan PDF (format resmi ber-Kop Dinas Peternakan & Perkebunan Provinsi
 
 ---
 
-## 🔑 Kredensial Akun Login Demo
+## 🔑 Akun Login
 
-Semua kata sandi akun demo di bawah adalah: `password`
+Setelah seeding atau impor dump lama, atur kata sandi dari terminal server. Perintah ini meminta kata sandi secara interaktif dan mencabut sesi database akun tersebut.
+
+```bash
+php artisan ternak:reset-password admin@siternak.go.id
+```
+
+Untuk pembaruan server, pasang dependensi dari lock file dengan `composer install --no-dev --optimize-autoloader` sebelum `php artisan migrate --force`. Migration memindahkan role lama ke Spatie Laravel Permission. Jalankan Laravel Scheduler setiap menit untuk memperbarui status kebuntingan. Pada server HTTPS, gunakan `APP_DEBUG=false` dan `SESSION_SECURE_COOKIE=true`. Isi `TRUSTED_PROXIES` dengan IP atau CIDR proxy yang memang meneruskan trafik ke Laravel jika server menggunakan reverse proxy.
 
 | Pintu Login | Peran / Jabatan | Email Login | Cakupan Wilayah |
 | :--- | :--- | :--- | :--- |
@@ -251,7 +257,6 @@ siternak-ok/
 │   │   ├── BoalemoInseminationSeeder.php   # Seeder riwayat IB Boalemo
 │   │   ├── DatabaseSeeder.php              # Seeder utama (wilayah, user, straw, peternak, sapi)
 │   │   └── ReadyToGiveBirthSeeder.php      # Seeder sampel sapi mendekati melahirkan
-│   └── siternak_ok.sql                     # Dump MySQL terbaru siap import phpMyAdmin
 ├── launcher/
 │   ├── SiTernakLauncher.cs                 # Peluncur Windows (Web + Cron + Cloudflare HTTPS)
 │   └── build-exe.bat                       # Script kompilasi SiTernak-OK.exe
