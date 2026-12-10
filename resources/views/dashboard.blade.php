@@ -105,7 +105,7 @@
             <i class="fa-solid fa-bell" style="margin-top: 2px; font-size: 16px;" aria-hidden="true"></i>
             <div>
                 <div class="fw-bold tabular-nums">Pemantauan 3 Tahap Kebuntingan: {{ $confirmationReminders->count() }} Sapi</div>
-                <div class="text-xs">Tahap Pasca IB tampil langsung; evaluasi Tahap 1 dijadwalkan pada Hari ke-30. Buka menu khusus <strong>Konfirmasi</strong> untuk melihat seluruh tahap.</div>
+                <div class="text-xs">Kontrol Pasca IB dijadwalkan pada hari ke-90. Buka menu khusus <strong>Konfirmasi</strong> untuk melihat jadwal berikutnya dan masa tenggang 7 hari.</div>
             </div>
         </div>
         <a href="{{ route('confirmations.index') }}" class="btn btn-warning btn-sm">
@@ -116,11 +116,35 @@
     @endif
 
     {{-- Statistik Ringkas --}}
+    <div class="flex-between text-xs text-muted">
+        <span>Ringkasan pemantauan diperbarui otomatis setiap 60 detik.</span>
+        <span>Terakhir dimuat: <time>{{ now()->format('d/m/Y H:i:s') }}</time></span>
+    </div>
+    @if($selectedRegency)
+    <section class="alert alert-info" role="status">
+        <div class="alert-body">
+            <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+            <div>
+                <div class="fw-bold">Data yang ditampilkan: {{ $selectedRegency->name }}</div>
+                <div class="text-xs">Angka utama dan daftar di bawah ini difilter untuk kabupaten/kota tersebut.</div>
+            </div>
+        </div>
+        @if(!auth()->check() || !auth()->user()->isAdminKabupaten())
+        <a href="{{ route('dashboard', request()->except(['regency_id', 'district_id', 'village_id', 'page'])) }}" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            <span>Tampilkan Semua Wilayah</span>
+        </a>
+        @else
+        <span class="badge badge-neutral">Cakupan wilayah akun</span>
+        @endif
+    </section>
+    @endif
     <div class="grid-4 tabular-nums">
         <div class="stat-card">
             <div>
-                <span class="stat-label">Total Sapi di-IB</span>
-                <div class="stat-value">{{ $totalIbCount }}</div>
+                <span class="stat-label">Sapi Pernah di-IB</span>
+                <div class="stat-value" id="kpi-ib-cows">{{ $totalIbCows }} ekor</div>
+                <div class="text-xs text-muted" id="kpi-ib-services">{{ $totalIbCount }} layanan IB</div>
             </div>
             <div class="stat-icon" style="color: var(--info);"><i class="fa-solid fa-syringe" aria-hidden="true"></i></div>
         </div>
@@ -128,33 +152,50 @@
         <a href="{{ route('pregnancies.index') }}" class="stat-card is-highlight">
             <div>
                 <span class="stat-label text-primary">Total Bunting Aktif</span>
-                <div class="stat-value text-primary">{{ $totalActivePregnancies }}</div>
+                <div class="stat-value text-primary" id="kpi-active-pregnancies">{{ $totalActivePregnancies }}</div>
             </div>
             <div class="stat-icon"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i></div>
         </a>
 
         <div class="stat-card">
             <div>
-                <span class="stat-label text-warning">Bulan ke-9 (Lahir)</span>
-                <div class="stat-value text-warning">{{ $totalReadyToGiveBirth }}</div>
+                <span class="stat-label text-warning">Sudah Melahirkan</span>
+                <div class="stat-value text-warning" id="kpi-delivered-cows">{{ $totalDeliveredCows }} ekor</div>
+                <div class="text-xs text-muted" id="kpi-success-rate">Keberhasilan: {{ number_format($calvingRate, 1, ',', '.') }}% dari bunting terkonfirmasi</div>
             </div>
-            <div class="stat-icon" style="color: var(--warning);"><i class="fa-solid fa-clock" aria-hidden="true"></i></div>
+            <div class="stat-icon" style="color: var(--warning);"><i class="fa-solid fa-cow" aria-hidden="true"></i></div>
         </div>
 
         <a href="{{ route('calves.index') }}" class="stat-card">
             <div>
                 <span class="stat-label text-teal">Pedet &amp; Kelahiran</span>
-                <div class="stat-value text-teal">{{ $totalCalvesBorn }}</div>
+                <div class="stat-value text-teal" id="kpi-calves">{{ $totalCalvesBorn }}</div>
             </div>
             <div class="stat-icon" style="color: var(--teal);"><i class="fa-solid fa-baby-carriage" aria-hidden="true"></i></div>
         </a>
     </div>
 
+    @if(isset($calfBreedRecap) && $calfBreedRecap->count() > 0)
+    <div class="card card-pad stack-xs">
+        <div class="flex-between">
+            <span class="text-xs fw-bold text-muted" style="text-transform: uppercase;">Kamar Pedet Menurut Rumpun Anak Sapi</span>
+            <a href="{{ route('calves.index', request()->only(['regency_id', 'district_id', 'officer_name', 'nik_status'])) }}" class="text-xs fw-bold text-primary">Lihat seluruh pedet <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+        <div class="flex-row flex-wrap tabular-nums">
+            @foreach($calfBreedRecap as $calfBreed)
+                <a href="{{ route('calves.index', array_merge(request()->only(['regency_id', 'district_id', 'officer_name', 'nik_status']), ['breed' => $calfBreed->breed])) }}" class="badge badge-neutral">
+                    <strong>{{ $calfBreed->breed }}</strong>: {{ $calfBreed->total }} ekor
+                </a>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
     @if(isset($breedRecap) && $breedRecap->count() > 0)
     <div class="card card-pad stack-xs">
         <div class="flex-between">
             <span class="text-xs fw-bold text-muted" style="text-transform: uppercase;">
-                Rekap Per Jenis / Ras Sapi (Total IB &middot; Bunting &middot; Kelahiran/Pedet)
+                Rekap Layanan IB Menurut Rumpun Induk
             </span>
             <a href="{{ route('reports.excel', request()->query()) }}" class="text-xs fw-bold text-primary">
                 <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Ekspor Rekap Excel (.xlsx)
@@ -168,6 +209,50 @@
             @endforeach
         </div>
     </div>
+    @endif
+
+    @if(!$selectedRegency)
+    <section class="card">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fa-solid fa-map-location-dot text-primary" aria-hidden="true"></i> Ringkasan per Kabupaten/Kota</h2>
+            <span class="text-xs text-muted">Klik nama wilayah untuk memfilter dashboard</span>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table tabular-nums">
+                <thead>
+                    <tr>
+                        <th>Kabupaten / Kota</th>
+                        <th>Sapi di-IB</th>
+                        <th>Layanan IB</th>
+                        <th>Bunting aktif</th>
+                        <th>Sudah melahirkan</th>
+                        <th>Keberhasilan</th>
+                        <th>Pedet</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($regencyStats as $regencyStat)
+                    <tr>
+                        <td>
+                            <a class="text-primary fw-bold" href="{{ route('dashboard', array_merge(request()->query(), ['regency_id' => $regencyStat->id, 'district_id' => null, 'village_id' => null])) }}">
+                                {{ $regencyStat->name }} <i class="fa-solid fa-arrow-up-right-from-square text-xs" aria-hidden="true"></i>
+                            </a>
+                        </td>
+                        <td>{{ $regencyStat->ib_cows }}</td>
+                        <td>{{ $regencyStat->ib_services }}</td>
+                        <td>{{ $regencyStat->active_pregnancies }}</td>
+                        <td>{{ $regencyStat->delivered_cows }}</td>
+                        <td>{{ number_format($regencyStat->success_rate, 1, ',', '.') }}%</td>
+                        <td>{{ $regencyStat->calves }}</td>
+                    </tr>
+                    @endforeach
+                    @if($regencyStats->isEmpty())
+                    <tr><td colspan="7" class="text-center text-muted">Belum ada data wilayah.</td></tr>
+                    @endif
+                </tbody>
+            </table>
+        </div>
+    </section>
     @endif
 
     {{-- Filter --}}
@@ -221,10 +306,10 @@
                 <label for="dashboard-status" class="form-label">Tahap Kebuntingan</label>
                 <select id="dashboard-status" name="status" class="form-select">
                     <option value="">-- Semua Tahap --</option>
-                    <option value="Pasca IB" {{ $statusFilter == 'Pasca IB' ? 'selected' : '' }}>Tahap 1 &middot; Pasca IB (0-30 Hr)</option>
-                    <option value="Bunting (PKB 90 Hari)" {{ $statusFilter == 'Bunting (PKB 90 Hari)' ? 'selected' : '' }}>Tahap 2 &middot; Menunggu PKB 90 Hr</option>
-                    <option value="Siap Melahirkan (245 Hari)" {{ $statusFilter == 'Siap Melahirkan (245 Hari)' ? 'selected' : '' }}>Bunting Terkonfirmasi (PKB 90)</option>
-                    <option value="Fase Melahirkan" {{ $statusFilter == 'Fase Melahirkan' ? 'selected' : '' }}>Tahap 3 &middot; Bulan ke-9 (Lahir)</option>
+                    <option value="Pasca IB" {{ $statusFilter == 'Pasca IB' ? 'selected' : '' }}>Pasca IB &middot; Kontrol Hari ke-90</option>
+                    <option value="Bunting (PKB 90 Hari)" {{ $statusFilter == 'Bunting (PKB 90 Hari)' ? 'selected' : '' }}>Kebuntingan &middot; Kontrol Hari ke-180</option>
+                    <option value="Siap Melahirkan (245 Hari)" {{ $statusFilter == 'Siap Melahirkan (245 Hari)' ? 'selected' : '' }}>Kebuntingan &middot; Kontrol Hari ke-270</option>
+                    <option value="Fase Melahirkan" {{ $statusFilter == 'Fase Melahirkan' ? 'selected' : '' }}>Melahirkan dan Pedet</option>
                     <option value="Melahirkan (Selesai)" {{ $statusFilter == 'Melahirkan (Selesai)' ? 'selected' : '' }}>Melahirkan (Selesai)</option>
                     <option value="Gagal/Keguguran" {{ $statusFilter == 'Gagal/Keguguran' ? 'selected' : '' }}>Tidak Bunting / Siap IB Ulang</option>
                 </select>
@@ -397,9 +482,9 @@
                             <div class="text-xs text-muted" style="margin-top: 2px;">Inseminator: {{ $rec->officer_name ?? '-' }}</div>
                         </td>
                         <td class="text-xs tabular-nums">
-                            <div>Tahap 1 (30 Hr): <strong class="text-info">{{ $rec->day30_date ? $rec->day30_date->format('d/m/Y') : '-' }}</strong></div>
-                            <div>Tahap 2 (PKB 90): <strong class="text-primary">{{ $rec->day90_date ? $rec->day90_date->format('d/m/Y') : '-' }}</strong></div>
-                            <div>Tahap 3 (Bln 9): <strong class="text-warning">{{ ($rec->target_month9_date ?? $rec->estimated_birth_date)?->format('d/m/Y') ?? '-' }}</strong></div>
+                            <div>Pasca IB (90 Hr): <strong class="text-info">{{ $rec->day90_date ? $rec->day90_date->format('d/m/Y') : '-' }}</strong></div>
+                            <div>Kebuntingan (180 Hr): <strong class="text-primary">{{ $rec->day180_date ? $rec->day180_date->format('d/m/Y') : '-' }}</strong></div>
+                            <div>Melahirkan dan Pedet (270 Hr): <strong class="text-warning">{{ $rec->day270_date ? $rec->day270_date->format('d/m/Y') : '-' }}</strong></div>
                         </td>
                         <td class="tabular-nums">
                             <div class="fw-bold text-primary">{{ $rec->pregnancy_age_label }}</div>
@@ -412,7 +497,7 @@
                             <span class="badge {{ $badge['bg'] }}">{{ $badge['label'] }}</span>
                             @if($rec->is_auto_advanced)
                                 <div class="text-xs text-warning fw-600" style="margin-top: 3px;">
-                                    <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Auto Lanjut (3 Hari Expired)
+                                    <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Auto Lanjut (7 Hari tanpa respons)
                                 </div>
                             @endif
                         </td>
@@ -432,4 +517,7 @@
     </div>
 
 </div>
+<script>
+    window.setTimeout(() => window.location.reload(), 60000);
+</script>
 @endsection

@@ -101,6 +101,7 @@
                 <div class="kv-row">
                     <span class="kv-label">No. HP:</span>
                     <span class="kv-value tabular-nums">
+                        @can('view-farmer-private-data')
                         @if(!empty($calf->motherCow->farmer->phone))
                             <a href="tel:{{ $calf->motherCow->farmer->phone }}" class="text-primary">
                                 <i class="fa-solid fa-phone" aria-hidden="true"></i> {{ $calf->motherCow->farmer->phone }}
@@ -108,14 +109,17 @@
                         @else
                             -
                         @endif
+                        @else
+                            Data pribadi terlindungi
+                        @endcan
                     </span>
                 </div>
-                @if(auth()->check() && auth()->user()->isAdmin())
+                @can('view-farmer-private-data')
                 <div class="kv-row">
                     <span class="kv-label">NIK Peternak:</span>
                     <span class="kv-value text-warning font-mono tabular-nums">{{ $calf->motherCow->farmer->nik ?? '-' }}</span>
                 </div>
-                @endif
+                @endcan
                 <div class="kv-row">
                     <span class="kv-label">Kode Straw Pejantan:</span>
                     <span class="kv-value text-teal font-mono">{{ $calf->pregnancyRecord->semen_code ?? '-' }}</span>

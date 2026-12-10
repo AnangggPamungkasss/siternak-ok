@@ -11,7 +11,7 @@
         <div>
             <h1 class="page-header-title">
                 <i class="fa-solid fa-user-gear text-primary" aria-hidden="true"></i>
-                <span>Kelola 3 Role Utama (Admin Provinsi, Admin Kab/Kota &amp; Inseminator)</span>
+                <span>Kelola Akun Pengguna</span>
             </h1>
             <p class="page-header-sub">
                 Pengaturan akun resmi: <strong>Admin Provinsi</strong> (seluruh Gorontalo, wilayah &amp; master straw), <strong>Admin Kabupaten/Kota (Recorder Dinas)</strong> (otomatis terfilter per kabupaten), dan <strong>Inseminator</strong> (input lapangan mobile lintas kabupaten).
@@ -25,10 +25,12 @@
         </div>
 
         <div class="page-header-actions">
+            @can('manage-users')
             <button type="button" @click="openAddUserModal = true" class="btn btn-primary">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i>
                 <span>Tambah User / Admin Baru</span>
             </button>
+            @endcan
         </div>
     </div>
 
@@ -37,16 +39,8 @@
         <div class="mobile-list">
             @forelse($users as $u)
                 @php
-                    $roleBadge = match($u->role) {
-                        'admin' => $u->isAdminProvinsi() ? 'badge-success' : ($u->isAdminKota() ? 'badge-teal' : 'badge-info'),
-                        'operator' => 'badge-warning',
-                        default => 'badge-neutral',
-                    };
-                    $roleName = match($u->role) {
-                        'admin' => $u->isAdminProvinsi() ? 'ADMIN PROVINSI' : 'ADMIN KAB/KOTA',
-                        'operator' => 'INSEMINATOR',
-                        default => 'PENGGUNA',
-                    };
+                    $roleBadge = $u->hasRole('admin_provinsi') ? 'badge-success' : ($u->hasRole('admin_kabupaten_kota') ? 'badge-info' : ($u->hasRole('inseminator') ? 'badge-warning' : 'badge-neutral'));
+                    $roleName = $u->hasRole('admin_provinsi') ? 'ADMIN PROVINSI' : ($u->hasRole('admin_kabupaten_kota') ? 'ADMIN KAB/KOTA' : ($u->hasRole('inseminator') ? 'INSEMINATOR' : 'PENGGUNA'));
                 @endphp
                 <div class="mobile-row stack-sm">
                     <div class="mobile-row-top">
@@ -57,17 +51,19 @@
                                         <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
                                     </button>
                                     <div class="action-popover" role="menu">
+                                        @can('manage-users')
                                         <button type="button" class="action-item action-item-warning" role="menuitem"
                                             @click="editUserData = { id: {{ $u->id }}, name: '{{ addslashes($u->name) }}', email: '{{ $u->email }}', role: '{{ $u->role }}', regency_id: '{{ $u->regency_id ?? '' }}', phone: '{{ $u->phone ?? '' }}' }; openEditUserModal = true">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit User
                                         </button>
                                         <div class="action-divider"></div>
-                                        <form action="{{ route('users.destroy', $u->id) }}" method="POST" onsubmit="return confirm('Hapus pengguna ini?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="action-item action-item-danger" role="menuitem">
-                                                <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus User
+                                        <form action="{{ route('users.toggle-status', $u->id) }}" method="POST" onsubmit="return confirm('{{ $u->is_active ? 'Nonaktifkan' : 'Aktifkan' }} akun ini?')">
+                                            @csrf @method('PATCH')
+                                            <button type="submit" class="action-item {{ $u->is_active ? 'action-item-danger' : 'action-item-warning' }}" role="menuitem">
+                                                <i class="fa-solid {{ $u->is_active ? 'fa-user-slash' : 'fa-user-check' }}" aria-hidden="true"></i> {{ $u->is_active ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}
                                             </button>
                                         </form>
+                                        @endcan
                                     </div>
                                 </div>
                             @endif
@@ -87,7 +83,7 @@
                             </div>
                         </div>
 
-                        <span class="badge {{ $roleBadge }}">{{ $roleName }}</span>
+                        <div class="stack-xs"><span class="badge {{ $roleBadge }}">{{ $roleName }}</span><span class="badge {{ $u->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $u->is_active ? 'AKTIF' : 'NONAKTIF' }}</span></div>
                     </div>
                 </div>
             @empty
@@ -105,21 +101,14 @@
                         <th>Email Login</th>
                         <th>Scope Wilayah</th>
                         <th>Role Hak Akses</th>
+                        <th>Status Akun</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse($users as $u)
                     @php
-                        $roleBadge = match($u->role) {
-                            'admin' => $u->isAdminProvinsi() ? 'badge-success' : ($u->isAdminKota() ? 'badge-teal' : 'badge-info'),
-                            'operator' => 'badge-warning',
-                            default => 'badge-neutral',
-                        };
-                        $roleName = match($u->role) {
-                            'admin' => $u->isAdminProvinsi() ? 'ADMIN PROVINSI' : ($u->isAdminKota() ? 'ADMIN KOTA' : 'ADMIN KABUPATEN'),
-                            'operator' => 'OPERATOR / INSEMINATOR',
-                            default => 'PENGGUNA',
-                        };
+                        $roleBadge = $u->hasRole('admin_provinsi') ? 'badge-success' : ($u->hasRole('admin_kabupaten_kota') ? 'badge-info' : ($u->hasRole('inseminator') ? 'badge-warning' : 'badge-neutral'));
+                        $roleName = $u->hasRole('admin_provinsi') ? 'ADMIN PROVINSI' : ($u->hasRole('admin_kabupaten_kota') ? 'ADMIN KAB/KOTA' : ($u->hasRole('inseminator') ? 'OPERATOR / INSEMINATOR' : 'PENGGUNA'));
                     @endphp
                     <tr>
                         <td class="col-action">
@@ -129,17 +118,19 @@
                                         <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
                                     </button>
                                     <div class="action-popover" role="menu">
+                                        @can('manage-users')
                                         <button type="button" class="action-item action-item-warning" role="menuitem"
                                             @click="editUserData = { id: {{ $u->id }}, name: '{{ addslashes($u->name) }}', email: '{{ $u->email }}', role: '{{ $u->role }}', regency_id: '{{ $u->regency_id ?? '' }}', phone: '{{ $u->phone ?? '' }}' }; openEditUserModal = true">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit User
                                         </button>
                                         <div class="action-divider"></div>
-                                        <form action="{{ route('users.destroy', $u->id) }}" method="POST" onsubmit="return confirm('Hapus pengguna ini?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="action-item action-item-danger" role="menuitem">
-                                                <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus User
+                                        <form action="{{ route('users.toggle-status', $u->id) }}" method="POST" onsubmit="return confirm('{{ $u->is_active ? 'Nonaktifkan' : 'Aktifkan' }} akun ini?')">
+                                            @csrf @method('PATCH')
+                                            <button type="submit" class="action-item {{ $u->is_active ? 'action-item-danger' : 'action-item-warning' }}" role="menuitem">
+                                                <i class="fa-solid {{ $u->is_active ? 'fa-user-slash' : 'fa-user-check' }}" aria-hidden="true"></i> {{ $u->is_active ? 'Nonaktifkan Akun' : 'Aktifkan Akun' }}
                                             </button>
                                         </form>
+                                        @endcan
                                     </div>
                                 </div>
                             @else
@@ -174,10 +165,11 @@
                         <td class="nowrap">
                             <span class="badge {{ $roleBadge }}">{{ $roleName }}</span>
                         </td>
+                        <td class="nowrap"><span class="badge {{ $u->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $u->is_active ? 'AKTIF' : 'NONAKTIF' }}</span></td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="5" class="text-center text-muted" style="padding: 28px;">Tidak ada user ditemukan pada scope ini.</td>
+                        <td colspan="6" class="text-center text-muted" style="padding: 28px;">Tidak ada user ditemukan pada scope ini.</td>
                     </tr>
                     @endforelse
                 </tbody>
@@ -186,6 +178,7 @@
     </div>
 
     {{-- Modal Tambah User --}}
+    @can('manage-users')
     <div x-show="openAddUserModal" x-cloak class="modal-overlay" role="dialog" aria-modal="true">
         <div @click.away="openAddUserModal = false" class="modal-box">
             <div class="modal-header">
@@ -246,7 +239,9 @@
             </form>
         </div>
     </div>
+    @endcan
 
+    @can('manage-users')
     {{-- Modal Edit User --}}
     <div x-show="openEditUserModal" x-cloak class="modal-overlay" role="dialog" aria-modal="true">
         <div @click.away="openEditUserModal = false" class="modal-box">
@@ -302,6 +297,7 @@
             </form>
         </div>
     </div>
+    @endcan
 
 </div>
 @endsection

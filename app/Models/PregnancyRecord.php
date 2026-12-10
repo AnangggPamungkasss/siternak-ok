@@ -33,6 +33,7 @@ class PregnancyRecord extends Model
         'is_custom_straw',
         'day30_date',
         'day90_date',
+        'day180_date',
         'day245_date',
         'day270_date',
         'estimated_birth_date',
@@ -52,6 +53,7 @@ class PregnancyRecord extends Model
         'insemination_date' => 'date',
         'day30_date' => 'date',
         'day90_date' => 'date',
+        'day180_date' => 'date',
         'day245_date' => 'date',
         'day270_date' => 'date',
         'estimated_birth_date' => 'date',
@@ -191,7 +193,8 @@ class PregnancyRecord extends Model
         $targetDate = match ($milestoneType) {
             '30day' => $this->day30_date,
             '90day' => $this->day90_date,
-            '270day', '245day' => $this->target_month9_date,
+            '180day' => $this->day180_date,
+            '270day', '245day' => $this->day270_date ?? $this->target_month9_date,
             'birth' => $this->estimated_birth_date,
             default => $this->estimated_birth_date,
         };
@@ -201,9 +204,9 @@ class PregnancyRecord extends Model
         }
 
         $titlePrefix = match ($milestoneType) {
-            '30day' => 'Tahap 1 (Hari ke-30): Evaluasi Awal Pasca IB',
-            '90day' => 'Tahap 2 (Hari ke-90): Pemeriksaan Kebuntingan (PKB)',
-            '270day', '245day', 'birth' => 'Tahap 3 (Bulan ke-9): Konfirmasi Kelahiran Sapi',
+            '30day', '90day' => 'Tahap 1 (Hari ke-90): Kontrol Kebuntingan',
+            '180day' => 'Tahap 2 (Hari ke-180): Kontrol Kebuntingan',
+            '270day', '245day', 'birth' => 'Tahap 3 (Hari ke-270): Konfirmasi Melahirkan Sapi',
             default => 'Reminder Kebuntingan Sapi',
         };
 
@@ -260,22 +263,26 @@ class PregnancyRecord extends Model
 
     /*
     |--------------------------------------------------------------------------
-    | AUTO ADVANCE — LOGIKA 3 TAHAP BERBASIS TANGGAL INSEMINASI + AUTO-LANJUT 3 HARI
+    | AUTO ADVANCE — KONTROL HARI 90/180/270 + MASA TENGGANG 7 HARI
     |--------------------------------------------------------------------------
     |
-    | 1. Tahap 1 — Hari ke-30 (day30_date + 3 hari tanpa respons Admin Kab/Kota)
+    | 1. Tahap 1 — Hari ke-90 (day90_date + 7 hari tanpa respons)
     |    -> Lanjut ke 'Bunting (PKB 90 Hari)'
     |
-    | 2. Tahap 2 — Hari ke-90 / 3 Bulan (day90_date + 3 hari tanpa respons)
-    |    -> Lanjut dianggap Bunting Terkonfirmasi ('Siap Melahirkan (245 Hari)')
+    | 2. Tahap 2 — Hari ke-180 (day180_date + 7 hari tanpa respons)
+    |    -> Lanjut ke 'Siap Melahirkan (245 Hari)'
     |
-    | 3. Tahap 3 — Bulan ke-9 (~Hari ke-270 sampai 280 dari tanggal_inseminasi)
-    |    -> Masuk 'Fase Melahirkan' (Menunggu Konfirmasi Kelahiran)
+    | 3. Tahap 3 — Hari ke-270 (day270_date + 7 hari tanpa respons)
+    |    -> Masuk 'Fase Melahirkan' (menunggu konfirmasi kelahiran)
     |
     */
 
     public function checkAndAutoAdvance(): bool
     {
+        if ($this->cow && $this->cow->isExited()) {
+            return false;
+        }
+
         if (in_array($this->status, [
             'Melahirkan (Selesai)',
             'Gagal/Keguguran',
@@ -286,16 +293,20 @@ class PregnancyRecord extends Model
         $today = Carbon::today();
         $changed = false;
 
-        // Pastikan day270_date tersedia untuk data lama
+        // Pastikan tanggal milestone tersedia untuk data lama
+        $day90 = $this->day90_date
+            ?? ($this->insemination_date ? $this->insemination_date->copy()->addDays(90) : null);
+        $day180 = $this->day180_date
+            ?? ($this->insemination_date ? $this->insemination_date->copy()->addDays(180) : null);
         $day270 = $this->day270_date
             ?? ($this->insemination_date ? $this->insemination_date->copy()->addDays(270) : null);
 
-        // 1. TAHAP 1 (HARI KE-30): PASCA IB -> BUNTING (MENUNGGU PKB 90 HARI)
+        // 1. TAHAP 1 (HARI KE-90): PASCA IB -> MENUNGGU KONTROL HARI KE-180
         if (
             in_array($this->status, ['Pasca IB', 'Estimasi 30 Hari']) &&
-            $this->day30_date
+            $day90
         ) {
-            $deadline = $this->day30_date->copy()->addDays(3);
+            $deadline = $day90->copy()->addDays(7);
 
             if ($today->greaterThanOrEqualTo($deadline)) {
                 $this->update([
@@ -311,12 +322,12 @@ class PregnancyRecord extends Model
             }
         }
 
-        // 2. TAHAP 2 (HARI KE-90 / 3 BULAN): PKB 90 HARI -> BUNTING TERKONFIRMASI MENUJU BULAN KE-9
+        // 2. TAHAP 2 (HARI KE-180): PKB -> MENUNGGU KONFIRMASI HARI KE-270
         if (
             $this->status === 'Bunting (PKB 90 Hari)' &&
-            $this->day90_date
+            $day180
         ) {
-            $deadline = $this->day90_date->copy()->addDays(3);
+            $deadline = $day180->copy()->addDays(7);
 
             if ($today->greaterThanOrEqualTo($deadline)) {
                 $this->update([
@@ -332,11 +343,11 @@ class PregnancyRecord extends Model
             }
         }
 
-        // 3. TAHAP 3 (BULAN KE-9 / HARI KE-270): MASUK FASE KONFIRMASI KELAHIRAN
+        // 3. TAHAP 3 (HARI KE-270): MASUK FASE KONFIRMASI KELAHIRAN
         if (
             $this->status === 'Siap Melahirkan (245 Hari)' &&
             $day270 &&
-            $today->greaterThanOrEqualTo($day270)
+            $today->greaterThanOrEqualTo($day270->copy()->addDays(7))
         ) {
             $this->update([
                 'status' => 'Fase Melahirkan',
@@ -355,41 +366,42 @@ class PregnancyRecord extends Model
 
     /*
     |--------------------------------------------------------------------------
-    | QUERY SCOPE: NOTIFIKASI 3 TAHAP (HARI 30, HARI 90, BULAN KE-9)
+    | QUERY SCOPE: NOTIFIKASI 3 TAHAP (HARI 90, 180, 270)
     |--------------------------------------------------------------------------
     */
 
     public function scopeDueForReminder($query, ?Carbon $today = null)
     {
         $today = $today ?? Carbon::today();
-        $threeDaysAgo = $today->copy()->subDays(3);
+        $sevenDaysAgo = $today->copy()->subDays(7);
 
         return $query
             ->whereNotIn('status', [
                 'Melahirkan (Selesai)',
                 'Gagal/Keguguran',
             ])
-            ->where(function ($q) use ($today, $threeDaysAgo) {
-                // Tahap 1: Pasca IB langsung dipantau sampai Hari ke-30;
-                // setelah tanggal target, pengingat berlanjut dalam jendela 3 hari.
-                $q->where(function ($sub) use ($today, $threeDaysAgo) {
-                    $sub->where(function ($pending) use ($today) {
-                        $pending->where('status', 'Pasca IB')
-                            ->whereDate('day30_date', '>=', $today);
-                    })->orWhere(function ($due) use ($today, $threeDaysAgo) {
-                        $due->whereIn('status', ['Pasca IB', 'Estimasi 30 Hari'])
-                            ->whereDate('day30_date', '<=', $today)
-                            ->whereDate('day30_date', '>=', $threeDaysAgo);
-                    });
-                })
-                // Tahap 2: Hari ke-90 / 3 Bulan (PKB Pasti, jendela 3 hari)
-                ->orWhere(function ($sub) use ($today, $threeDaysAgo) {
-                    $sub->where('status', 'Bunting (PKB 90 Hari)')
+            ->whereHas('cow', fn($cowQuery) => $cowQuery->whereNotIn('current_status', Cow::EXIT_STATUSES))
+            ->where(function ($q) use ($today, $sevenDaysAgo) {
+                // Tahap 1: Hari ke-90, antrean dibuka saat milestone dan bertahan 7 hari.
+                $q->where(function ($sub) use ($today, $sevenDaysAgo) {
+                    $sub->whereIn('status', ['Pasca IB', 'Estimasi 30 Hari'])
                         ->whereDate('day90_date', '<=', $today)
-                        ->whereDate('day90_date', '>=', $threeDaysAgo);
+                        ->whereDate('day90_date', '>=', $sevenDaysAgo);
                 })
-                // Tahap 3: Bulan ke-9 (~Hari ke-270 s/d HPL dan seterusnya sampai dikonfirmasi Melahirkan/Gagal)
-                ->orWhere('status', 'Fase Melahirkan');
+                // Tahap 2: Hari ke-180, masa respons 7 hari.
+                ->orWhere(function ($sub) use ($today, $sevenDaysAgo) {
+                    $sub->where('status', 'Bunting (PKB 90 Hari)')
+                        ->whereDate('day180_date', '<=', $today)
+                        ->whereDate('day180_date', '>=', $sevenDaysAgo);
+                })
+                // Tahap 3: Hari ke-270, lalu tetap menunggu konfirmasi kelahiran.
+                ->orWhere(function ($sub) use ($today, $sevenDaysAgo) {
+                    $sub->where(function ($due) use ($today, $sevenDaysAgo) {
+                        $due->where('status', 'Siap Melahirkan (245 Hari)')
+                            ->whereDate('day270_date', '<=', $today)
+                            ->whereDate('day270_date', '>=', $sevenDaysAgo);
+                    })->orWhere('status', 'Fase Melahirkan');
+                });
             });
     }
 
@@ -398,8 +410,8 @@ class PregnancyRecord extends Model
         if (in_array($this->status, ['Pasca IB', 'Estimasi 30 Hari'])) {
             return [
                 'stage' => 1,
-                'label' => 'Tahap 1 · Pasca IB / Evaluasi Hari ke-30',
-                'target_date' => $this->day30_date,
+                'label' => 'Pasca IB',
+                'target_date' => $this->day90_date,
                 'question' => 'Apakah kebuntingan berlanjut atau gagal / minta kawin ulang?',
             ];
         }
@@ -407,16 +419,16 @@ class PregnancyRecord extends Model
         if ($this->status === 'Bunting (PKB 90 Hari)') {
             return [
                 'stage' => 2,
-                'label' => 'Tahap 2 · Hari ke-90 / 3 Bulan (PKB Pasti)',
-                'target_date' => $this->day90_date,
-                'question' => 'Hasil pemeriksaan kebuntingan (PKB): Bunting atau Tidak Bunting?',
+                'label' => 'Kebuntingan',
+                'target_date' => $this->day180_date,
+                'question' => 'Apakah sapi masih bunting pada kontrol 180 hari?',
             ];
         }
 
         return [
             'stage' => 3,
-            'label' => 'Tahap 3 · Bulan ke-9 (Konfirmasi Kelahiran)',
-            'target_date' => $this->target_month9_date ?? $this->estimated_birth_date,
+            'label' => 'Melahirkan dan Pedet',
+            'target_date' => $this->day270_date ?? $this->target_month9_date ?? $this->estimated_birth_date,
             'question' => 'Apakah sapi sudah melahirkan? Jika Ya, otomatis masuk Data Pedet & Kelahiran.',
         ];
     }
@@ -430,10 +442,10 @@ class PregnancyRecord extends Model
     public function getStatusDisplayLabelAttribute(): string
     {
         return match ($this->status) {
-            'Pasca IB', 'Estimasi 30 Hari' => 'Pasca IB (Menunggu Cek Hari ke-30)',
-            'Bunting (PKB 90 Hari)' => 'Lanjut Tahap 1 (Menunggu PKB 90 Hari)',
-            'Siap Melahirkan (245 Hari)' => 'Bunting Terkonfirmasi (PKB 90 Hari)',
-            'Fase Melahirkan' => 'Bulan ke-9 (Konfirmasi Kelahiran)',
+            'Pasca IB', 'Estimasi 30 Hari' => 'Pasca IB (Kontrol 90 Hari)',
+            'Bunting (PKB 90 Hari)' => 'Kebuntingan (Kontrol 180 Hari)',
+            'Siap Melahirkan (245 Hari)' => 'Kebuntingan (Kontrol 270 Hari)',
+            'Fase Melahirkan' => 'Melahirkan dan Pedet',
             'Melahirkan (Selesai)' => 'Melahirkan (Selesai)',
             'Gagal/Keguguran' => 'Tidak Bunting / Gagal (Siap IB Ulang)',
             default => $this->status,
@@ -460,41 +472,49 @@ class PregnancyRecord extends Model
         $days = $this->days_remaining;
 
         if (in_array($this->status, ['Pasca IB', 'Estimasi 30 Hari'])) {
-            $daysTo30 = $this->day30_date ? $today->diffInDays($this->day30_date, false) : 30;
+            $daysTo30 = $this->day90_date ? $today->diffInDays($this->day90_date, false) : 90;
 
-            if ($daysTo30 <= 0 && $daysTo30 >= -3) {
+            if ($daysTo30 <= 0 && $daysTo30 >= -7) {
                 return [
                     'bg' => 'badge-solid-amber',
-                    'label' => 'Tahap 1 (Hari 30): Perlu Konfirmasi',
+                    'label' => 'Pasca IB: Perlu Konfirmasi',
                 ];
             }
 
             return [
                 'bg' => 'badge-info',
-                'label' => 'Pasca IB (Cek 30 Hr: ' . max(0, $daysTo30) . ' hr lagi)',
+                'label' => 'Pasca IB (Kontrol 90 Hari: ' . max(0, $daysTo30) . ' hr lagi)',
             ];
         }
 
         if ($this->status === 'Bunting (PKB 90 Hari)') {
-            $daysTo90 = $this->day90_date ? $today->diffInDays($this->day90_date, false) : 90;
+            $daysTo90 = $this->day180_date ? $today->diffInDays($this->day180_date, false) : 180;
 
-            if ($daysTo90 <= 0 && $daysTo90 >= -3) {
+            if ($daysTo90 <= 0 && $daysTo90 >= -7) {
                 return [
                     'bg' => 'badge-solid-emerald',
-                    'label' => 'Tahap 2 (PKB 90 Hr): Perlu Konfirmasi',
+                    'label' => 'Kebuntingan: Perlu Konfirmasi',
                 ];
             }
 
             return [
                 'bg' => 'badge-success',
-                'label' => 'Menunggu PKB 90 Hr (' . $this->pregnancy_age_label . ')',
+                'label' => 'Kebuntingan (Kontrol 180 Hari · ' . $this->pregnancy_age_label . ')',
             ];
         }
 
         if ($this->status === 'Siap Melahirkan (245 Hari)') {
+            $daysTo270 = $this->day270_date ? $today->diffInDays($this->day270_date, false) : 270 - $this->days_since_insemination;
+            if ($daysTo270 <= 0 && $daysTo270 >= -7) {
+                return [
+                    'bg' => 'badge-solid-amber',
+                    'label' => 'Melahirkan dan Pedet: Perlu Konfirmasi',
+                ];
+            }
+
             return [
                 'bg' => 'badge-teal',
-                'label' => 'Bunting Terkonfirmasi (' . $this->pregnancy_age_label . ' · HPL ' . max(0, $days) . ' hr)',
+                'label' => 'Kebuntingan (Kontrol 270 Hari · ' . $this->pregnancy_age_label . ')',
             ];
         }
 
@@ -502,13 +522,13 @@ class PregnancyRecord extends Model
             if ($this->estimated_birth_date && $today->greaterThan($this->estimated_birth_date)) {
                 return [
                     'bg' => 'badge-danger',
-                    'label' => 'Tahap 3 (Lewat HPL): Wajib Konfirmasi',
+                    'label' => 'Melahirkan dan Pedet (Lewat HPL): Wajib Konfirmasi',
                 ];
             }
 
             return [
                 'bg' => 'badge-solid-amber',
-                'label' => 'Tahap 3 (Bulan ke-9): Konfirmasi Kelahiran',
+                'label' => 'Melahirkan dan Pedet: Konfirmasi Kelahiran',
             ];
         }
 

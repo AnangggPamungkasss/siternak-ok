@@ -9,9 +9,9 @@
         <div>
             <h1 class="page-header-title">
                 <i class="fa-solid fa-trophy text-warning" aria-hidden="true"></i>
-                <span>Leaderboard Inseminator (Data Pelayanan IB Terbanyak)</span>
+                <span>Leaderboard Kinerja Inseminator</span>
             </h1>
-            <p class="page-header-sub">Peringkat kinerja inseminator berdasarkan jumlah pelayanan Inseminasi Buatan (IB), hasil kebuntingan, dan nilai Conception Rate (CR %).</p>
+            <p class="page-header-sub">Peringkat utama berdasarkan CR tertinggi. Jika CR seri: pelayanan IB terbanyak, CvR tertinggi, lalu wilayah A–Z dan nama inseminator A–Z.</p>
         </div>
 
         <div class="page-header-actions">
@@ -58,7 +58,7 @@
         <div class="stat-card">
             <div>
                 <span class="stat-label text-teal">Rata-rata CR %</span>
-                <div class="stat-value text-teal">{{ $avgCr }}%</div>
+                <div class="stat-value text-teal">{{ number_format($avgCr, 2, ',', '.') }}%</div>
             </div>
             <div class="stat-icon" style="color: var(--teal);"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
         </div>
@@ -107,7 +107,7 @@
         <div class="card-header">
             <h2 class="card-title">
                 <i class="fa-solid fa-trophy text-warning" aria-hidden="true"></i>
-                <span>Peringkat Kinerja Inseminator (Terbanyak ke Tersedikit)</span>
+                <span>Peringkat Kinerja Inseminator (CR Tertinggi)</span>
             </h2>
         </div>
 
@@ -122,9 +122,10 @@
                         <span class="fw-bold">{{ $row->officer_name }}</span>
                     </div>
                     <span class="badge {{ $row->cr >= 60 ? 'badge-success' : ($row->cr >= 40 ? 'badge-warning' : 'badge-danger') }}">
-                        CR {{ $row->cr }}%
+                        CR {{ number_format($row->cr, 2, ',', '.') }}%
                     </span>
                 </div>
+                <div class="text-xs text-muted">{{ $row->regency_name ?: 'Wilayah tidak diketahui' }} · {{ $row->performance_label }}</div>
                 <div class="grid-3 sub-box text-center text-xs">
                     <div>
                         <span class="text-muted" style="display:block;">Pelayanan IB</span>
@@ -151,6 +152,7 @@
                     <tr>
                         <th class="text-center" style="width: 72px;">Peringkat</th>
                         <th>Nama Inseminator / Petugas</th>
+                        <th>Kabupaten / Kota</th>
                         <th class="text-center">Total Pelayanan IB</th>
                         <th class="text-center">Sapi Bunting Positif</th>
                         <th class="text-center">Pedet Lahir Selesai</th>
@@ -173,29 +175,24 @@
                                 <span class="badge badge-success"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i></span>
                                 <div>
                                     <div class="fw-bold">{{ $row->officer_name }}</div>
-                                    <div class="text-xs text-muted">Inseminator Terdaftar</div>
+                                    <div class="text-xs text-muted">{{ $row->regency_name ?: 'Wilayah tidak diketahui' }}</div>
                                 </div>
                             </div>
                         </td>
+                        <td>{{ $row->regency_name ?: 'Wilayah tidak diketahui' }}</td>
                         <td class="text-center fw-bold text-info" style="font-size: 14px;">{{ number_format($row->total_ib) }}</td>
                         <td class="text-center fw-bold text-primary" style="font-size: 14px;">{{ number_format($row->total_bunting) }}</td>
                         <td class="text-center fw-bold text-teal" style="font-size: 14px;">{{ number_format($row->total_melahirkan) }}</td>
                         <td class="text-center">
-                            <span class="badge {{ $row->cr >= 60 ? 'badge-success' : ($row->cr >= 40 ? 'badge-warning' : 'badge-danger') }}">{{ $row->cr }}%</span>
+                            <span class="badge {{ $row->cr >= 60 ? 'badge-success' : ($row->cr >= 40 ? 'badge-warning' : 'badge-danger') }}">{{ number_format($row->cr, 2, ',', '.') }}%</span>
                         </td>
                         <td class="text-center">
-                            @if($row->cr >= 60)
-                                <span class="badge badge-success">Sangat Baik</span>
-                            @elseif($row->cr >= 40)
-                                <span class="badge badge-warning">Cukup</span>
-                            @else
-                                <span class="badge badge-danger">Perlu Evaluasi</span>
-                            @endif
+                            <span class="badge {{ $row->cr >= 60 ? 'badge-success' : ($row->cr >= 40 ? 'badge-warning' : 'badge-danger') }}">{{ $row->performance_label }}</span>
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="text-center text-muted" style="padding: 28px;">Belum ada data inseminator yang sesuai dengan pencarian.</td>
+                        <td colspan="8" class="text-center text-muted" style="padding: 28px;">Belum ada data inseminator yang sesuai dengan pencarian.</td>
                     </tr>
                     @endforelse
                 </tbody>

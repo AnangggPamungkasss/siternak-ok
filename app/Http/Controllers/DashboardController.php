@@ -11,8 +11,8 @@ use App\Models\PregnancyRecord;
 use App\Models\Regency;
 use App\Models\District;
 use App\Models\Calf;
+use App\Services\PregnancyStageNotificationOutbox;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
@@ -23,11 +23,11 @@ class DashboardController extends Controller
         $isPureOperator = $user && $user->isOperator() && !$user->isAdmin();
         $isAdminKabupaten = $user && $user->isAdminKabupaten();
 
-        // 1. Auto-lanjut 3 hari berbasis tanggal_inseminasi
+        // 1. Auto-lanjut setelah masa tenggang 7 hari berbasis tanggal inseminasi
         $activeCheckQuery = PregnancyRecord::whereNotIn('status', [
             'Melahirkan (Selesai)',
             'Gagal/Keguguran',
-        ]);
+        ])->whereHas('cow', fn($q) => $q->whereNotIn('current_status', Cow::EXIT_STATUSES));
 
         if ($isPureOperator) {
             $activeCheckQuery->where('operator_id', $user->id);
@@ -37,8 +37,21 @@ class DashboardController extends Controller
             });
         }
 
-        foreach ($activeCheckQuery->get() as $record) {
-            $record->checkAndAutoAdvance();
+        if ($user) {
+            $outbox = app(PregnancyStageNotificationOutbox::class);
+            $dueNotificationQuery = PregnancyRecord::with('cow')->dueForReminder();
+            if ($isPureOperator) {
+                $dueNotificationQuery->where('operator_id', $user->id);
+            } elseif ($isAdminKabupaten) {
+                $dueNotificationQuery->whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id));
+            }
+            foreach ($dueNotificationQuery->get() as $dueRecord) {
+                $outbox->queueBrowser($dueRecord);
+            }
+
+            foreach ($activeCheckQuery->get() as $record) {
+                $record->checkAndAutoAdvance();
+            }
         }
 
         // 2. MODE RINGAN KHUSUS INSEMINATOR (Mobile-First: Langsung Form Input IB + Riwayat Pribadi)
@@ -69,7 +82,12 @@ class DashboardController extends Controller
 
             $myAll = PregnancyRecord::where('operator_id', $user->id)->whereHas('cow')->get();
             $myTotalIb = $myAll->count();
-            $myTotalBunting = $myAll->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count();
+            $myTotalBunting = $myAll
+                ->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+                ->filter(fn($record) => !$record->cow?->isExited())
+                ->pluck('cow_id')
+                ->unique()
+                ->count();
             $myTotalLahir = $myAll->where('status', 'Melahirkan (Selesai)')->count();
 
             // Wilayah bebas lintas kabupaten untuk Inseminator
@@ -78,7 +96,7 @@ class DashboardController extends Controller
                 ->withCount('cows')
                 ->orderBy('name')
                 ->get(['id', 'name', 'nik', 'phone', 'regency_id', 'district_id', 'village_id']);
-            $straws = BullStraw::where('is_active', true)->orderBy('breed')->orderBy('kode_bull')->get();
+            $straws = BullStraw::where('is_active', true)->where('stock', '>', 0)->orderBy('breed')->orderBy('kode_bull')->get();
             $breeds = Cow::BREEDS;
 
             // Sapi yang siap di-IB ulang (Gagal / Pasca Melahirkan) milik riwayat inseminator
@@ -133,7 +151,7 @@ class DashboardController extends Controller
             'cow.village',
             'calf',
         ])
-            ->whereHas('cow')
+            ->whereHas('cow', fn($q) => $q->whereNotIn('current_status', Cow::EXIT_STATUSES))
             ->orderByDesc('insemination_date')
             ->orderByDesc('id');
 
@@ -189,13 +207,7 @@ class DashboardController extends Controller
         $records = $query->paginate(10)->withQueryString();
 
         // STATISTIK UTAMA
-        $cowQuery = Cow::forOperator($user);
-        if ($regencyId && !$isAdminKabupaten) {
-            $cowQuery->where('regency_id', $regencyId);
-        }
-        $totalCows = $cowQuery->count();
-
-        $pregBaseQuery = PregnancyRecord::with('cow')->whereHas('cow');
+        $pregBaseQuery = PregnancyRecord::with('cow.regency')->whereHas('cow');
 
         if ($isAdminKabupaten) {
             $pregBaseQuery->whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id));
@@ -215,6 +227,29 @@ class DashboardController extends Controller
             $pregBaseQuery->whereDate('insemination_date', '<=', $endDate);
         }
 
+        if ($districtId) {
+            $pregBaseQuery->whereHas('cow', fn($q) => $q->where('district_id', $districtId));
+        }
+
+        if ($villageId) {
+            $pregBaseQuery->whereHas('cow', fn($q) => $q->where('village_id', $villageId));
+        }
+
+        if ($statusFilter) {
+            $pregBaseQuery->where('status', $statusFilter);
+        }
+
+        if ($search) {
+            $pregBaseQuery->whereHas('cow', function ($q) use ($search) {
+                $q->where('cow_nik', 'LIKE', "%{$search}%")
+                    ->orWhere('name', 'LIKE', "%{$search}%")
+                    ->orWhereHas('farmer', function ($fq) use ($search) {
+                        $fq->where('name', 'LIKE', "%{$search}%")
+                            ->orWhere('nik', 'LIKE', "%{$search}%");
+                    });
+            });
+        }
+
         if ($nikStatus === 'without_nik') {
             $pregBaseQuery->whereHas('cow.farmer', fn($q) => $q->whereNull('nik')->orWhere('nik', ''));
         } elseif ($nikStatus === 'with_nik') {
@@ -224,11 +259,17 @@ class DashboardController extends Controller
         $allPregForStats = (clone $pregBaseQuery)->get();
 
         $totalIbCount = $allPregForStats->count();
+        $totalIbCows = $allPregForStats->pluck('cow_id')->unique()->count();
         $totalPascaIb = $allPregForStats->whereIn('status', ['Pasca IB', 'Estimasi 30 Hari'])->count();
         $totalPregnant90 = $allPregForStats->where('status', 'Bunting (PKB 90 Hari)')->count();
         $totalReady245 = $allPregForStats->where('status', 'Siap Melahirkan (245 Hari)')->count();
         $totalBirthPhase = $allPregForStats->where('status', 'Fase Melahirkan')->count();
         $totalDelivered = $allPregForStats->where('status', 'Melahirkan (Selesai)')->count();
+        $totalDeliveredCows = $allPregForStats
+            ->where('status', 'Melahirkan (Selesai)')
+            ->pluck('cow_id')
+            ->unique()
+            ->count();
 
         $totalConfirmedBunting = $allPregForStats->whereIn('status', [
             'Bunting (PKB 90 Hari)',
@@ -237,7 +278,12 @@ class DashboardController extends Controller
             'Melahirkan (Selesai)',
         ])->count();
 
-        $totalActivePregnancies = $allPregForStats->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count();
+        $totalActivePregnancies = $allPregForStats
+            ->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+            ->filter(fn($record) => !$record->cow?->isExited())
+            ->pluck('cow_id')
+            ->unique()
+            ->count();
 
         $conceptionRate = $totalIbCount > 0 ? round(($totalConfirmedBunting / $totalIbCount) * 100, 1) : 0;
         $calvingRate = $totalConfirmedBunting > 0 ? round(($totalDelivered / $totalConfirmedBunting) * 100, 1) : 0;
@@ -249,24 +295,28 @@ class DashboardController extends Controller
                 return (object) [
                     'breed' => $breedName,
                     'total_ib' => $group->count(),
-                    'total_bunting' => $group->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count(),
+                    'total_bunting' => $group->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+                        ->filter(fn($record) => !$record->cow?->isExited())
+                        ->pluck('cow_id')->unique()->count(),
                     'total_lahir' => $group->where('status', 'Melahirkan (Selesai)')->count(),
                 ];
             })
             ->sortByDesc('total_ib')
             ->values();
 
-        // TOTAL PEDET
-        $calfQuery = Calf::query();
-        if ($isAdminKabupaten) {
-            $calfQuery->whereHas('motherCow', fn($q) => $q->where('regency_id', $user->regency_id));
-        } elseif ($regencyId) {
-            $calfQuery->whereHas('motherCow', fn($q) => $q->where('regency_id', $regencyId));
-        }
-        if ($officerName) {
-            $calfQuery->whereHas('pregnancyRecord', fn($q) => $q->where('officer_name', $officerName));
-        }
-        $totalCalves = $calfQuery->count();
+        // Pedet mengikuti kohort/filter IB yang sama, lalu dikelompokkan menurut rumpun pedet.
+        $calfRecords = Calf::with('motherCow')
+            ->whereIn('pregnancy_record_id', $allPregForStats->pluck('id'))
+            ->get();
+        $totalCalves = $calfRecords->count();
+        $calfBreedRecap = $calfRecords
+            ->groupBy(fn($calf) => trim((string) $calf->breed) ?: 'Belum diketahui')
+            ->map(fn($group, $breedName) => (object) [
+                'breed' => $breedName,
+                'total' => $group->count(),
+            ])
+            ->sortByDesc('total')
+            ->values();
 
         // NOTIFIKASI 3 TAHAP (Hari 30, Hari 90, Bulan ke-9) — Diarahkan ke Admin Kab/Kota & Admin Provinsi
         $reminderQuery = PregnancyRecord::with([
@@ -292,6 +342,43 @@ class DashboardController extends Controller
         $regencies = $isAdminKabupaten
             ? Regency::where('id', $user->regency_id)->with('districts.villages')->get()
             : Regency::with('districts.villages')->orderBy('name')->get();
+        $selectedRegency = $regencyId
+            ? $regencies->firstWhere('id', (int) $regencyId)
+            : null;
+
+        $pregnanciesByRegency = $allPregForStats->groupBy(fn($record) => $record->cow->regency_id);
+        $calvesByRegency = $calfRecords->groupBy(fn($calf) => $calf->motherCow?->regency_id);
+        $regenciesForStats = $regencyId
+            ? $regencies->where('id', $regencyId)->values()
+            : $regencies;
+        $regencyStats = $regenciesForStats->map(function ($regency) use ($pregnanciesByRegency, $calvesByRegency) {
+            $pregnancies = $pregnanciesByRegency->get($regency->id, collect());
+            $delivered = $pregnancies->where('status', 'Melahirkan (Selesai)');
+            $confirmed = $pregnancies->whereIn('status', [
+                'Bunting (PKB 90 Hari)',
+                'Siap Melahirkan (245 Hari)',
+                'Fase Melahirkan',
+                'Melahirkan (Selesai)',
+            ]);
+
+            return (object) [
+                'id' => $regency->id,
+                'name' => $regency->name,
+                'ib_cows' => $pregnancies->pluck('cow_id')->unique()->count(),
+                'ib_services' => $pregnancies->count(),
+                'active_pregnancies' => $pregnancies
+                    ->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+                    ->filter(fn($record) => !$record->cow?->isExited())
+                    ->pluck('cow_id')
+                    ->unique()
+                    ->count(),
+                'delivered_cows' => $delivered->pluck('cow_id')->unique()->count(),
+                'calves' => $calvesByRegency->get($regency->id, collect())->count(),
+                'success_rate' => $confirmed->isNotEmpty()
+                    ? round(($delivered->count() / $confirmed->count()) * 100, 1)
+                    : 0,
+            ];
+        });
 
         $districts = $regencyId
             ? District::where('regency_id', $regencyId)->with('villages')->get()
@@ -318,7 +405,6 @@ class DashboardController extends Controller
 
         return view('dashboard', compact(
             'records',
-            'totalCows',
             'totalActivePregnancies',
             'totalReadyToGiveBirth',
             'totalCalvesBorn',
@@ -329,11 +415,16 @@ class DashboardController extends Controller
             'totalDelivered',
             'totalCalves',
             'totalIbCount',
+            'totalIbCows',
+            'totalDeliveredCows',
             'conceptionRate',
             'calvingRate',
             'breedRecap',
+            'calfBreedRecap',
+            'regencyStats',
             'confirmationReminders',
             'regencies',
+            'selectedRegency',
             'districts',
             'officers',
             'breeds',

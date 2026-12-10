@@ -40,25 +40,25 @@
         </div>
         <div class="stat-card">
             <div>
-                <span class="stat-label">Menunggu PKB 90 Hr</span>
+                <span class="stat-label">Kebuntingan</span>
                 <div class="stat-value text-info">{{ number_format($totalTahapPkb90) }}</div>
-                <div class="stat-sub">Tahap 1 &rarr; Tahap 2 (3 Bulan)</div>
+                <div class="stat-sub">Masa respons 7 hari</div>
             </div>
             <div class="stat-icon" style="color: var(--info);"><i class="fa-solid fa-clock" aria-hidden="true"></i></div>
         </div>
         <div class="stat-card">
             <div>
-                <span class="stat-label">Bunting Terkonfirmasi</span>
+                <span class="stat-label">Melahirkan dan Pedet</span>
                 <div class="stat-value text-teal">{{ number_format($totalTerkonfirmasi) }}</div>
-                <div class="stat-sub">Lulus PKB 90 Hari</div>
+                <div class="stat-sub">Konfirmasi melahirkan</div>
             </div>
             <div class="stat-icon" style="color: var(--teal);"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></div>
         </div>
         <div class="stat-card">
             <div>
-                <span class="stat-label">Bulan ke-9 (Lahir)</span>
+                <span class="stat-label">Fase Konfirmasi Kelahiran</span>
                 <div class="stat-value text-warning">{{ number_format($totalBulan9) }}</div>
-                <div class="stat-sub">Tahap 3 Konfirmasi Kelahiran</div>
+                <div class="stat-sub">Konfirmasi kelahiran</div>
             </div>
             <div class="stat-icon" style="color: var(--warning);"><i class="fa-solid fa-baby-carriage" aria-hidden="true"></i></div>
         </div>

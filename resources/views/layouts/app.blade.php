@@ -207,12 +207,14 @@
                                 </span>
                             </a>
                         @endif
-                        <a href="{{ route('users.index') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('users.*') ? 'is-active' : '' }}">
-                            <span class="sidebar-link-main">
-                                <i class="fa-solid fa-user-gear" aria-hidden="true"></i>
-                                <span>Kelola Akun &amp; Role</span>
-                            </span>
-                        </a>
+                        @can('manage-users')
+                            <a href="{{ route('users.index') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('users.*') ? 'is-active' : '' }}">
+                                <span class="sidebar-link-main">
+                                    <i class="fa-solid fa-user-gear" aria-hidden="true"></i>
+                                    <span>Kelola Akun &amp; Role</span>
+                                </span>
+                            </a>
+                        @endcan
                     @else
                         <div class="sidebar-section-label">Referensi</div>
                         <a href="{{ route('farmers.index') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('farmers.*') ? 'is-active' : '' }}">
@@ -234,6 +236,10 @@
                             <div class="sidebar-user-role">{{ auth()->user()->getRoleBadgeText() }}</div>
                         </div>
                     </div>
+                    <a href="{{ route('account.edit') }}" @click="sidebarOpen = false" class="btn btn-secondary btn-sm btn-block {{ request()->routeIs('account.*') ? 'is-active' : '' }}" style="margin-bottom: 8px;">
+                        <i class="fa-solid fa-user-gear" aria-hidden="true"></i>
+                        <span>Kelola Akun</span>
+                    </a>
                     <form action="{{ route('logout') }}" method="POST">
                         @csrf
                         <button type="submit" class="btn btn-outline-danger btn-sm btn-block">
@@ -275,7 +281,7 @@
 
                         <form action="{{ route('pregnancy.trigger-cron') }}" method="POST" style="display:inline;">
                             @csrf
-                            <button type="submit" class="btn btn-secondary btn-sm" title="Jalankan sinkronisasi otomatis 3 tahap & batas 3 hari">
+                            <button type="submit" class="btn btn-secondary btn-sm" title="Jalankan sinkronisasi kontrol 90/180/270 hari & masa tenggang 7 hari">
                                 <i class="fa-solid fa-rotate" aria-hidden="true"></i>
                                 <span>Sinkron 3 Tahap</span>
                             </button>
@@ -349,7 +355,7 @@
 
                                 <div class="stack-xs">
                                     <div class="flex-between text-xs">
-                                        <span class="fw-bold text-muted" style="text-transform: uppercase;">Pengingat Konfirmasi (3 Hari)</span>
+                                        <span class="fw-bold text-muted" style="text-transform: uppercase;">Pengingat Kontrol (90/180/270 Hari)</span>
                                         <span id="dropdown-reminder-count" class="fw-bold text-primary tabular-nums">0 Sapi</span>
                                     </div>
                                     <div id="dropdown-reminder-list" class="stack-xs" style="max-height: 210px; overflow-y: auto;">
@@ -566,6 +572,7 @@
             const CURRENT_USER_ID = @json(auth()->id());
             const IS_OPERATOR = @json(auth()->user()->isOperator());
             const POLL_URL = @json(route('notifications.poll'));
+            const STAGE_ACK_BASE_URL = @json(url('/notifications/stage'));
             const SYNC_CRON_URL = @json(route('notifications.sync-cron'));
             const LOGIN_URL = @json(route('login'));
             const DASHBOARD_REMINDER_URL = @json(route('confirmations.index'));
@@ -1139,21 +1146,53 @@
                     latestReminders = Array.isArray(data.reminders) ? data.reminders : [];
                     renderDropdownReminders(latestReminders);
 
-                    const reminderStateKey = STORAGE_PREFIX + 'reminder_stage_state';
-                    const lastNotifiedKey = STORAGE_PREFIX + 'last_notified_at';
-                    let previousReminderStates = {};
+                    const notifiedStagesKey = STORAGE_PREFIX + 'notified_pregnancy_stages';
+                    let notifiedStages = {};
                     try {
-                        previousReminderStates = JSON.parse(sessionStorage.getItem(reminderStateKey) || '{}') || {};
+                        notifiedStages = JSON.parse(localStorage.getItem(notifiedStagesKey) || '{}') || {};
                     } catch (error) {
-                        previousReminderStates = {};
+                        notifiedStages = {};
                     }
-                    const currentReminderStates = {};
+                    const pendingStageNotifications = Array.isArray(data.pending_stage_notifications)
+                        ? data.pending_stage_notifications
+                        : [];
+                    const pendingStageKeys = new Set(pendingStageNotifications.map(function(item) {
+                        return String(item.pregnancy_record_id) + ':' + String(item.stage);
+                    }));
                     const newlyDueReminders = latestReminders.filter(function(item) {
-                        const state = String(item.stage) + ':' + (item.is_due ? 'due' : 'upcoming');
-                        currentReminderStates[String(item.id)] = state;
-                        return item.is_due && previousReminderStates[String(item.id)] !== state;
+                        const key = String(item.id) + ':' + String(item.stage);
+                        return item.is_due && !pendingStageKeys.has(key) && !notifiedStages[key];
                     });
-                    sessionStorage.setItem(reminderStateKey, JSON.stringify(currentReminderStates));
+
+                    if (pendingStageNotifications.length > 0) {
+                        const firstPending = pendingStageNotifications[0];
+                        const payload = firstPending.payload || {};
+                        const stageNames = { 1: 'Pasca IB', 2: 'Kebuntingan', 3: 'Melahirkan dan Pedet' };
+                        const stageName = stageNames[Number(firstPending.stage)] || 'Pemantauan Kebuntingan';
+                        const additional = pendingStageNotifications.length > 1
+                            ? ' (+' + (pendingStageNotifications.length - 1) + ' jadwal lainnya)'
+                            : '';
+                        dispatchUniversalNotification(
+                            stageName + ' · Perlu Tindak Lanjut · SiTernak-OK',
+                            (payload.body || 'Ada jadwal kontrol kebuntingan yang perlu ditindaklanjuti.') + additional,
+                            payload.url || DASHBOARD_REMINDER_URL,
+                            'siternak-stage-outbox-' + firstPending.id
+                        );
+
+                        pendingStageNotifications.forEach(function(item) {
+                            const key = String(item.pregnancy_record_id) + ':' + String(item.stage);
+                            notifiedStages[key] = Date.now();
+                            fetch(STAGE_ACK_BASE_URL + '/' + encodeURIComponent(item.id) + '/ack', {
+                                method: 'POST',
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                                    'X-Requested-With': 'XMLHttpRequest'
+                                }
+                            }).catch(function() {});
+                        });
+                        localStorage.setItem(notifiedStagesKey, JSON.stringify(notifiedStages));
+                    }
 
                     const newlyAddedRecord = latestReminders.find(function(item) { return item.is_new; });
                     if (newlyAddedRecord) {
@@ -1166,7 +1205,6 @@
                             newlyAddedRecord.action_url || DASHBOARD_REMINDER_URL,
                             'siternak-ib-created-' + newlyAddedRecord.id
                         );
-                        sessionStorage.setItem(lastNotifiedKey, String(Date.now()));
                     }
 
                     const stageTransitions = newlyDueReminders.filter(function(item) {
@@ -1175,9 +1213,7 @@
                     if (stageTransitions.length > 0) {
                         const firstDue = stageTransitions[0];
                         const extraDue = stageTransitions.length > 1 ? ' (+' + (stageTransitions.length - 1) + ' sapi lainnya)' : '';
-                        const dueStages = Array.from(new Set(stageTransitions.map(function(item) { return item.stage; })))
-                            .sort()
-                            .map(function(stage) { return 'Tahap ' + stage; })
+                        const dueStages = Array.from(new Set(stageTransitions.map(function(item) { return item.milestone_label; })))
                             .join(' & ');
                         dispatchUniversalNotification(
                             dueStages + ' Perlu Tindak Lanjut · SiTernak-OK',
@@ -1185,24 +1221,23 @@
                             firstDue.action_url || DASHBOARD_REMINDER_URL,
                             'siternak-stage-due-' + firstDue.id + '-' + firstDue.stage
                         );
-                        sessionStorage.setItem(lastNotifiedKey, String(Date.now()));
+                        stageTransitions.forEach(function(item) {
+                            notifiedStages[String(item.id) + ':' + String(item.stage)] = Date.now();
+                            if (item.notification_event_id) {
+                                fetch(STAGE_ACK_BASE_URL + '/' + encodeURIComponent(item.notification_event_id) + '/ack', {
+                                    method: 'POST',
+                                    headers: {
+                                        'Accept': 'application/json',
+                                        'X-CSRF-TOKEN': CSRF_TOKEN,
+                                        'X-Requested-With': 'XMLHttpRequest'
+                                    }
+                                }).catch(function() {});
+                            }
+                        });
+                        localStorage.setItem(notifiedStagesKey, JSON.stringify(notifiedStages));
                     }
 
-                    const lastNotifiedAt = Number(sessionStorage.getItem(lastNotifiedKey) || 0);
-                    const nowMs = Date.now();
-                    const shouldAutoNotify = forceNotify || data.just_logged_in || (latestReminders.length > 0 && (nowMs - lastNotifiedAt > 30 * 60 * 1000));
-
-                    if (!newlyAddedRecord && stageTransitions.length === 0 && shouldAutoNotify && latestReminders.length > 0) {
-                        sessionStorage.setItem(lastNotifiedKey, String(nowMs));
-                        const first = latestReminders[0];
-                        const extra = latestReminders.length > 1 ? ' (+' + (latestReminders.length - 1) + ' sapi lainnya)' : '';
-                        dispatchUniversalNotification(
-                            'SiTernak-OK: ' + latestReminders.length + ' Sapi Butuh Konfirmasi',
-                            first.cow_name + ' (' + first.cow_nik + ') memasuki jadwal ' + first.milestone_label + ' (Batas 3 Hari)' + extra,
-                            first.action_url || DASHBOARD_REMINDER_URL,
-                            'siternak-auto-reminder'
-                        );
-                    } else if (data.just_logged_in && IS_OPERATOR) {
+                    if (!newlyAddedRecord && stageTransitions.length === 0 && data.just_logged_in && IS_OPERATOR) {
                         dispatchUniversalNotification(
                             'Sesi Lapangan 8 Jam Aktif',
                             'Notifikasi ' + BROWSER_NAME + ' siap mengirimkan pengingat konfirmasi kebuntingan sapi selama Anda bertugas.',

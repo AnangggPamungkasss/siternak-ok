@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * Model User (Pengguna Sistem SiTernak-OK)
@@ -15,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
  */
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, HasRoles;
 
     public const OPERATOR_SESSION_HOURS = 8;
 
@@ -26,8 +27,11 @@ class User extends Authenticatable
         'role', // 'admin', 'operator', 'guest'
         'regency_id',
         'phone',
+        'whatsapp_notifications_enabled',
+        'whatsapp_opt_in_at',
         'last_login_at',
         'login_expires_at',
+        'is_active',
     ];
 
     protected $hidden = [
@@ -40,6 +44,9 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
+            'whatsapp_notifications_enabled' => 'boolean',
+            'whatsapp_opt_in_at' => 'datetime',
             'last_login_at' => 'datetime',
             'login_expires_at' => 'datetime',
         ];
@@ -55,7 +62,7 @@ class User extends Authenticatable
      */
     public function isAdmin(): bool
     {
-        return strtolower($this->role) === 'admin';
+        return $this->hasAnyRole(['admin_provinsi', 'admin_kabupaten_kota']);
     }
 
     /**
@@ -63,7 +70,7 @@ class User extends Authenticatable
      */
     public function isAdminProvinsi(): bool
     {
-        return $this->isAdmin() && is_null($this->regency_id);
+        return $this->hasRole('admin_provinsi') && is_null($this->regency_id);
     }
 
     /**
@@ -71,7 +78,7 @@ class User extends Authenticatable
      */
     public function isAdminKabupaten(): bool
     {
-        return $this->isAdmin() && !is_null($this->regency_id);
+        return $this->hasRole('admin_kabupaten_kota') && !is_null($this->regency_id);
     }
 
     /**
@@ -114,12 +121,12 @@ class User extends Authenticatable
      */
     public function isOperator(): bool
     {
-        return strtolower($this->role) === 'operator';
+        return $this->hasRole('inseminator');
     }
 
     public function canOperate(): bool
     {
-        return in_array(strtolower($this->role), ['admin', 'operator']);
+        return $this->hasAnyRole(['admin_provinsi', 'admin_kabupaten_kota', 'inseminator']);
     }
 
     /**
@@ -127,7 +134,7 @@ class User extends Authenticatable
      */
     public function isGuest(): bool
     {
-        return strtolower($this->role) === 'guest';
+        return $this->hasRole('guest');
     }
 
     /**

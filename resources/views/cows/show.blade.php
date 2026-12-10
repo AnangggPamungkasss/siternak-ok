@@ -7,6 +7,15 @@
     $latestRecord = $cow->pregnancyRecords->first();
     $nextIbNum = $cow->getNextIbNumber();
     $canOperate = auth()->check() && auth()->user()->canOperate();
+
+    $strawsPayload = collect($straws ?? [])->map(fn ($st) => [
+        'id' => $st->id,
+        'breed' => $st->breed,
+        'kode_bull' => $st->effective_kode_bull,
+        'kode_batch' => $st->kode_batch ?? '',
+        'producer' => $st->producer ?? '',
+        'label' => $st->display_label,
+    ])->values();
 @endphp
 
 <div class="stack">
@@ -29,13 +38,6 @@
                 <i class="fa-solid fa-pen" aria-hidden="true"></i>
                 <span>Edit Sapi</span>
             </a>
-            <form action="{{ route('cows.destroy', $cow->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data sapi ini?')">
-                @csrf @method('DELETE')
-                <button type="submit" class="btn btn-danger">
-                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
-                    <span>Hapus</span>
-                </button>
-            </form>
         </div>
         @endif
     </div>
@@ -68,6 +70,13 @@
             </div>
 
             <div style="border-top: 1px solid var(--border); padding-top: 8px;">
+                @if($cow->isExited())
+                <div class="alert alert-warning text-xs">
+                    Sapi keluar dari pemantauan: <strong>{{ $cow->current_status }}</strong>
+                    @if($cow->exit_date) pada {{ $cow->exit_date->format('d M Y') }} @endif.
+                    Riwayat IB tetap tersimpan.
+                </div>
+                @endif
                 <div class="kv-row">
                     <span class="kv-label">Nama Sapi:</span>
                     <span class="kv-value">{{ $cow->name ?? 'Sapi ' . $cow->cow_nik }}</span>
@@ -80,15 +89,15 @@
                     <span class="kv-label">Pemilik Sapi:</span>
                     <span class="kv-value">{{ $cow->farmer->name ?? '-' }}</span>
                 </div>
-                @if(auth()->check() && !auth()->user()->isGuest())
+                @can('view-farmer-private-data')
                 <div class="kv-row">
                     <span class="kv-label">NIK Pemilik:</span>
                     <span class="kv-value font-mono tabular-nums">{{ $cow->farmer->nik ?: 'Tanpa NIK' }}</span>
                 </div>
-                @endif
+                @endcan
                 <div class="kv-row">
                     <span class="kv-label">No. HP Pemilik:</span>
-                    <span class="kv-value tabular-nums">{{ $cow->farmer->phone ?? '-' }}</span>
+                    @can('view-farmer-private-data')<span class="kv-value tabular-nums">{{ $cow->farmer->phone ?? '-' }}</span>@else<span class="kv-value">Data pribadi terlindungi</span>@endcan
                 </div>
                 <div class="kv-row">
                     <span class="kv-label">Wilayah:</span>
@@ -104,7 +113,7 @@
                     <span class="badge badge-warning"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i></span>
                     <div>
                         <h2 class="fw-bold" style="font-size: 14.5px;">Pemantauan Kebuntingan 3 Tahap</h2>
-                        <p class="text-xs text-muted">Dihitung dari Tanggal Inseminasi &bull; Hari ke-30, PKB Hari ke-90, Bulan ke-9 (Auto-lanjut 3 hari)</p>
+                        <p class="text-xs text-muted">Dihitung dari Tanggal Inseminasi &bull; Hari ke-90, 180, dan 270 (masa respons 7 hari)</p>
                     </div>
                 </div>
 
@@ -124,18 +133,18 @@
                     <div class="text-xs text-muted">Dilaporkan: {{ $latestRecord->created_at?->format('d/m/Y') ?? '-' }}</div>
                 </div>
                 <div>
-                    <div class="text-xs fw-bold text-info" style="text-transform: uppercase;">Tahap 1 &middot; Hari ke-30</div>
-                    <div class="fw-bold text-info" style="margin-top: 2px;">{{ $latestRecord->day30_date?->format('d M Y') ?? '-' }}</div>
-                    <a href="{{ $latestRecord->getGoogleCalendarUrl('30day') }}" target="_blank" rel="noopener noreferrer" class="text-xs text-info fw-600">+ Cal 30 Hr</a>
+                    <div class="text-xs fw-bold text-info" style="text-transform: uppercase;">Pasca IB &middot; Kontrol (90 Hari)</div>
+                    <div class="fw-bold text-info" style="margin-top: 2px;">{{ $latestRecord->day90_date?->format('d M Y') ?? '-' }}</div>
+                    <a href="{{ $latestRecord->getGoogleCalendarUrl('90day') }}" target="_blank" rel="noopener noreferrer" class="text-xs text-info fw-600">+ Cal 90 Hari</a>
                 </div>
                 <div>
-                    <div class="text-xs fw-bold text-primary" style="text-transform: uppercase;">Tahap 2 &middot; PKB 90 Hr</div>
-                    <div class="fw-bold text-primary" style="margin-top: 2px;">{{ $latestRecord->day90_date?->format('d M Y') ?? '-' }}</div>
-                    <a href="{{ $latestRecord->getGoogleCalendarUrl('90day') }}" target="_blank" rel="noopener noreferrer" class="text-xs text-primary fw-600">+ Cal PKB 90 Hr</a>
+                    <div class="text-xs fw-bold text-primary" style="text-transform: uppercase;">Kebuntingan &middot; Kontrol (180 Hari)</div>
+                    <div class="fw-bold text-primary" style="margin-top: 2px;">{{ $latestRecord->day180_date?->format('d M Y') ?? '-' }}</div>
+                    <a href="{{ $latestRecord->getGoogleCalendarUrl('180day') }}" target="_blank" rel="noopener noreferrer" class="text-xs text-primary fw-600">+ Cal 180 Hari</a>
                 </div>
                 <div>
-                    <div class="text-xs fw-bold text-warning" style="text-transform: uppercase;">Tahap 3 &middot; Bulan ke-9</div>
-                    <div class="fw-bold text-warning" style="margin-top: 2px;">{{ ($latestRecord->target_month9_date ?? $latestRecord->estimated_birth_date)?->format('d M Y') ?? '-' }}</div>
+                    <div class="text-xs fw-bold text-warning" style="text-transform: uppercase;">Melahirkan dan Pedet &middot; Konfirmasi (270 Hari)</div>
+                    <div class="fw-bold text-warning" style="margin-top: 2px;">{{ $latestRecord->day270_date?->format('d M Y') ?? '-' }}</div>
                     <a href="{{ $latestRecord->getGoogleCalendarUrl('birth') }}" target="_blank" rel="noopener noreferrer" class="text-xs text-warning fw-bold">+ Cal Kelahiran</a>
                 </div>
             </div>
@@ -143,7 +152,7 @@
             <div class="sub-box flex-between" style="background: var(--warning-soft); border-color: var(--warning-border);">
                 <div class="stack-xs">
                     <div class="text-xs fw-bold text-warning" style="text-transform: uppercase;">
-                        Umur Kebuntingan: <span class="text-primary">{{ $latestRecord->pregnancy_age_label }}</span> &middot; Estimasi Lahir (Bulan ke-9):
+                        Umur Kebuntingan: <span class="text-primary">{{ $latestRecord->pregnancy_age_label }}</span> &middot; Estimasi Lahir:
                     </div>
                     <div class="fw-bold text-warning tabular-nums" style="font-size: 18px;">{{ $latestRecord->estimated_birth_date->format('d M Y') }}</div>
                     <div class="text-xs text-muted">
@@ -213,12 +222,20 @@
     @endif
 
     <div class="{{ $canOperate ? 'grid-detail' : '' }}">
-        @if($canOperate)
-        <div class="card card-pad stack-sm" x-data="{ strawMode: 'master' }">
+                        @if($canOperate && $cow->canReceiveNextIb())
+        <div class="card card-pad stack-sm" x-data="{ strawMode: 'master', selectedStrawBreed: '', selectedStrawId: '', straws: @js($strawsPayload), get availableStrawBreeds() { return [...new Set(this.straws.map(s => s.breed))]; }, get availableStraws() { return this.straws.filter(s => s.breed === this.selectedStrawBreed); }, get selectedStrawStock() { return this.availableStraws.length; }, get selectedStrawObj() { return this.straws.find(s => String(s.id) === String(this.selectedStrawId)) || null; } }">
             <div style="border-bottom: 1px solid var(--border); padding-bottom: 10px;">
                 <h2 class="card-title"><i class="fa-solid fa-repeat text-primary" aria-hidden="true"></i> Input IB Lanjutan (IB ke-{{ $nextIbNum }})</h2>
-                <p class="text-xs text-muted" style="margin-top: 3px;">Data pemilik &amp; sapi otomatis terisi. Cukup masukkan Tanggal Inseminasi dan Identitas Pejantan terbaru.</p>
+                <p class="text-xs text-muted" style="margin-top: 3px;">Data IB sebelumnya tetap tersimpan. Periksa straw sebelumnya sebelum memasukkan Tanggal Inseminasi dan straw terbaru.</p>
             </div>
+
+            @if($cow->pregnancyRecords->first())
+                <div class="alert alert-info text-xs">
+                    Straw IB sebelumnya (IB ke-{{ $cow->pregnancyRecords->first()->ib_ke ?? 1 }}):
+                    <strong>{{ $cow->pregnancyRecords->first()->straw_identity_label }}</strong>
+                    &middot; Petugas: <strong>{{ $cow->pregnancyRecords->first()->officer_name ?? '-' }}</strong>
+                </div>
+            @endif
 
             <form action="{{ route('pregnancy.store') }}" method="POST" class="stack-sm">
                 @csrf
@@ -238,13 +255,30 @@
                     </div>
                 </div>
 
-                <div x-show="strawMode === 'master'">
-                    <select name="bull_straw_id" class="form-select">
-                        <option value="">-- Pilih Master Straw Provinsi --</option>
-                        @foreach($straws ?? [] as $st)
-                            <option value="{{ $st->id }}">{{ $st->display_label }}</option>
-                        @endforeach
+                <div x-show="strawMode === 'master'" class="stack-xs">
+                    <label class="form-label">Rumpun Pejantan <span class="req">*</span></label>
+                    <select x-model="selectedStrawBreed" @change="selectedStrawId = ''" class="form-select">
+                        <option value="">-- Pilih Rumpun / Lihat Stok --</option>
+                        <template x-for="breed in availableStrawBreeds" :key="breed">
+                            <option :value="breed" x-text="breed + ' — Stok: ' + straws.filter(s => s.breed === breed).length"></option>
+                        </template>
                     </select>
+                    <p x-show="selectedStrawBreed" class="form-hint" x-text="'Stok tersedia untuk ' + selectedStrawBreed + ': ' + selectedStrawStock + ' straw'"></p>
+
+                    <label class="form-label">Identitas Pejantan <span class="req">*</span></label>
+                    <select name="bull_straw_id" x-model="selectedStrawId" class="form-select" :disabled="!selectedStrawBreed">
+                        <option value="">-- Pilih Identitas sesuai Rumpun --</option>
+                        <template x-for="st in availableStraws" :key="st.id">
+                            <option :value="st.id" x-text="st.label"></option>
+                        </template>
+                    </select>
+                    <template x-if="selectedStrawObj">
+                        <div class="grid-3 sub-box text-xs">
+                            <div><span class="text-muted" style="display:block;">Kode Bull</span><strong class="font-mono" x-text="selectedStrawObj.kode_bull"></strong></div>
+                            <div><span class="text-muted" style="display:block;">Kode Batch</span><strong class="font-mono" x-text="selectedStrawObj.kode_batch || '-'"></strong></div>
+                            <div><span class="text-muted" style="display:block;">Produsen</span><strong x-text="selectedStrawObj.producer || 'BBIB Singosari'"></strong></div>
+                        </div>
+                    </template>
                 </div>
 
                 <div x-show="strawMode === 'custom'" x-cloak class="stack-xs">

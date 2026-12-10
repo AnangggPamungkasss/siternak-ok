@@ -86,7 +86,7 @@
                     <span>Sistem Pemantauan Kebuntingan Sapi SiTernak-OK</span>
                 </h1>
                 <p class="page-header-sub">
-                    Layanan informasi resmi Dinas Peternakan dan Perkebunan Provinsi Gorontalo untuk memantau siklus kebuntingan sapi betina 3 tahap (Hari ke-30, PKB Hari ke-90, dan Bulan ke-9), rekapitulasi pedet &amp; kelahiran, serta kinerja inseminator.
+                    Layanan informasi resmi Dinas Peternakan dan Perkebunan Provinsi Gorontalo untuk memantau siklus kebuntingan sapi betina 3 tahap (Hari ke-90, 180, dan 270), rekapitulasi pedet &amp; kelahiran, serta kinerja inseminator.
                 </p>
             </div>
             <div class="page-header-actions tabular-nums">
@@ -108,7 +108,7 @@
                     <div class="stack-xs">
                         <span class="badge badge-success" style="align-self: flex-start;"><i class="fa-solid fa-chart-line"></i> Pemantauan Utama</span>
                         <h3 class="fw-bold" style="font-size: 15px;">Dashboard Pemantauan Kebuntingan se-Provinsi</h3>
-                        <p class="text-xs text-muted">Pantau seluruh antrean konfirmasi milestone 3 hari, filter per Kabupaten/Kota atau petugas inseminator, serta verifikasi status kelahiran pedet secara langsung.</p>
+                        <p class="text-xs text-muted">Pantau kontrol Hari ke-90, 180, dan 270 dengan masa tenggang 7 hari, filter per Kabupaten/Kota atau petugas, serta verifikasi kelahiran pedet.</p>
                     </div>
                     <div>
                         <a href="{{ route('dashboard') }}" class="btn btn-primary">Buka Dashboard Provinsi</a>
@@ -159,7 +159,7 @@
                 <div class="card card-pad col-span-2 flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
                     <div class="stack-xs">
                         <h3 class="fw-bold" style="font-size: 15px;">Dashboard Sapi Kota Gorontalo</h3>
-                        <p class="text-xs text-muted">Pemantauan siklus kebuntingan sapi betina 3 tahap dan pengingat konfirmasi 3 hari di seluruh 9 Kecamatan Kota Gorontalo.</p>
+                        <p class="text-xs text-muted">Pemantauan kontrol Hari ke-90, 180, dan 270 dengan masa tenggang 7 hari di seluruh 9 Kecamatan Kota Gorontalo.</p>
                     </div>
                     <div>
                         <a href="{{ route('dashboard') }}" class="btn btn-primary">Buka Dashboard Kota</a>
@@ -247,7 +247,7 @@
                     <div class="stack-xs">
                         <span class="badge badge-success" style="align-self: flex-start;">Tugas Utama Lapangan</span>
                         <h3 class="fw-bold" style="font-size: 15px;">Pendaftaran IB &amp; Sapi Induk Baru</h3>
-                        <p class="text-xs text-muted">Rekam tindakan suntik Inseminasi Buatan (IB) baru pada sapi indukan peternak dengan formulasi NIK otomatis dan jadwal milestone 30, 90, 245, hingga 283 hari.</p>
+                        <p class="text-xs text-muted">Rekam tindakan Inseminasi Buatan (IB) dengan NIK otomatis dan jadwal kontrol Hari ke-90, 180, serta 270.</p>
                     </div>
                     <div>
                         <a href="{{ route('cows.create') }}" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Input Pendaftaran IB Baru</a>
@@ -255,8 +255,8 @@
                 </div>
                 <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
                     <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-bell text-warning"></i> Pengingat Konfirmasi (3 Hari)</h3>
-                        <p class="text-xs text-muted">Konfirmasi status kebuntingan (YA / TIDAK) untuk sapi binaan yang memasuki batas 3 hari masa milestone.</p>
+                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-bell text-warning"></i> Pengingat Kontrol (7 Hari)</h3>
+                        <p class="text-xs text-muted">Konfirmasi status kebuntingan (YA / TIDAK) dalam masa tenggang 7 hari pada setiap jadwal kontrol.</p>
                     </div>
                     <a href="{{ route('confirmations.index') }}" class="btn btn-warning btn-block">Buka Konfirmasi</a>
                 </div>
@@ -295,7 +295,7 @@
                     <div class="stack-xs">
                         <span class="badge badge-success" style="align-self: flex-start;">Akses Publik Terbuka</span>
                         <h3 class="fw-bold" style="font-size: 15px;">Dashboard Pemantauan Kebuntingan &amp; HPL Sapi</h3>
-                        <p class="text-xs text-muted">Pantau statistik populasi sapi betina produktif, jadwal milestone kebuntingan 30, 90, dan 245 hari, serta estimasi Hari Perkiraan Lahir (HPL 283 hari) di 6 Kabupaten dan Kota Provinsi Gorontalo.</p>
+                        <p class="text-xs text-muted">Pantau jadwal kontrol kebuntingan Hari ke-90, 180, dan 270 serta estimasi kelahiran di 6 Kabupaten/Kota Provinsi Gorontalo.</p>
                     </div>
                     <div>
                         <a href="{{ route('dashboard') }}" class="btn btn-primary">Buka Dashboard Pemantauan</a>

@@ -34,7 +34,7 @@ class BoalemoInseminationSeeder extends Seeder
             ['email' => 'hasman.ali@siternak.go.id'],
             [
                 'name' => 'HASMAN ALI',
-                'password' => Hash::make('password'),
+                'password' => Hash::make($this->seedPassword()),
                 'role' => 'operator',
                 'regency_id' => $boalemo->id,
                 'phone' => '081242093301',
@@ -45,7 +45,7 @@ class BoalemoInseminationSeeder extends Seeder
             ['email' => 'yudi.prasetyo@siternak.go.id'],
             [
                 'name' => 'YUDI PRASETYO',
-                'password' => Hash::make('password'),
+                'password' => Hash::make($this->seedPassword()),
                 'role' => 'operator',
                 'regency_id' => $boalemo->id,
                 'phone' => '081242093302',
@@ -228,5 +228,12 @@ class BoalemoInseminationSeeder extends Seeder
         }
 
         $this->command->info("Selesai! Berhasil menambahkan {$insertedCount} data IB, Sapi, dan Peternak Boalemo.");
+    }
+
+    private function seedPassword(): string
+    {
+        return app()->environment(['local', 'testing'])
+            ? 'password'
+            : \Illuminate\Support\Str::random(48);
     }
 }

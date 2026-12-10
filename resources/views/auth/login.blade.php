@@ -50,10 +50,7 @@
                          btnLabel: 'Masuk sebagai Admin Provinsi',
                          btnClass: 'btn-primary',
                          bannerClass: 'is-primary',
-                         icon: 'fa-building-shield',
-                         quickAccounts: [
-                             { label: 'Admin Provinsi Gorontalo', email: 'admin@siternak.go.id', password: 'password' }
-                         ]
+                         icon: 'fa-building-shield'
                      },
                      admin_kabupaten: {
                          fullTitle: 'Role 2 · Admin Kabupaten/Kota (Recorder Dinas)',
@@ -62,12 +59,7 @@
                          btnLabel: 'Masuk sebagai Admin Kab/Kota',
                          btnClass: 'btn-info',
                          bannerClass: 'is-info',
-                         icon: 'fa-landmark',
-                         quickAccounts: [
-                             { label: 'Admin Kab. Gorontalo', email: 'admin.gorontalo@siternak.go.id', password: 'password' },
-                             { label: 'Admin Kota Gorontalo', email: 'admin.kotagorontalo@siternak.go.id', password: 'password' },
-                             { label: 'Admin Kab. Boalemo', email: 'admin.boalemo@siternak.go.id', password: 'password' }
-                         ]
+                         icon: 'fa-landmark'
                      },
                      inseminator: {
                          fullTitle: 'Role 3 · Inseminator (Mobile-First)',
@@ -76,25 +68,12 @@
                          btnLabel: 'Masuk sebagai Inseminator',
                          btnClass: 'btn-auth-warning',
                          bannerClass: 'is-warning',
-                         icon: 'fa-syringe',
-                         quickAccounts: [
-                             { label: 'Budi (Inseminator)', email: 'operator@siternak.go.id', password: 'password' },
-                             { label: 'M. Taufik (Inseminator)', email: 'operator2@siternak.go.id', password: 'password' },
-                             { label: 'HASMAN ALI (Boalemo)', email: 'hasman.ali@siternak.go.id', password: 'password' },
-                             { label: 'YUDI PRASETYO (Boalemo)', email: 'yudi.prasetyo@siternak.go.id', password: 'password' }
-                         ]
+                         icon: 'fa-syringe'
                      }
                  },
                  get activePortal() {
                      return this.portals[this.role] || this.portals.admin_provinsi;
                  },
-                 quickLogin(account) {
-                     if (this.isSubmitting) return;
-                     this.isSubmitting = true;
-                     this.$refs.emailInput.value = account.email;
-                     this.$refs.passwordInput.value = account.password;
-                     this.$nextTick(() => this.$refs.loginForm.submit());
-                 }
              }">
 
             {{-- 3 Tempat Pilihan Login Role --}}
@@ -232,26 +211,6 @@
                     <span x-text="isSubmitting ? 'Memproses login...' : activePortal.btnLabel">Masuk Aplikasi</span>
                 </button>
             </form>
-
-            {{-- [SEMENTARA - MODE PENGEMBANGAN] Tombol Login Cepat per Role (hapus saat sistem sudah fix) --}}
-            <div class="dev-quick-box">
-                <div class="dev-quick-header">
-                    <span><i class="fa-solid fa-bolt text-warning" aria-hidden="true"></i> Login Cepat (Dev)</span>
-                    <span>1 Klik Langsung Masuk</span>
-                </div>
-                <div class="dev-quick-list" :class="{ 'is-single': activePortal.quickAccounts.length === 1 }">
-                    <template x-for="acc in activePortal.quickAccounts" :key="acc.email">
-                        <button type="button" @click="quickLogin(acc)" class="dev-quick-btn" :disabled="isSubmitting">
-                            <span class="min-w-0">
-                                <span class="dev-quick-btn-name" x-text="acc.label"></span>
-                                <span class="dev-quick-btn-email" x-text="acc.email"></span>
-                            </span>
-                            <i class="fa-solid fa-arrow-right-to-bracket text-muted" aria-hidden="true"></i>
-                        </button>
-                    </template>
-                </div>
-            </div>
-            {{-- [/SEMENTARA - MODE PENGEMBANGAN] --}}
 
             <a href="{{ route('home') }}" class="btn btn-secondary btn-block">
                 <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>

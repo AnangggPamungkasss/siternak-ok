@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use App\Models\User;
 use App\Models\PregnancyRecord;
+use App\Services\PregnancyStageNotificationOutbox;
 use Carbon\Carbon;
 
 /**
@@ -30,7 +31,7 @@ class OperatorSessionCron extends Command
         $deletedSessionsCount = 0;
 
         // 1. Cari operator yang batas waktu login 8 jam-nya sudah habis
-        $expiredOperators = User::where('role', 'operator')
+        $expiredOperators = User::role('inseminator')
             ->whereNotNull('login_expires_at')
             ->where('login_expires_at', '<=', $now)
             ->get();
@@ -53,7 +54,7 @@ class OperatorSessionCron extends Command
 
         // 2. Bersihkan juga sesi milik role operator di tabel sessions yang tidak aktif > 8 jam
         if (Schema::hasTable('sessions')) {
-            $operatorIds = User::where('role', 'operator')->pluck('id');
+            $operatorIds = User::role('inseminator')->pluck('id');
 
             if ($operatorIds->isNotEmpty()) {
                 $staleDeleted = DB::table('sessions')
@@ -64,8 +65,15 @@ class OperatorSessionCron extends Command
             }
         }
 
-        // 3. Jalankan pengecekan milestone kebuntingan 3 tahap (Hari 30, Hari 90, Bulan ke-9) & auto-lanjut 3 hari
+        // 3. Jalankan pengecekan milestone kebuntingan 3 tahap (Hari 90, 180, 270) & auto-lanjut 7 hari
         $today = Carbon::today();
+        $dueRecords = PregnancyRecord::with('cow')->dueForReminder($today)->get();
+        $reminderReadyCount = $dueRecords->count();
+        $outbox = app(PregnancyStageNotificationOutbox::class);
+        foreach ($dueRecords as $record) {
+            $outbox->queueBrowser($record);
+        }
+
         $activeRecords = PregnancyRecord::with('cow')
             ->whereNotIn('status', ['Melahirkan (Selesai)', 'Gagal/Keguguran'])
             ->get();
@@ -78,15 +86,9 @@ class OperatorSessionCron extends Command
             }
         }
 
-        $dueRecords = PregnancyRecord::dueForReminder($today)->get();
-        $reminderReadyCount = $dueRecords->count();
-        foreach ($dueRecords as $rec) {
-            $rec->update(['last_reminder_at' => $now]);
-        }
-
         $this->info(
             "[Cron Sesi Inseminator & 3 Tahap Kebuntingan] Sesi berakhir: {$expiredUsersCount} inseminator ({$deletedSessionsCount} sesi dihapus) | " .
-            "Auto-Lanjut 3 Hari: {$autoAdvancedCount} sapi | Notifikasi 3 Tahap Siap: {$reminderReadyCount} sapi."
+            "Auto-Lanjut 7 Hari: {$autoAdvancedCount} sapi | Notifikasi 3 Tahap Siap: {$reminderReadyCount} sapi."
         );
 
         return Command::SUCCESS;

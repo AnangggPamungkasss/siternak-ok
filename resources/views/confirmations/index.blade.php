@@ -8,16 +8,16 @@
     <div class="page-header">
         <div>
             <h1 class="page-header-title">
-                <span>Notifikasi 3 Tahap Kebuntingan (Auto-Lanjut 3 Hari)</span>
+                <span>Notifikasi 3 Tahap Kebuntingan (Auto-Lanjut 7 Hari)</span>
                 <span class="badge badge-warning tabular-nums">{{ number_format($totalAll) }} Sapi dalam Pemantauan</span>
             </h1>
             <p class="page-header-sub">
                 @if(auth()->check() && auth()->user()->isAdminKabupaten())
-                    Antrean konfirmasi khusus wilayah <strong>{{ auth()->user()->regency->name ?? 'Kabupaten/Kota Anda' }}</strong> pada <strong>Hari ke-30</strong>, <strong>PKB Hari ke-90</strong>, dan <strong>Bulan ke-9</strong>.
+                    Antrean kontrol khusus wilayah <strong>{{ auth()->user()->regency->name ?? 'Kabupaten/Kota Anda' }}</strong> pada <strong>Hari ke-90</strong>, <strong>Hari ke-180</strong>, dan <strong>Hari ke-270</strong>.
                 @elseif(auth()->check() && auth()->user()->isOperator() && !auth()->user()->isAdmin())
-                    Pemantauan khusus sapi yang Anda inseminasi. Tahap Pasca IB tampil langsung; evaluasi kebuntingan dilakukan pada Hari ke-30.
+                    Pemantauan sapi yang menjadi tanggung jawab Anda. Jadwal kontrol pada hari ke-90, 180, dan 270; jika belum direspons, sistem melanjutkan status setelah masa tenggang 7 hari.
                 @else
-                    Antrean konfirmasi 3 tahap kebuntingan seluruh Provinsi Gorontalo (dihitung dari Tanggal Inseminasi). Jika tidak direspons dalam <strong>3 hari</strong>, status otomatis berlanjut.
+                    Antrean kontrol 3 tahap seluruh Provinsi Gorontalo (dihitung dari Tanggal Inseminasi). Jika tidak direspons dalam <strong>7 hari</strong>, sistem menganggap kebuntingan berlanjut.
                 @endif
             </p>
         </div>
@@ -43,25 +43,25 @@
         <a href="{{ route('confirmations.index', array_merge(request()->except('page'), ['stage' => '1'])) }}"
            class="stat-card {{ $stage === '1' ? 'is-highlight' : '' }}">
             <div>
-                <span class="stat-label text-info">Tahap 1 &middot; Hari ke-30</span>
+                <span class="stat-label text-info">Pasca IB</span>
                 <div class="stat-value text-info">{{ number_format($countStage1) }}</div>
-                <div class="stat-sub">Evaluasi Hari ke-30</div>
+                <div class="stat-sub">Jadwal kontrol: hari ke-90</div>
             </div>
         </a>
         <a href="{{ route('confirmations.index', array_merge(request()->except('page'), ['stage' => '2'])) }}"
            class="stat-card {{ $stage === '2' ? 'is-highlight' : '' }}">
             <div>
-                <span class="stat-label text-primary">Tahap 2 &middot; PKB 90 Hari</span>
+                <span class="stat-label text-primary">Kebuntingan</span>
                 <div class="stat-value text-primary">{{ number_format($countStage2) }}</div>
-                <div class="stat-sub">Pemeriksaan kebuntingan</div>
+                <div class="stat-sub">Jadwal kontrol: hari ke-180</div>
             </div>
         </a>
         <a href="{{ route('confirmations.index', array_merge(request()->except('page'), ['stage' => '3'])) }}"
            class="stat-card {{ $stage === '3' ? 'is-highlight' : '' }}">
             <div>
-                <span class="stat-label text-warning">Tahap 3 &middot; Bulan ke-9</span>
+                <span class="stat-label text-warning">Melahirkan dan Pedet</span>
                 <div class="stat-value text-warning">{{ number_format($countStage3) }}</div>
-                <div class="stat-sub">Konfirmasi kelahiran pedet</div>
+                <div class="stat-sub">Jadwal kontrol: hari ke-270 / kelahiran</div>
             </div>
         </a>
     </div>
@@ -163,22 +163,22 @@
                                 <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> + Google Calendar
                             </a>
                             @if($stageOnePending)
-                                <span class="text-info fw-bold">Menunggu Hari ke-30</span>
+                                <span class="text-info fw-bold">Kontrol Hari ke-90</span>
                             @elseif($stageThreeOverdue)
                                 <span class="text-danger fw-bold">Lewat HPL &middot; Wajib Konfirmasi</span>
                             @elseif($rec->status === 'Fase Melahirkan')
                                 <span class="text-warning fw-bold">Menunggu Konfirmasi Lahir</span>
                             @else
-                                <span class="text-warning fw-bold">Auto-Lanjut 3 Hari</span>
+                                <span class="text-warning fw-bold">Sisa masa respons 7 hari</span>
                             @endif
                         </div>
 
                         @if(auth()->check() && auth()->user()->canOperate())
                             @if($stageOnePending)
                                 <div class="alert alert-info text-xs" style="padding: 8px 10px;">
-                                    Pemantauan Pasca IB aktif. Evaluasi Tahap 1 dijadwalkan pada <strong>{{ \Carbon\Carbon::parse($targetDate)->format('d M Y') }}</strong>; tombol konfirmasi tersedia saat tanggal tersebut tiba.
+                                    Jadwal kontrol Pasca IB pada <strong>{{ \Carbon\Carbon::parse($targetDate)->format('d M Y') }}</strong>; petugas memiliki masa respons 7 hari.
                                 </div>
-                            @elseif($rec->status === 'Fase Melahirkan')
+                            @elseif($stageInfo['stage'] === 3)
                                 <div x-data="{
                                         showBirthModal: false,
                                         calfName: 'Pedet {{ addslashes($cow->name ?? 'Sapi') }} 1',
@@ -293,7 +293,7 @@
         <div class="card card-pad text-center stack-xs" style="padding: 36px;">
             <div><i class="fa-solid fa-circle-check text-primary" style="font-size: 30px;" aria-hidden="true"></i></div>
             <h2 class="fw-bold" style="font-size: 15px;">Tidak Ada Antrean Konfirmasi Saat Ini</h2>
-            <p class="text-xs text-muted">Belum ada sapi dalam pemantauan Pasca IB atau jadwal konfirmasi Hari ke-30, PKB Hari ke-90, maupun Bulan ke-9.</p>
+            <p class="text-xs text-muted">Belum ada sapi dalam jadwal kontrol Hari ke-90, 180, atau 270.</p>
         </div>
     @endif
 

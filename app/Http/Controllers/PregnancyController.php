@@ -9,6 +9,7 @@ use App\Models\Calf;
 use App\Models\Regency;
 use App\Models\User;
 use App\Services\XlsxExportService;
+use App\Services\PregnancyStageNotificationOutbox;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -26,15 +27,32 @@ class PregnancyController extends Controller
         $isPureOperator = $user && $user->isOperator() && !$user->isAdmin();
         $isAdminKabupaten = $user && $user->isAdminKabupaten();
 
-        // Pastikan status otomatis maju bila batas 3 hari terlewati
-        $autoCheck = PregnancyRecord::whereNotIn('status', ['Melahirkan (Selesai)', 'Gagal/Keguguran']);
+        // Simpan notifikasi due sebelum status dapat auto-advance setelah 7 hari.
+        if ($user) {
+            $dueQuery = PregnancyRecord::with('cow')->dueForReminder();
+            if ($isPureOperator) {
+                $dueQuery->where('operator_id', $user->id);
+            } elseif ($isAdminKabupaten) {
+                $dueQuery->whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id));
+            }
+            $outbox = app(PregnancyStageNotificationOutbox::class);
+            foreach ($dueQuery->get() as $dueRecord) {
+                $outbox->queueBrowser($dueRecord);
+            }
+        }
+
+        // Pastikan status otomatis maju setelah masa tenggang 7 hari.
+        $autoCheck = PregnancyRecord::whereNotIn('status', ['Melahirkan (Selesai)', 'Gagal/Keguguran'])
+            ->whereHas('cow', fn($q) => $q->whereNotIn('current_status', Cow::EXIT_STATUSES));
         if ($isPureOperator) {
             $autoCheck->where('operator_id', $user->id);
         } elseif ($isAdminKabupaten) {
             $autoCheck->whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id));
         }
-        foreach ($autoCheck->get() as $rec) {
-            $rec->checkAndAutoAdvance();
+        if ($user) {
+            foreach ($autoCheck->get() as $rec) {
+                $rec->checkAndAutoAdvance();
+            }
         }
 
         $filters = $this->extractPregnancyFilters($request, $user);
@@ -240,7 +258,8 @@ class PregnancyController extends Controller
         if (!empty($filters['stageFilter'])) {
             $query->where('status', $filters['stageFilter']);
         } else {
-            $query->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES);
+            $query->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+                ->whereHas('cow', fn($q) => $q->whereNotIn('current_status', Cow::EXIT_STATUSES));
         }
 
         if ($isPureOperator) {
@@ -327,6 +346,20 @@ class PregnancyController extends Controller
 
         $cow = Cow::findOrFail($request->cow_id);
 
+        if ($cow->isExited()) {
+            return back()->withInput()->with('error', 'Sapi berstatus keluar dan tidak dapat menerima IB baru. Riwayat lama tetap tersimpan.');
+        }
+
+        if ($user->isOperator() && !$user->isAdmin()
+            && $cow->regency_id != $user->regency_id
+            && !$cow->pregnancyRecords()->where('operator_id', $user->id)->exists()) {
+            return back()->withInput()->with('error', 'Akses ditolak: sapi bukan dalam wilayah tugas atau riwayat penugasan Anda.');
+        }
+
+        if (!$cow->canReceiveNextIb()) {
+            return back()->withInput()->with('error', 'IB ulang hanya dapat dicatat setelah IB terakhir dinyatakan gagal atau sapi selesai melahirkan.');
+        }
+
         if ($user->isAdminKabupaten() && $cow->regency_id != $user->regency_id) {
             return back()->with('error', 'Akses ditolak: Sapi ini berada di luar wilayah Kabupaten/Kota Anda.');
         }
@@ -335,6 +368,10 @@ class PregnancyController extends Controller
         $nextIbKe = $cow->getNextIbNumber();
         $strawMode = $request->input('straw_mode', 'master');
         $strawData = CowController::resolveStrawPayload($request, $strawMode);
+
+        if (!empty($strawData['bull_straw_id'])) {
+            CowController::consumeMasterStraw((int) $strawData['bull_straw_id']);
+        }
 
         $operator = null;
         if ($request->filled('operator_id')) {
@@ -360,6 +397,7 @@ class PregnancyController extends Controller
             'is_custom_straw' => $strawData['is_custom_straw'],
             'day30_date' => $ibDate->copy()->addDays(30)->format('Y-m-d'),
             'day90_date' => $ibDate->copy()->addDays(90)->format('Y-m-d'),
+            'day180_date' => $ibDate->copy()->addDays(180)->format('Y-m-d'),
             'day245_date' => $ibDate->copy()->addDays(245)->format('Y-m-d'),
             'day270_date' => $ibDate->copy()->addDays(270)->format('Y-m-d'),
             'estimated_birth_date' => $ibDate->copy()->addDays(280)->format('Y-m-d'),
@@ -379,9 +417,9 @@ class PregnancyController extends Controller
             ->with(
                 'success',
                 "IB Lanjutan (IB ke-{$nextIbKe}) berhasil dicatat! " .
-                'Tahap 1 (30 Hari): ' . $ibDate->copy()->addDays(30)->format('d-m-Y') .
-                ' · Tahap 2 (PKB 90 Hari): ' . $ibDate->copy()->addDays(90)->format('d-m-Y') .
-                ' · Tahap 3 (Bulan ke-9): ' . $ibDate->copy()->addDays(275)->format('d-m-Y')
+                'Tahap 1 (90 Hari): ' . $ibDate->copy()->addDays(90)->format('d-m-Y') .
+                ' · Tahap 2 (180 Hari): ' . $ibDate->copy()->addDays(180)->format('d-m-Y') .
+                ' · Tahap 3 (270 Hari): ' . $ibDate->copy()->addDays(270)->format('d-m-Y')
             );
     }
 
@@ -420,8 +458,23 @@ class PregnancyController extends Controller
         $cow = $record->cow;
         $now = now();
 
+        if ($cow?->isExited()) {
+            return back()->with('error', 'Sapi sudah berstatus keluar. Riwayatnya tetap tersimpan, tetapi tidak dapat dipantau atau dikonfirmasi kembali.');
+        }
+
         // 1. KONFIRMASI YA (Tahap 1 Hari 30 -> Tahap 2 PKB 90 -> Bunting Terkonfirmasi Menuju Bulan ke-9)
         if ($request->action === 'confirm_yes') {
+            $controlDate = match ($record->status) {
+                'Pasca IB', 'Estimasi 30 Hari' => $record->day90_date,
+                'Bunting (PKB 90 Hari)' => $record->day180_date,
+                'Siap Melahirkan (245 Hari)' => $record->day270_date,
+                default => null,
+            };
+
+            if (!$controlDate || Carbon::today()->lt($controlDate) || Carbon::today()->gt($controlDate->copy()->addDays(7))) {
+                return back()->with('error', 'Konfirmasi hanya dapat dilakukan pada jadwal kontrol yang sedang aktif (hari target sampai masa tenggang 7 hari).');
+            }
+
             $nextStatus = match ($record->status) {
                 'Pasca IB', 'Estimasi 30 Hari' => 'Bunting (PKB 90 Hari)',
                 'Bunting (PKB 90 Hari)' => 'Siap Melahirkan (245 Hari)',
@@ -477,8 +530,10 @@ class PregnancyController extends Controller
 
         // 3. KONFIRMASI MELAHIRKAN (Tahap 3 Bulan ke-9 -> Otomatis masuk Data Pedet & Kelahiran)
         if ($request->action === 'birth_yes') {
-            if (!in_array($record->status, ['Fase Melahirkan', 'Siap Melahirkan (245 Hari)'])) {
-                return back()->with('error', 'Konfirmasi kelahiran hanya dapat dicatat pada tahap Bunting Terkonfirmasi atau Bulan ke-9.');
+            $birthControlDate = $record->day270_date;
+            if (!in_array($record->status, ['Fase Melahirkan', 'Siap Melahirkan (245 Hari)'])
+                || ($record->status === 'Siap Melahirkan (245 Hari)' && (!$birthControlDate || Carbon::today()->lt($birthControlDate)))) {
+                return back()->with('error', 'Konfirmasi kelahiran hanya dapat dicatat mulai jadwal kontrol Tahap 3 (hari ke-270).');
             }
 
             $birthDate = $request->actual_birth_date ?? Carbon::today()->format('Y-m-d');

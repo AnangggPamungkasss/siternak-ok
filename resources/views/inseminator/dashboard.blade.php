@@ -30,6 +30,7 @@
             'kode_bull' => $st->effective_kode_bull,
             'kode_batch' => $st->kode_batch ?? '',
             'producer' => $st->producer ?? '',
+            'stock' => (int) $st->stock,
             'label' => $st->display_label,
         ];
     })->values();
@@ -65,9 +66,16 @@
         selectedDistrictId: '{{ old('district_id', '') }}',
         selectedVillageId: '{{ old('village_id', '') }}',
         selectedStrawId: '{{ old('bull_straw_id', '') }}',
+        selectedStrawBreed: '',
+        nextIbSelectedStrawId: '',
+        nextIbSelectedStrawBreed: '',
         nextIbModalOpen: false,
         nextIbCow: { id: '', name: '', cow_nik: '', farmer_name: '', next_ib: 2 },
         nextIbStrawMode: 'master',
+        init() {
+            const selected = this.straws.find(s => String(s.id) === String(this.selectedStrawId));
+            if (selected) this.selectedStrawBreed = selected.breed;
+        },
         get selectedFarmerObj() {
             return this.farmersList.find(f => String(f.id) === String(this.selectedFarmerId)) || null;
         },
@@ -87,6 +95,18 @@
         },
         get selectedStrawObj() {
             return this.straws.find(s => String(s.id) === String(this.selectedStrawId)) || null;
+        },
+        get availableStrawBreeds() {
+            return [...new Set(this.straws.map(s => s.breed))];
+        },
+        get availableStraws() {
+            return this.straws.filter(s => s.breed === this.selectedStrawBreed);
+        },
+        get selectedStrawStock() {
+            return this.availableStraws.length;
+        },
+        get nextIbAvailableStraws() {
+            return this.straws.filter(s => s.breed === this.nextIbSelectedStrawBreed);
         },
         openNextIb(cow) {
             this.nextIbCow = cow;
@@ -135,7 +155,7 @@
             <i class="fa-solid fa-bell" style="margin-top: 2px;"></i>
             <div>
                 <div class="fw-bold">{{ $confirmationReminders->count() }} Sapi Anda dalam Pemantauan 3 Tahap</div>
-                <div class="text-xs">Tahap Pasca IB tampil langsung; evaluasi awal dijadwalkan pada Hari ke-30.</div>
+                <div class="text-xs">Kontrol kebuntingan dijadwalkan pada Hari ke-90, 180, dan 270 dengan masa tenggang 7 hari.</div>
             </div>
         </div>
         <span class="btn btn-warning btn-sm">Buka &rarr;</span>
@@ -306,22 +326,34 @@
                 <div>
                     <label for="ins-date" class="form-label">Tanggal Inseminasi <span class="req">*</span></label>
                     <input id="ins-date" type="date" name="insemination_date" value="{{ old('insemination_date', date('Y-m-d')) }}" max="{{ date('Y-m-d') }}" required class="form-control tabular-nums">
-                    <p class="form-hint">Bisa pilih tanggal mundur (backdate). Jadwal 30 hari, PKB 90 hari, dan Bulan ke-9 dihitung dari tanggal ini.</p>
+                    <p class="form-hint">Bisa pilih tanggal mundur (backdate). Jadwal kontrol Hari ke-90, 180, dan 270 dihitung dari tanggal ini.</p>
                 </div>
 
                 <div x-show="strawMode === 'master'" class="stack-xs">
-                    <label for="ins-straw-master" class="form-label">Pilih Straw Pejantan (Master Provinsi)</label>
-                    <select id="ins-straw-master" name="bull_straw_id" x-model="selectedStrawId" class="form-select">
-                        <option value="">-- Pilih Identitas Pejantan --</option>
-                        @foreach($straws as $st)
-                            <option value="{{ $st->id }}">{{ $st->display_label }}</option>
-                        @endforeach
-                    </select>
+                    <div>
+                        <label for="ins-straw-rumpun" class="form-label">Rumpun Pejantan <span class="req">*</span></label>
+                        <select id="ins-straw-rumpun" x-model="selectedStrawBreed" @change="selectedStrawId = ''" class="form-select">
+                            <option value="">-- Pilih Rumpun / Lihat Stok --</option>
+                            <template x-for="breed in availableStrawBreeds" :key="breed">
+                                <option :value="breed" x-text="breed + ' — Stok: ' + straws.filter(s => s.breed === breed).length"></option>
+                            </template>
+                        </select>
+                        <p x-show="selectedStrawBreed" class="form-hint" x-text="'Stok tersedia untuk ' + selectedStrawBreed + ': ' + selectedStrawStock + ' straw'"></p>
+                    </div>
+                    <div>
+                        <label for="ins-straw-master" class="form-label">Identitas Pejantan <span class="req">*</span></label>
+                        <select id="ins-straw-master" name="bull_straw_id" x-model="selectedStrawId" class="form-select" :disabled="!selectedStrawBreed">
+                            <option value="">-- Pilih Identitas sesuai Rumpun --</option>
+                            <template x-for="st in availableStraws" :key="st.id">
+                                <option :value="st.id" x-text="st.label"></option>
+                            </template>
+                        </select>
+                    </div>
                     <template x-if="selectedStrawObj">
                         <div class="grid-3 sub-box text-xs">
                             <div><span class="text-muted" style="display:block;">Rumpun</span><strong x-text="selectedStrawObj.breed"></strong></div>
                             <div><span class="text-muted" style="display:block;">Kode Bull</span><strong class="font-mono text-primary" x-text="selectedStrawObj.kode_bull"></strong></div>
-                            <div><span class="text-muted" style="display:block;">Kode Batch</span><strong class="font-mono" x-text="selectedStrawObj.kode_batch || '-'"></strong></div>
+                            <div><span class="text-muted" style="display:block;">Kode Batch</span><strong class="font-mono" x-text="selectedStrawObj.kode_batch || '-' "></strong></div>
                         </div>
                     </template>
                 </div>
@@ -329,12 +361,10 @@
                 <div x-show="strawMode === 'custom'" x-cloak class="stack-sm">
                     <div class="grid-3">
                         <div>
-                            <label for="ins-straw-rumpun" class="form-label">Rumpun Pejantan</label>
-                            <select id="ins-straw-rumpun" name="straw_rumpun" class="form-select">
+                            <label for="ins-straw-rumpun-custom" class="form-label">Rumpun Pejantan</label>
+                            <select id="ins-straw-rumpun-custom" name="straw_rumpun" class="form-select">
                                 <option value="">-- Pilih Rumpun --</option>
-                                @foreach($breeds as $breed)
-                                    <option value="{{ $breed }}">{{ $breed }}</option>
-                                @endforeach
+                                @foreach($breeds as $breed)<option value="{{ $breed }}">{{ $breed }}</option>@endforeach
                             </select>
                         </div>
                         <div>
@@ -495,11 +525,19 @@
                     </div>
 
                     <div x-show="nextIbStrawMode === 'master'">
-                        <select name="bull_straw_id" class="form-select">
-                            <option value="">-- Pilih Straw Pejantan --</option>
-                            @foreach($straws as $st)
-                                <option value="{{ $st->id }}">{{ $st->display_label }}</option>
-                            @endforeach
+                        <label class="form-label">Rumpun Pejantan <span class="req">*</span></label>
+                        <select x-model="nextIbSelectedStrawBreed" @change="nextIbSelectedStrawId = ''" class="form-select">
+                            <option value="">-- Pilih Rumpun / Lihat Stok --</option>
+                            <template x-for="breed in availableStrawBreeds" :key="breed">
+                                <option :value="breed" x-text="breed + ' — Stok: ' + straws.filter(s => s.breed === breed).length"></option>
+                            </template>
+                        </select>
+                        <label class="form-label">Identitas Pejantan <span class="req">*</span></label>
+                        <select name="bull_straw_id" x-model="nextIbSelectedStrawId" class="form-select" :disabled="!nextIbSelectedStrawBreed">
+                            <option value="">-- Pilih Identitas sesuai Rumpun --</option>
+                            <template x-for="st in nextIbAvailableStraws" :key="st.id">
+                                <option :value="st.id" x-text="st.label"></option>
+                            </template>
                         </select>
                     </div>
 

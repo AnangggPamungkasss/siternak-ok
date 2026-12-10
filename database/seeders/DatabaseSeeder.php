@@ -74,7 +74,7 @@ class DatabaseSeeder extends Seeder
         $adminProvinsi = User::create([
             'name' => 'Admin Dinas Peternakan & Perkebunan Prov. Gorontalo',
             'email' => 'admin@siternak.go.id',
-            'password' => Hash::make('password'),
+            'password' => Hash::make($this->seedPassword()),
             'role' => 'admin',
             'regency_id' => null, // Akses Semua Kabupaten/Kota
             'phone' => '081234567890',
@@ -90,7 +90,7 @@ class DatabaseSeeder extends Seeder
         $adminKabGorontalo = User::create([
             'name' => 'Admin Kabupaten Gorontalo',
             'email' => 'admin.gorontalo@siternak.go.id',
-            'password' => Hash::make('password'),
+            'password' => Hash::make($this->seedPassword()),
             'role' => 'admin',
             'regency_id' => $regGorontalo->id,
             'phone' => '081299887766',
@@ -99,7 +99,7 @@ class DatabaseSeeder extends Seeder
         $adminKotaGorontalo = User::create([
             'name' => 'Admin Kota Gorontalo',
             'email' => 'admin.kotagorontalo@siternak.go.id',
-            'password' => Hash::make('password'),
+            'password' => Hash::make($this->seedPassword()),
             'role' => 'admin',
             'regency_id' => $regKotaGorontalo->id,
             'phone' => '081377665544',
@@ -108,7 +108,7 @@ class DatabaseSeeder extends Seeder
         $adminBoalemo = User::create([
             'name' => 'Admin Kabupaten Boalemo',
             'email' => 'admin.boalemo@siternak.go.id',
-            'password' => Hash::make('password'),
+            'password' => Hash::make($this->seedPassword()),
             'role' => 'admin',
             'regency_id' => $regBoalemo->id,
             'phone' => '081344556677',
@@ -117,7 +117,7 @@ class DatabaseSeeder extends Seeder
         $opA = User::create([
             'name' => 'Budi Santoso (Inseminator)',
             'email' => 'operator@siternak.go.id',
-            'password' => Hash::make('password'),
+            'password' => Hash::make($this->seedPassword()),
             'role' => 'operator',
             'regency_id' => $regGorontalo->id,
             'phone' => '089876543210',
@@ -126,7 +126,7 @@ class DatabaseSeeder extends Seeder
         $opB = User::create([
             'name' => 'M. Taufik (Inseminator)',
             'email' => 'operator2@siternak.go.id',
-            'password' => Hash::make('password'),
+            'password' => Hash::make($this->seedPassword()),
             'role' => 'operator',
             'regency_id' => $regGorontalo->id,
             'phone' => '087711223344',
@@ -280,6 +280,16 @@ class DatabaseSeeder extends Seeder
         // 7. Jalankan BoalemoInseminationSeeder
         $this->call(BoalemoInseminationSeeder::class);
 
+        // Sinkronkan akun legacy ke role dan permission Spatie.
+        $this->call(RolePermissionSeeder::class);
+
         $this->command->info('Seeding database Gorontalo selesai dengan sukses!');
+    }
+
+    private function seedPassword(): string
+    {
+        return app()->environment(['local', 'testing'])
+            ? 'password'
+            : \Illuminate\Support\Str::random(48);
     }
 }

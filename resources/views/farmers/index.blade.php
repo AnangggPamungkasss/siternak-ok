@@ -18,7 +18,7 @@
             </p>
         </div>
 
-        @if(auth()->check() && auth()->user()->isAdmin())
+        @if(auth()->check() && auth()->user()->can('manage-farmers'))
         <div class="page-header-actions">
             <button type="button" @click="openModal = true" class="btn btn-primary">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i>
@@ -92,7 +92,7 @@
                 <div class="mobile-row stack-sm">
                     <div class="mobile-row-top">
                         <div class="mobile-row-left">
-                            @if(auth()->check() && auth()->user()->isAdmin())
+                            @if(auth()->check() && auth()->user()->can('manage-farmers'))
                                 <div class="action-menu" data-action-menu>
                                     <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Aksi {{ $farmer->name }}">
                                         <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
@@ -103,10 +103,10 @@
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Pemilik
                                         </button>
                                         <div class="action-divider"></div>
-                                        <form action="{{ route('farmers.destroy', $farmer->id) }}" method="POST" onsubmit="return confirm('Hapus peternak ini?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="action-item action-item-danger" role="menuitem">
-                                                <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus Pemilik
+                                        <form action="{{ route('farmers.toggle-status', $farmer->id) }}" method="POST" onsubmit="return confirm('{{ $farmer->is_active ? 'Nonaktifkan' : 'Aktifkan' }} pemilik ini?')">
+                                            @csrf @method('PATCH')
+                                            <button type="submit" class="action-item {{ $farmer->is_active ? 'action-item-danger' : 'action-item-warning' }}" role="menuitem">
+                                                <i class="fa-solid {{ $farmer->is_active ? 'fa-user-slash' : 'fa-user-check' }}" aria-hidden="true"></i> {{ $farmer->is_active ? 'Nonaktifkan Pemilik' : 'Aktifkan Pemilik' }}
                                             </button>
                                         </form>
                                     </div>
@@ -114,16 +114,23 @@
                             @endif
 
                             <div class="min-w-0 flex-1">
-                                @if($farmer->nik)
-                                    <span class="code-chip">{{ (auth()->check() && !auth()->user()->isGuest()) ? $farmer->nik : substr($farmer->nik, 0, 6) . '******' . substr($farmer->nik, -4) }}</span>
+                                @can('view-farmer-private-data')
+                                    @if($farmer->nik)
+                                        <span class="code-chip">{{ $farmer->nik }}</span>
+                                    @else
+                                        <span class="badge badge-warning">Tanpa NIK</span>
+                                    @endif
                                 @else
-                                    <span class="badge badge-warning">Tanpa NIK</span>
-                                @endif
+                                    <span class="badge badge-neutral">Data pribadi terlindungi</span>
+                                @endcan
                                 <div class="fw-bold" style="margin-top: 4px;">{{ $farmer->name }}</div>
+                                <span class="badge {{ $farmer->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $farmer->is_active ? 'AKTIF' : 'NONAKTIF' }}</span>
                                 <div class="text-xs text-muted">{{ $farmer->regency->name ?? '-' }} &middot; Kec. {{ $farmer->district->name ?? '-' }}</div>
-                                <div class="text-xs text-muted font-mono tabular-nums" style="margin-top: 2px;">
-                                    <i class="fa-solid fa-phone text-primary" aria-hidden="true"></i> {{ $farmer->phone ?? '-' }}
-                                </div>
+                                @can('view-farmer-private-data')
+                                    <div class="text-xs text-muted font-mono tabular-nums" style="margin-top: 2px;">
+                                        <i class="fa-solid fa-phone text-primary" aria-hidden="true"></i> {{ $farmer->phone ?? '-' }}
+                                    </div>
+                                @endcan
                             </div>
                         </div>
 
@@ -140,11 +147,12 @@
             <table class="data-table">
                 <thead>
                     <tr>
-                        @if(auth()->check() && auth()->user()->isAdmin())
+                        @if(auth()->check() && auth()->user()->can('manage-farmers'))
                             <th class="col-action">Aksi</th>
                         @endif
                         <th>NIK KTP (Opsional)</th>
                         <th>Nama Pemilik Sapi</th>
+                        <th>Status</th>
                         <th>No. Telepon</th>
                         <th>Wilayah</th>
                         <th>Jumlah Sapi</th>
@@ -153,7 +161,7 @@
                 <tbody>
                     @forelse($farmers as $farmer)
                     <tr>
-                        @if(auth()->check() && auth()->user()->isAdmin())
+                        @if(auth()->check() && auth()->user()->can('manage-farmers'))
                         <td class="col-action">
                             <div class="action-menu" data-action-menu>
                                 <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Menu aksi {{ $farmer->name }}">
@@ -165,10 +173,10 @@
                                         <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Pemilik
                                     </button>
                                     <div class="action-divider"></div>
-                                    <form action="{{ route('farmers.destroy', $farmer->id) }}" method="POST" onsubmit="return confirm('Hapus peternak ini?')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="action-item action-item-danger" role="menuitem">
-                                            <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus Pemilik
+                                    <form action="{{ route('farmers.toggle-status', $farmer->id) }}" method="POST" onsubmit="return confirm('{{ $farmer->is_active ? 'Nonaktifkan' : 'Aktifkan' }} pemilik ini?')">
+                                        @csrf @method('PATCH')
+                                        <button type="submit" class="action-item {{ $farmer->is_active ? 'action-item-danger' : 'action-item-warning' }}" role="menuitem">
+                                            <i class="fa-solid {{ $farmer->is_active ? 'fa-user-slash' : 'fa-user-check' }}" aria-hidden="true"></i> {{ $farmer->is_active ? 'Nonaktifkan Pemilik' : 'Aktifkan Pemilik' }}
                                         </button>
                                     </form>
                                 </div>
@@ -176,16 +184,19 @@
                         </td>
                         @endif
                         <td class="font-mono nowrap tabular-nums">
-                            @if($farmer->nik)
-                                <span class="fw-bold text-primary">
-                                    {{ (auth()->check() && !auth()->user()->isGuest()) ? $farmer->nik : substr($farmer->nik, 0, 6) . '******' . substr($farmer->nik, -4) }}
-                                </span>
+                            @can('view-farmer-private-data')
+                                @if($farmer->nik)
+                                    <span class="fw-bold text-primary">{{ $farmer->nik }}</span>
+                                @else
+                                    <span class="badge badge-warning">Tanpa NIK</span>
+                                @endif
                             @else
-                                <span class="badge badge-warning">Tanpa NIK</span>
-                            @endif
+                                <span class="badge badge-neutral">Terlindungi</span>
+                            @endcan
                         </td>
                         <td class="fw-bold nowrap">{{ $farmer->name }}</td>
-                        <td class="nowrap tabular-nums text-muted">{{ $farmer->phone ?? '-' }}</td>
+                        <td class="nowrap"><span class="badge {{ $farmer->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $farmer->is_active ? 'AKTIF' : 'NONAKTIF' }}</span></td>
+                        <td class="nowrap tabular-nums text-muted">@can('view-farmer-private-data'){{ $farmer->phone ?? '-' }}@else<span class="text-xs">Terlindungi</span>@endcan</td>
                         <td class="text-muted">
                             <strong style="color: var(--text);">{{ $farmer->regency->name ?? '-' }}</strong>,
                             Kec. {{ $farmer->district->name ?? '-' }}
@@ -197,7 +208,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="{{ auth()->check() && auth()->user()->isAdmin() ? 6 : 5 }}" class="text-center text-muted" style="padding: 28px;">Belum ada data pemilik sapi sesuai filter.</td>
+                        <td colspan="{{ auth()->check() && auth()->user()->can('manage-farmers') ? 7 : 6 }}" class="text-center text-muted" style="padding: 28px;">Belum ada data pemilik sapi sesuai filter.</td>
                     </tr>
                     @endforelse
                 </tbody>
@@ -209,7 +220,7 @@
         @endif
     </div>
 
-    @if(auth()->check() && auth()->user()->isAdmin())
+    @if(auth()->check() && auth()->user()->can('manage-farmers'))
     {{-- Modal Tambah Pemilik Sapi --}}
     <div x-show="openModal" x-cloak class="modal-overlay" role="dialog" aria-modal="true">
         <div @click.away="openModal = false" class="modal-box">

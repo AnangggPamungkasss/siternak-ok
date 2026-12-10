@@ -11,7 +11,7 @@ class UpdatePregnancyStatus extends Command
     protected $signature = 'ternak:update-pregnancy-status';
 
     protected $description =
-        'Memperbarui otomatis fase kebuntingan sapi berdasarkan milestone dan batas konfirmasi 3 hari';
+        'Memperbarui otomatis fase kebuntingan sapi berdasarkan kontrol 90/180/270 hari dan masa tenggang 7 hari';
 
     public function handle(): int
     {

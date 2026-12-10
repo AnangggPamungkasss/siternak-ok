@@ -10,6 +10,8 @@ use App\Models\Regency;
 use App\Models\District;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Models\User;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * CalfController — Menu Terpadu: Data Pedet & Kelahiran
@@ -37,8 +39,9 @@ class CalfController extends Controller
             $regencyId = $user->regency_id;
         }
 
+        $farmerColumns = $user?->can('view-farmer-private-data') ? ['*'] : ['id', 'name'];
         $query = Calf::with([
-            'motherCow.farmer',
+            'motherCow.farmer' => fn($q) => $q->select($farmerColumns),
             'motherCow.regency',
             'motherCow.district',
             'motherCow.village',
@@ -57,14 +60,19 @@ class CalfController extends Controller
         }
 
         if ($search) {
-            $query->where(function ($q) use ($search) {
+            $query->where(function ($q) use ($search, $user) {
                 $q->where('calf_nik', 'LIKE', "%{$search}%")
                   ->orWhere('name', 'LIKE', "%{$search}%")
                   ->orWhere('breed', 'LIKE', "%{$search}%")
                   ->orWhereHas('motherCow', function ($mq) use ($search) {
                       $mq->where('cow_nik', 'LIKE', "%{$search}%")
                          ->orWhere('name', 'LIKE', "%{$search}%")
-                         ->orWhereHas('farmer', fn($fq) => $fq->where('name', 'LIKE', "%{$search}%")->orWhere('nik', 'LIKE', "%{$search}%"));
+                         ->orWhereHas('farmer', function ($fq) use ($search, $user) {
+                             $fq->where('name', 'LIKE', "%{$search}%");
+                             if ($user?->can('view-farmer-private-data')) {
+                                 $fq->orWhere('nik', 'LIKE', "%{$search}%");
+                             }
+                         });
                   });
             });
         }
@@ -186,8 +194,9 @@ class CalfController extends Controller
     public function show($id)
     {
         $user = auth()->user();
+        $farmerColumns = $user?->can('view-farmer-private-data') ? ['*'] : ['id', 'name'];
         $calf = Calf::with([
-            'motherCow.farmer',
+            'motherCow.farmer' => fn($q) => $q->select($farmerColumns),
             'motherCow.regency',
             'motherCow.district',
             'motherCow.village',
@@ -197,6 +206,11 @@ class CalfController extends Controller
 
         if ($user && $user->isAdminKabupaten() && $calf->motherCow && $calf->motherCow->regency_id != $user->regency_id) {
             return redirect()->route('calves.index')->with('error', 'Akses ditolak. Pedet ini berada di luar wilayah Kabupaten/Kota Anda.');
+        }
+
+        $assignmentDenial = $this->denyUnassignedCalf($calf, $user);
+        if ($assignmentDenial) {
+            return $assignmentDenial;
         }
 
         return view('calves.show', compact('calf'));
@@ -211,6 +225,11 @@ class CalfController extends Controller
             return redirect()->route('calves.index')->with('error', 'Akses ditolak. Pedet ini berada di luar wilayah Kabupaten/Kota Anda.');
         }
 
+        $assignmentDenial = $this->denyUnassignedCalf($calf, $user);
+        if ($assignmentDenial) {
+            return $assignmentDenial;
+        }
+
         $breeds = Cow::BREEDS;
 
         return view('calves.edit', compact('calf', 'breeds'));
@@ -223,6 +242,11 @@ class CalfController extends Controller
 
         if ($user && $user->isAdminKabupaten() && $calf->motherCow && $calf->motherCow->regency_id != $user->regency_id) {
             return redirect()->route('calves.index')->with('error', 'Akses ditolak. Pedet ini berada di luar wilayah Kabupaten/Kota Anda.');
+        }
+
+        $assignmentDenial = $this->denyUnassignedCalf($calf, $user);
+        if ($assignmentDenial) {
+            return $assignmentDenial;
         }
 
         $request->validate([
@@ -259,6 +283,11 @@ class CalfController extends Controller
             return back()->with('error', 'Akses ditolak. Pedet ini berada di luar wilayah Kabupaten/Kota Anda.');
         }
 
+        $assignmentDenial = $this->denyUnassignedCalf($calf, $user);
+        if ($assignmentDenial) {
+            return $assignmentDenial;
+        }
+
         $calfNik = $calf->calf_nik;
         $calf->delete();
 
@@ -275,6 +304,11 @@ class CalfController extends Controller
 
         if ($user && $user->isAdminKabupaten() && $calf->motherCow && $calf->motherCow->regency_id != $user->regency_id) {
             return back()->with('error', 'Akses ditolak. Pedet ini berada di luar wilayah Kabupaten/Kota Anda.');
+        }
+
+        $assignmentDenial = $this->denyUnassignedCalf($calf, $user);
+        if ($assignmentDenial) {
+            return $assignmentDenial;
         }
 
         if ($calf->gender !== 'Betina') {
@@ -315,5 +349,22 @@ class CalfController extends Controller
                 "Selamat! Pedet betina NIK {$calf->calf_nik} berhasil dipromosikan menjadi Sapi Akseptor Siap IB dengan NIK {$newCow->cow_nik}."
             );
         });
+    }
+
+    private function denyUnassignedCalf(Calf $calf, ?User $user): ?Response
+    {
+        if (!$user || !$user->isOperator() || $user->isAdmin()) {
+            return null;
+        }
+
+        if ($calf->pregnancyRecord?->operator_id === $user->id) {
+            return null;
+        }
+
+        $message = 'Anda tidak memiliki akses untuk mengelola data ternak di luar penugasan Anda.';
+
+        return request()->expectsJson()
+            ? response()->json(['message' => $message], 403)
+            : redirect()->back()->with('error', $message);
     }
 }
