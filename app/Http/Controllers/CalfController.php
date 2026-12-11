@@ -41,7 +41,7 @@ class CalfController extends Controller
         }
 
         $farmerColumns = $user?->can('view-farmer-private-data') ? ['*'] : ['id', 'name'];
-        $query = Calf::with([
+        $query = Calf::forDirectory($user, $request->query())->with([
             'motherCow.farmer' => fn($q) => $q->select($farmerColumns),
             'motherCow.regency',
             'motherCow.district',
@@ -49,63 +49,6 @@ class CalfController extends Controller
             'pregnancyRecord',
             'promotedCow',
         ]);
-
-        if ($isPureOperator) {
-            $query->whereHas('pregnancyRecord', fn($q) => $q->where('operator_id', $user->id));
-        }
-
-        if ($isAdminKabupaten) {
-            $query->whereHas('motherCow', fn($q) => $q->where('regency_id', $user->regency_id));
-        } elseif ($regencyId) {
-            $query->whereHas('motherCow', fn($q) => $q->where('regency_id', $regencyId));
-        }
-
-        if ($search) {
-            $query->where(function ($q) use ($search, $user) {
-                $q->where('calf_nik', 'LIKE', "%{$search}%")
-                  ->orWhere('name', 'LIKE', "%{$search}%")
-                  ->orWhere('breed', 'LIKE', "%{$search}%")
-                  ->orWhereHas('motherCow', function ($mq) use ($search, $user) {
-                      $mq->where('cow_nik', 'LIKE', "%{$search}%")
-                         ->orWhere('name', 'LIKE', "%{$search}%")
-                         ->orWhereHas('farmer', function ($fq) use ($search, $user) {
-                             $fq->where('name', 'LIKE', "%{$search}%");
-                             if ($user?->can('view-farmer-private-data')) {
-                                 $fq->orWhere('nik', 'LIKE', "%{$search}%");
-                             }
-                         });
-                  });
-            });
-        }
-
-        if ($startDate) {
-            $query->whereDate('birth_date', '>=', $startDate);
-        }
-        if ($endDate) {
-            $query->whereDate('birth_date', '<=', $endDate);
-        }
-
-        if ($breedFilter) {
-            $query->where('breed', $breedFilter);
-        }
-
-        if ($genderFilter) {
-            $query->where('gender', $genderFilter);
-        }
-
-        if ($officerName) {
-            $query->whereHas('pregnancyRecord', fn($q) => $q->where('officer_name', $officerName));
-        }
-
-        if ($districtId) {
-            $query->whereHas('motherCow', fn($q) => $q->where('district_id', $districtId));
-        }
-
-        if ($nikStatus === 'without_nik') {
-            $query->whereHas('motherCow.farmer', fn($q) => $q->whereNull('nik')->orWhere('nik', ''));
-        } elseif ($nikStatus === 'with_nik') {
-            $query->whereHas('motherCow.farmer', fn($q) => $q->whereNotNull('nik')->where('nik', '!=', ''));
-        }
 
         $totalCalvesCount = (clone $query)->count();
         $maleCalvesCount = (clone $query)->where('gender', 'Jantan')->count();

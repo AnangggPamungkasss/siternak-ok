@@ -70,6 +70,7 @@
                 @endif
                 {{ !empty($regencyName) ? ' | Wilayah: ' . $regencyName : '' }}
                 {{ !empty($calfGender) ? ' | Gender: ' . $calfGender : '' }}
+                {{ !empty($search) ? ' | Pencarian: ' . $search : '' }}
                 {{ !empty($breedFilter) ? ' | Ras: ' . $breedFilter : '' }}
                 {{ !empty($officerName) ? ' | Inseminator: ' . $officerName : '' }}
             </p>

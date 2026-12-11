@@ -109,6 +109,7 @@
                     $cow = $rec->cow;
                     $stageInfo = $rec->reminder_stage_info;
                     $targetDate = $stageInfo['target_date'];
+                    $birthFormHasErrors = (int) old('birth_record_id') === $rec->id && $errors->any();
                     $stageOnePending = in_array($rec->status, ['Pasca IB', 'Estimasi 30 Hari'])
                         && $targetDate
                         && \Carbon\Carbon::parse($targetDate)->isFuture();
@@ -169,7 +170,7 @@
                             @elseif($rec->status === 'Fase Melahirkan')
                                 <span class="text-warning fw-bold">Menunggu Konfirmasi Lahir</span>
                             @else
-                                <span class="text-warning fw-bold">Sisa masa respons 7 hari</span>
+                                <span class="text-warning fw-bold">Batas respons {{ $targetDate?->copy()->addDays(7)->translatedFormat('d M Y') ?? '—' }}</span>
                             @endif
                         </div>
 
@@ -180,81 +181,119 @@
                                 </div>
                             @elseif($stageInfo['stage'] === 3)
                                 <div x-data="{
-                                        showBirthModal: false,
-                                        calfName: 'Pedet {{ addslashes($cow->name ?? 'Sapi') }} 1',
-                                        calfGender: 'Jantan',
-                                        calfBreed: '{{ addslashes($rec->straw_rumpun ?: ($cow->breed ?? 'Limosin')) }}',
-                                        calfWeight: '30',
-                                        calfCondition: 'Sehat'
-                                     }" @keydown.escape.window="showBirthModal = false">
+                                        showBirthModal: @js($birthFormHasErrors),
+                                        focusBirthForm() {
+                                            this.$nextTick(() => (this.$refs.birthForm.querySelector('[aria-invalid=true]') || this.$refs.birthDate).focus());
+                                        },
+                                        closeBirthForm() {
+                                            this.showBirthModal = false;
+                                            this.$nextTick(() => this.$refs.birthTrigger.focus());
+                                        },
+                                        keepFocus(event) {
+                                            const fields = [...this.$refs.birthForm.querySelectorAll('button, input:not([type=hidden]), select')];
+                                            const first = fields[0];
+                                            const last = fields[fields.length - 1];
+                                            if (event.shiftKey && document.activeElement === first) {
+                                                event.preventDefault();
+                                                last.focus();
+                                            } else if (!event.shiftKey && document.activeElement === last) {
+                                                event.preventDefault();
+                                                first.focus();
+                                            }
+                                        }
+                                     }" x-init="if (showBirthModal) focusBirthForm()">
                                     <div class="flex-row">
-                                        <button type="button" @click="showBirthModal = true" class="btn btn-primary flex-1">
-                                            <i class="fa-solid fa-check" aria-hidden="true"></i> YA (Melahirkan)
+                                        <button type="button" x-ref="birthTrigger" @click="showBirthModal = true; focusBirthForm()" class="btn btn-primary flex-1">
+                                            <i class="fa-solid fa-check" aria-hidden="true"></i> Catat Kelahiran
                                         </button>
 
                                         <form action="{{ route('pregnancy.update-status', $rec->id) }}" method="POST">
                                             @csrf @method('PUT')
                                             <input type="hidden" name="action" value="birth_no">
-                                            <button type="submit" onclick="return confirm('Tandai sapi gagal melahirkan / tidak bunting?')" class="btn btn-danger">
-                                                <i class="fa-solid fa-xmark" aria-hidden="true"></i> TIDAK
+                                            <button type="submit" onclick="return confirm('Catat kegagalan kelahiran dan akhiri pemantauan IB ini?')" class="btn btn-danger">
+                                                <i class="fa-solid fa-xmark" aria-hidden="true"></i> Kelahiran Gagal
                                             </button>
                                         </form>
                                     </div>
 
+                                    <p class="text-xs text-muted">Jika belum ada laporan, biarkan sapi di antrean konfirmasi.</p>
+
                                     {{-- Modal Pencatatan Kelahiran Pedet --}}
-                                    <div x-show="showBirthModal" x-cloak class="modal-overlay" role="dialog" aria-modal="true">
-                                        <div @click.away="showBirthModal = false" class="modal-box modal-box-lg">
+                                    <div x-show="showBirthModal" x-cloak class="modal-overlay" role="dialog" aria-modal="true"
+                                         aria-labelledby="birth-title-{{ $rec->id }}" x-ref="birthForm"
+                                         @keydown.escape.stop="closeBirthForm()" @keydown.tab="keepFocus($event)">
+                                        <div @click.away="closeBirthForm()" class="modal-box modal-box-lg">
                                             <div class="modal-header">
                                                 <div>
-                                                    <h3 class="modal-title">Konfirmasi Kelahiran Pedet</h3>
+                                                    <h3 id="birth-title-{{ $rec->id }}" class="modal-title">Konfirmasi Kelahiran Pedet</h3>
                                                     <p class="text-xs text-muted">{{ $cow->name }} ({{ $cow->cow_nik }})</p>
                                                 </div>
-                                                <button type="button" @click="showBirthModal = false" class="modal-close" aria-label="Tutup">
+                                                <button type="button" @click="closeBirthForm()" class="modal-close" aria-label="Tutup">
                                                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                                                 </button>
                                             </div>
                                             <form action="{{ route('pregnancy.update-status', $rec->id) }}" method="POST">
                                                 @csrf @method('PUT')
                                                 <input type="hidden" name="action" value="birth_yes">
+                                                <input type="hidden" name="birth_record_id" value="{{ $rec->id }}">
                                                 <div class="modal-body stack-sm">
-                                                    <div>
-                                                        <label class="form-label">Nama Pedet</label>
-                                                        <input type="text" name="calf_name" x-model="calfName" required class="form-control">
+                                                    @if($birthFormHasErrors)
+                                                        <ul class="alert alert-danger" role="alert">
+                                                            @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
+                                                        </ul>
+                                                    @endif
+                                                    <div class="grid-2">
+                                                        <div>
+                                                            <label for="birth-date-{{ $rec->id }}" class="form-label">Tanggal lahir aktual</label>
+                                                            <input type="date" id="birth-date-{{ $rec->id }}" name="actual_birth_date" x-ref="birthDate"
+                                                                   value="{{ $birthFormHasErrors ? old('actual_birth_date') : '' }}"
+                                                                   min="{{ $rec->insemination_date->toDateString() }}" max="{{ now()->toDateString() }}"
+                                                                   aria-invalid="{{ $birthFormHasErrors && $errors->has('actual_birth_date') ? 'true' : 'false' }}" required class="form-control">
+                                                        </div>
+                                                        <div>
+                                                            <label for="calf-name-{{ $rec->id }}" class="form-label">Nama pedet (opsional)</label>
+                                                            <input type="text" id="calf-name-{{ $rec->id }}" name="calf_name" maxlength="100"
+                                                                   value="{{ $birthFormHasErrors ? old('calf_name') : '' }}" class="form-control">
+                                                        </div>
                                                     </div>
                                                     <div class="grid-2">
                                                         <div>
-                                                            <label class="form-label">Jenis Kelamin</label>
-                                                            <select name="calf_gender" x-model="calfGender" required class="form-select">
-                                                                <option value="Jantan">Jantan</option>
-                                                                <option value="Betina">Betina</option>
+                                                            <label for="calf-gender-{{ $rec->id }}" class="form-label">Jenis kelamin</label>
+                                                            <select id="calf-gender-{{ $rec->id }}" name="calf_gender" required class="form-select"
+                                                                    aria-invalid="{{ $birthFormHasErrors && $errors->has('calf_gender') ? 'true' : 'false' }}">
+                                                                <option value="">Pilih jenis kelamin</option>
+                                                                @foreach(['Jantan', 'Betina'] as $gender)
+                                                                    <option value="{{ $gender }}" @selected($birthFormHasErrors && old('calf_gender') === $gender)>{{ $gender }}</option>
+                                                                @endforeach
                                                             </select>
                                                         </div>
                                                         <div>
-                                                            <label class="form-label">Ras Pedet</label>
-                                                            <select name="calf_breed" x-model="calfBreed" required class="form-select">
+                                                            <label for="calf-breed-{{ $rec->id }}" class="form-label">Ras pedet</label>
+                                                            <select id="calf-breed-{{ $rec->id }}" name="calf_breed" required class="form-select">
                                                                 @foreach($breeds as $breed)
-                                                                    <option value="{{ $breed }}">{{ $breed }}</option>
+                                                                    <option value="{{ $breed }}" @selected(($birthFormHasErrors ? old('calf_breed') : ($rec->straw_rumpun ?: $cow->breed)) === $breed)>{{ $breed }}</option>
                                                                 @endforeach
                                                             </select>
                                                         </div>
                                                     </div>
                                                     <div class="grid-2">
                                                         <div>
-                                                            <label class="form-label">Berat Lahir (kg)</label>
-                                                            <input type="number" step="0.1" min="0" name="calf_weight" x-model="calfWeight" class="form-control tabular-nums">
+                                                            <label for="calf-weight-{{ $rec->id }}" class="form-label">Berat lahir (kg, opsional)</label>
+                                                            <input type="number" step="0.1" min="0" id="calf-weight-{{ $rec->id }}" name="calf_weight"
+                                                                   value="{{ $birthFormHasErrors ? old('calf_weight') : '' }}" class="form-control tabular-nums">
                                                         </div>
                                                         <div>
-                                                            <label class="form-label">Kondisi</label>
-                                                            <select name="calf_condition" x-model="calfCondition" class="form-select">
-                                                                <option value="Sehat">Sehat</option>
-                                                                <option value="Cacat">Cacat</option>
-                                                                <option value="Mati">Mati</option>
+                                                            <label for="calf-condition-{{ $rec->id }}" class="form-label">Kondisi</label>
+                                                            <select id="calf-condition-{{ $rec->id }}" name="calf_condition" class="form-select">
+                                                                @foreach(['Sehat', 'Cacat', 'Mati'] as $condition)
+                                                                    <option value="{{ $condition }}" @selected($birthFormHasErrors && old('calf_condition') === $condition)>{{ $condition }}</option>
+                                                                @endforeach
                                                             </select>
                                                         </div>
                                                     </div>
                                                 </div>
                                                 <div class="modal-footer">
-                                                    <button type="button" @click="showBirthModal = false" class="btn btn-secondary">Batal</button>
+                                                    <button type="button" @click="closeBirthForm()" class="btn btn-secondary">Batal</button>
                                                     <button type="submit" class="btn btn-primary">Simpan Kelahiran</button>
                                                 </div>
                                             </form>

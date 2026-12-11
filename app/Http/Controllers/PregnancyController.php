@@ -424,7 +424,8 @@ class PregnancyController extends Controller
 
         $request->validate([
             'action' => 'required|in:confirm_yes,confirm_no,birth_yes,birth_no,direct_update',
-            'actual_birth_date' => 'nullable|date|before_or_equal:today',
+            'actual_birth_date' => ['required_if:action,birth_yes', 'nullable', 'date', 'before_or_equal:today',
+                'after_or_equal:' . $record->insemination_date->toDateString()],
             'calf_name' => 'nullable|string|max:100',
             'calf_gender' => 'required_if:action,birth_yes|in:Jantan,Betina',
             'calf_breed' => 'nullable|string|max:100',
@@ -488,6 +489,14 @@ class PregnancyController extends Controller
             return back()->with('success', "Konfirmasi berhasil! Status kebuntingan diperbarui menjadi: {$record->fresh()->status_display_label}.");
         }
 
+        if (in_array($request->action, ['birth_yes', 'birth_no'], true)) {
+            $birthControlDate = $record->day270_date;
+            if (!in_array($record->status, ['Fase Melahirkan', 'Siap Melahirkan (245 Hari)'])
+                || ($record->status === 'Siap Melahirkan (245 Hari)' && (!$birthControlDate || Carbon::today()->lt($birthControlDate)))) {
+                return back()->with('error', 'Konfirmasi kelahiran hanya dapat dicatat mulai jadwal kontrol Tahap 3 (hari ke-270).');
+            }
+        }
+
         // 2. KONFIRMASI TIDAK / GAGAL (Keluar dari hitungan kebuntingan aktif & siap masuk IB ke-2)
         if ($request->action === 'confirm_no' || $request->action === 'birth_no') {
             $oldNotes = $record->notes ?? '';
@@ -509,13 +518,7 @@ class PregnancyController extends Controller
 
         // 3. KONFIRMASI MELAHIRKAN (Tahap 3 Bulan ke-9 -> Otomatis masuk Data Pedet & Kelahiran)
         if ($request->action === 'birth_yes') {
-            $birthControlDate = $record->day270_date;
-            if (!in_array($record->status, ['Fase Melahirkan', 'Siap Melahirkan (245 Hari)'])
-                || ($record->status === 'Siap Melahirkan (245 Hari)' && (!$birthControlDate || Carbon::today()->lt($birthControlDate)))) {
-                return back()->with('error', 'Konfirmasi kelahiran hanya dapat dicatat mulai jadwal kontrol Tahap 3 (hari ke-270).');
-            }
-
-            $birthDate = $request->actual_birth_date ?? Carbon::today()->format('Y-m-d');
+            $birthDate = $request->input('actual_birth_date');
 
             return DB::transaction(function () use ($request, $record, $cow, $now, $birthDate, $user) {
                 if ($record->calves()->exists()) {

@@ -35,32 +35,22 @@
         ];
     })->values();
 
-    $farmersPayload = $farmers->map(function ($f) {
-        return [
-            'id' => $f->id,
-            'name' => $f->name,
-            'nik' => $f->nik ?: 'Tanpa NIK',
-            'cows_count' => (int) ($f->cows_count ?? $f->cows->count()),
-            'cows' => $f->cows->map(function ($c) {
-                return [
-                    'id' => $c->id,
-                    'name' => $c->name ?: $c->cow_nik,
-                    'breed' => $c->breed,
-                    'status' => $c->current_status,
-                ];
-            })->values(),
-        ];
-    })->values();
 @endphp
 
 <div class="container-narrow stack"
      x-data="{
-        tab: 'input',
+        tab: @js(request()->query('tab') === 'history' || request()->filled('search') || request()->filled('page') ? 'history' : 'input'),
         farmerMode: '{{ old('farmer_mode', 'existing') }}',
         strawMode: '{{ old('straw_mode', 'master') }}',
         regencies: @js($regenciesPayload),
         straws: @js($strawsPayload),
-        farmersList: @js($farmersPayload),
+        farmersList: [],
+        farmerSearch: '',
+        farmerLookupState: 'idle',
+        farmerLookupRequest: 0,
+        farmerLookupUrl: @js(route('farmers.search-ib')),
+        cowIbUrl: @js(route('cows.create')),
+        selectedFarmer: null,
         selectedFarmerId: '{{ old('farmer_id', '') }}',
         selectedRegencyId: '{{ old('regency_id', '') }}',
         selectedDistrictId: '{{ old('district_id', '') }}',
@@ -75,9 +65,48 @@
         init() {
             const selected = this.straws.find(s => String(s.id) === String(this.selectedStrawId));
             if (selected) this.selectedStrawBreed = selected.breed;
+            if (this.selectedFarmerId && this.farmerMode === 'existing') {
+                this.lookupFarmers({ farmer_id: this.selectedFarmerId }, true);
+            }
+        },
+        resetFarmerSearch() {
+            this.farmerLookupRequest++;
+            this.selectedFarmer = null;
+            this.selectedFarmerId = '';
+            this.farmerLookupState = 'idle';
+            this.farmersList = [];
+        },
+        searchFarmer() {
+            const q = this.farmerSearch.trim();
+            if (q.length >= 2) this.lookupFarmers({ q });
+        },
+        async lookupFarmers(params, restore = false) {
+            const requestNumber = ++this.farmerLookupRequest;
+            this.farmerLookupState = 'loading';
+            try {
+                const url = new URL(this.farmerLookupUrl);
+                url.search = new URLSearchParams(params);
+                const response = await fetch(url, { headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error('lookup');
+                const results = await response.json();
+                if (requestNumber !== this.farmerLookupRequest) return;
+                this.farmersList = results;
+                this.farmerLookupState = results.length ? 'ready' : 'empty';
+                if (restore && results.length) this.chooseFarmer(results[0]);
+                else if (restore) this.selectedFarmerId = '';
+            } catch {
+                if (requestNumber === this.farmerLookupRequest) this.farmerLookupState = 'error';
+            }
+        },
+        chooseFarmer(farmer) {
+            this.selectedFarmer = farmer;
+            this.selectedFarmerId = String(farmer.id);
+            this.farmerSearch = farmer.name;
+            this.farmersList = [];
+            this.farmerLookupState = 'idle';
         },
         get selectedFarmerObj() {
-            return this.farmersList.find(f => String(f.id) === String(this.selectedFarmerId)) || null;
+            return this.selectedFarmer;
         },
         get autoCowNamePlaceholder() {
             if (this.farmerMode === 'existing' && this.selectedFarmerObj) {
@@ -191,16 +220,88 @@
             </div>
         @endif
 
-        <form action="{{ route('cows.store') }}" method="POST" class="stack">
+        <form action="{{ route('cows.store') }}" method="POST" class="stack"
+              @submit="if (farmerMode === 'existing' && !selectedFarmerId) { $event.preventDefault(); $refs.farmerInput.focus(); farmerLookupState = 'choose'; }">
             @csrf
             <input type="hidden" name="redirect_to" value="dashboard">
             <input type="hidden" name="operator_id" value="{{ auth()->id() }}">
             <input type="hidden" name="officer_name" value="{{ auth()->user()->name }}">
 
-            {{-- 1. LOKASI --}}
+            {{-- 1. PEMILIK SAPI --}}
+            <div class="form-section stack-sm">
+                <div class="flex-between">
+                    <p class="text-xs fw-bold" style="text-transform: uppercase;"><i class="fa-solid fa-user text-primary"></i> 1. Pemilik Sapi (Peternak)</p>
+                    <div class="segmented-toggle">
+                        <button type="button" @click="farmerMode = 'existing'" :class="farmerMode === 'existing' ? 'is-active' : ''" class="segmented-btn">Pilih Terdaftar</button>
+                        <button type="button" @click="farmerMode = 'custom'" :class="farmerMode === 'custom' ? 'is-active' : ''" class="segmented-btn">+ Peternak Baru</button>
+                    </div>
+                    <input type="hidden" name="farmer_mode" :value="farmerMode">
+                </div>
+
+                <div x-show="farmerMode === 'existing'" class="stack-xs">
+                    <label for="ins-farmer-search" class="form-label">Cari peternak, nama sapi, atau NIK sapi</label>
+                    <input id="ins-farmer-search" x-ref="farmerInput" type="search" maxlength="100" autocomplete="off" class="form-control"
+                           x-model="farmerSearch" @input="resetFarmerSearch()"
+                           @input.debounce.300ms="searchFarmer()" placeholder="Ketik setidaknya 2 karakter…" aria-describedby="ins-farmer-search-state">
+                    <input type="hidden" name="farmer_id" :value="selectedFarmerId" :disabled="farmerMode !== 'existing'">
+                    <div id="ins-farmer-search-state" class="text-xs text-muted" aria-live="polite">
+                        <span x-show="farmerLookupState === 'choose'">Pilih salah satu peternak dari hasil pencarian.</span>
+                        <span x-show="farmerLookupState === 'loading'">Mencari…</span>
+                        <span x-show="farmerLookupState === 'empty'">Hasil kosong. Coba nama lain atau pilih Peternak Baru.</span>
+                        <span x-show="farmerLookupState === 'error'">Pencarian gagal. Periksa koneksi dan <button type="button" class="btn btn-secondary btn-sm" @click="selectedFarmerId ? lookupFarmers({ farmer_id: selectedFarmerId }, true) : searchFarmer()">Coba lagi</button>.</span>
+                    </div>
+                    <ul x-show="farmersList.length && !selectedFarmer" class="stack-xs" x-cloak>
+                        <template x-for="farmer in farmersList" :key="farmer.id">
+                            <li><button type="button" class="btn btn-secondary btn-block" @click="chooseFarmer(farmer)">
+                                <strong x-text="farmer.name"></strong>
+                                <span class="text-xs text-muted" x-text="[farmer.village, farmer.cows_count + ' sapi'].filter(Boolean).join(' · ')"></span>
+                            </button></li>
+                        </template>
+                    </ul>
+
+                    <template x-if="selectedFarmerObj">
+                        <div class="sub-box stack-xs" style="background: var(--info-soft); border-color: var(--info-border);">
+                            <p class="text-xs fw-bold">
+                                <i class="fa-solid fa-circle-info text-info"></i>
+                                <span x-text="selectedFarmerObj.name"></span> sudah memiliki
+                                <strong class="text-primary" x-text="selectedFarmerObj.cows_count + ' ekor sapi'"></strong> terdata.
+                                (Sapi baru ini jadi ke-<strong x-text="selectedFarmerObj.cows_count + 1"></strong>)
+                            </p>
+                            <template x-if="selectedFarmerObj.cows.length > 0">
+                                <div class="flex-row flex-wrap">
+                                    <template x-for="c in selectedFarmerObj.cows" :key="c.id">
+                                        <div class="sub-box stack-xs">
+                                            <strong x-text="c.name"></strong>
+                                            <span class="text-xs text-muted" x-text="c.nik + ' · ' + c.status"></span>
+                                            <a x-show="c.can_receive_next_ib" :href="cowIbUrl + '?cow_id=' + c.id" class="btn btn-secondary btn-sm">Catat IB Lanjutan</a>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+
+                <div x-show="farmerMode === 'custom'" x-cloak class="grid-2">
+                    <div class="col-span-2">
+                        <label for="ins-custom-farmer-name" class="form-label">Nama Pemilik Sapi Baru <span class="req">*</span></label>
+                        <input id="ins-custom-farmer-name" type="text" name="custom_farmer_name" value="{{ old('custom_farmer_name') }}" :required="farmerMode === 'custom'" placeholder="Contoh: Pak Rahman Daud" class="form-control">
+                    </div>
+                    <div>
+                        <label for="ins-custom-farmer-nik" class="form-label">NIK KTP (Opsional, 16 Digit)</label>
+                        <input id="ins-custom-farmer-nik" type="text" name="custom_farmer_nik" value="{{ old('custom_farmer_nik') }}" maxlength="16" placeholder="Kosongkan jika tidak ada NIK" class="form-control font-mono tabular-nums">
+                    </div>
+                    <div>
+                        <label for="ins-custom-farmer-phone" class="form-label">No. HP / WhatsApp (Opsional)</label>
+                        <input id="ins-custom-farmer-phone" type="text" name="custom_farmer_phone" value="{{ old('custom_farmer_phone') }}" placeholder="08xxxxxxxxxx" class="form-control tabular-nums">
+                    </div>
+                </div>
+            </div>
+
+            {{-- 2. LOKASI --}}
             <div class="form-section stack-sm">
                 <p class="text-xs fw-bold" style="text-transform: uppercase;">
-                    <i class="fa-solid fa-map-location-dot text-primary"></i> 1. Lokasi Pelayanan IB (Bebas Lintas Kabupaten)
+                    <i class="fa-solid fa-map-location-dot text-primary"></i> 2. Lokasi Pelayanan IB
                 </p>
                 <div class="grid-3">
                     <div>
@@ -229,65 +330,6 @@
                                 <option :value="v.id" x-text="v.name"></option>
                             </template>
                         </select>
-                    </div>
-                </div>
-            </div>
-
-            {{-- 2. PEMILIK SAPI --}}
-            <div class="form-section stack-sm">
-                <div class="flex-between">
-                    <p class="text-xs fw-bold" style="text-transform: uppercase;"><i class="fa-solid fa-user text-primary"></i> 2. Pemilik Sapi (Peternak)</p>
-                    <div class="segmented-toggle">
-                        <button type="button" @click="farmerMode = 'existing'" :class="farmerMode === 'existing' ? 'is-active' : ''" class="segmented-btn">Pilih Terdaftar</button>
-                        <button type="button" @click="farmerMode = 'custom'" :class="farmerMode === 'custom' ? 'is-active' : ''" class="segmented-btn">+ Ketik Baru (Custom)</button>
-                    </div>
-                    <input type="hidden" name="farmer_mode" :value="farmerMode">
-                </div>
-
-                <div x-show="farmerMode === 'existing'" class="stack-xs">
-                    <label for="ins-farmer-select" class="form-label">Pilih Pemilik Terdaftar <span class="req">*</span></label>
-                    <select id="ins-farmer-select" name="farmer_id" x-model="selectedFarmerId" :required="farmerMode === 'existing'" class="form-select">
-                        <option value="">-- Pilih Nama Pemilik Sapi --</option>
-                        @foreach($farmers as $f)
-                            <option value="{{ $f->id }}" {{ old('farmer_id') == $f->id ? 'selected' : '' }}>
-                                {{ $f->name }} ({{ $f->nik ?: 'Tanpa NIK' }}) &mdash; {{ $f->cows_count ?? $f->cows->count() }} ekor sapi
-                            </option>
-                        @endforeach
-                    </select>
-
-                    <template x-if="selectedFarmerObj">
-                        <div class="sub-box stack-xs" style="background: var(--info-soft); border-color: var(--info-border);">
-                            <p class="text-xs fw-bold">
-                                <i class="fa-solid fa-circle-info text-info"></i>
-                                <span x-text="selectedFarmerObj.name"></span> sudah memiliki
-                                <strong class="text-primary" x-text="selectedFarmerObj.cows_count + ' ekor sapi'"></strong> terdata.
-                                (Sapi baru ini jadi ke-<strong x-text="selectedFarmerObj.cows_count + 1"></strong>)
-                            </p>
-                            <template x-if="selectedFarmerObj.cows.length > 0">
-                                <div class="flex-row flex-wrap">
-                                    <template x-for="c in selectedFarmerObj.cows" :key="c.id">
-                                        <a :href="'/cows-create?cow_id=' + c.id" class="badge badge-neutral">
-                                            <span x-text="c.name + ' (' + c.breed + ')'"></span>
-                                        </a>
-                                    </template>
-                                </div>
-                            </template>
-                        </div>
-                    </template>
-                </div>
-
-                <div x-show="farmerMode === 'custom'" x-cloak class="grid-2">
-                    <div class="col-span-2">
-                        <label for="ins-custom-farmer-name" class="form-label">Nama Pemilik Sapi Baru <span class="req">*</span></label>
-                        <input id="ins-custom-farmer-name" type="text" name="custom_farmer_name" value="{{ old('custom_farmer_name') }}" :required="farmerMode === 'custom'" placeholder="Contoh: Pak Rahman Daud" class="form-control">
-                    </div>
-                    <div>
-                        <label for="ins-custom-farmer-nik" class="form-label">NIK KTP (Opsional, 16 Digit)</label>
-                        <input id="ins-custom-farmer-nik" type="text" name="custom_farmer_nik" value="{{ old('custom_farmer_nik') }}" maxlength="16" placeholder="Kosongkan jika tidak ada NIK" class="form-control font-mono tabular-nums">
-                    </div>
-                    <div>
-                        <label for="ins-custom-farmer-phone" class="form-label">No. HP / WhatsApp (Opsional)</label>
-                        <input id="ins-custom-farmer-phone" type="text" name="custom_farmer_phone" value="{{ old('custom_farmer_phone') }}" placeholder="08xxxxxxxxxx" class="form-control tabular-nums">
                     </div>
                 </div>
             </div>
@@ -420,6 +462,7 @@
     {{-- TAB 2: RIWAYAT INPUTAN PRIBADI --}}
     <section x-show="tab === 'history'" x-cloak class="stack-sm">
         <form action="{{ route('dashboard') }}" method="GET" class="flex-row">
+            <input type="hidden" name="tab" value="history">
             <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama sapi, NIK, atau pemilik..." class="form-control flex-1">
             <button type="submit" class="btn btn-primary">Cari</button>
         </form>

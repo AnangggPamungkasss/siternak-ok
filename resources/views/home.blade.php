@@ -133,90 +133,26 @@
             </div>
         </section>
 
-    @elseif(auth()->check() && auth()->user()->isAdminKota())
-        <section class="stack-sm">
-            <div>
-                <h2 class="fw-bold" style="font-size: 16px;">Pusat Kontrol Wilayah Kota Gorontalo</h2>
-                <p class="text-xs text-muted">Menu operasional tata kelola peternakan perkotaan (9 Kecamatan &amp; 50 Kelurahan).</p>
-            </div>
-            <div class="grid-3">
-                <div class="card card-pad col-span-2 flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 15px;">Dashboard Sapi Kota Gorontalo</h3>
-                        <p class="text-xs text-muted">Pemantauan kontrol Hari ke-90, 180, dan 270 dengan masa tenggang 7 hari di seluruh 9 Kecamatan Kota Gorontalo.</p>
-                    </div>
-                    <div>
-                        <a href="{{ route('dashboard') }}" class="btn btn-primary">Buka Dashboard Kota</a>
-                    </div>
-                </div>
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-map-location-dot text-teal"></i> Kelola 50 Kelurahan Kota</h3>
-                        <p class="text-xs text-muted">Data administratif 9 Kecamatan dan 50 Kelurahan resmi Pemerintah Kota Gorontalo.</p>
-                    </div>
-                    <a href="{{ route('regions.index') }}" class="btn btn-secondary btn-block">Buka 50 Kelurahan</a>
-                </div>
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-users text-primary"></i> Data Peternak Kota Gorontalo</h3>
-                        <p class="text-xs text-muted">Daftar peternak sapi per Kelurahan di Kota Gorontalo.</p>
-                    </div>
-                    <a href="{{ route('farmers.index') }}" class="btn btn-secondary btn-block">Buka Peternak Kota</a>
-                </div>
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-user-gear text-info"></i> Operator &amp; Inseminator Kota</h3>
-                        <p class="text-xs text-muted">Kelola akun petugas inseminator lapangan khusus wilayah Kota Gorontalo.</p>
-                    </div>
-                    <a href="{{ route('users.index') }}" class="btn btn-secondary btn-block">Kelola User Kota</a>
-                </div>
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-file-invoice text-warning"></i> Laporan Kelahiran Pedet</h3>
-                        <p class="text-xs text-muted">Rekapitulasi kelahiran pedet perkotaan dengan fitur ekspor PDF dan Excel.</p>
-                    </div>
-                    <a href="{{ route('reports.index') }}" class="btn btn-secondary btn-block">Buka Laporan Kota</a>
-                </div>
-            </div>
-        </section>
-
     @elseif(auth()->check() && auth()->user()->isAdminKabupaten())
         <section class="stack-sm">
-            <div>
-                <h2 class="fw-bold" style="font-size: 16px;">Pusat Kontrol Dinas Peternakan &amp; Keswan {{ auth()->user()->regency->name ?? 'Kabupaten' }}</h2>
-                <p class="text-xs text-muted">Manajemen data peternakan, wilayah desa &amp; kecamatan, serta pengawasan inseminator lokal.</p>
-            </div>
+            <h2 class="fw-bold">Operasional {{ auth()->user()->regency?->name ?? 'Wilayah Anda' }}</h2>
             <div class="grid-3">
-                <div class="card card-pad col-span-2 flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 15px;">Dashboard Sapi {{ auth()->user()->regency->name ?? '' }}</h3>
-                        <p class="text-xs text-muted">Pemantauan siklus kebuntingan dan konfirmasi milestone sapi betina di cakupan wilayah {{ auth()->user()->regency->name ?? '' }}.</p>
-                    </div>
-                    <div>
-                        <a href="{{ route('dashboard') }}" class="btn btn-primary">Buka Dashboard {{ auth()->user()->regency->name ?? 'Lokal' }}</a>
-                    </div>
-                </div>
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-users text-primary"></i> Peternak {{ auth()->user()->regency->name ?? 'Lokal' }}</h3>
-                        <p class="text-xs text-muted">Kelola data peternak lokal dan distribusi sapi indukan.</p>
-                    </div>
-                    <a href="{{ route('farmers.index') }}" class="btn btn-secondary btn-block">Data Peternak Lokal</a>
-                </div>
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-user-gear text-teal"></i> Operator &amp; Inseminator Lokal</h3>
-                        <p class="text-xs text-muted">Kelola data petugas IB yang bertugas di cakupan wilayah {{ auth()->user()->regency->name ?? '' }}.</p>
-                    </div>
-                    <a href="{{ route('users.index') }}" class="btn btn-secondary btn-block">Kelola Operator Lokal</a>
-                </div>
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 14px;">
-                    <div class="stack-xs">
-                        <h3 class="fw-bold" style="font-size: 14px;"><i class="fa-solid fa-file-invoice text-warning"></i> Laporan Kelahiran Pedet</h3>
-                        <p class="text-xs text-muted">Rekapitulasi kelahiran anak sapi lokal dan ekspor laporan PDF serta Excel.</p>
-                    </div>
-                    <a href="{{ route('reports.index') }}" class="btn btn-secondary btn-block">Buka Laporan Kelahiran</a>
-                </div>
+                @foreach([
+                    ['dashboard', 'Dashboard Wilayah', 'Lihat ringkasan pelayanan IB, kebuntingan, dan kelahiran.'],
+                    ['cows.create', 'Input IB Susulan', 'Catat pelayanan IB yang sudah dilakukan di lapangan.'],
+                    ['confirmations.index', 'Konfirmasi Kebuntingan', 'Buka antrean pemeriksaan dan catat hasilnya.'],
+                    ['farmers.index', 'Data Peternak', 'Cari dan kelola peternak di wilayah Anda.'],
+                    ['reports.index', 'Laporan Wilayah', 'Lihat dan ekspor rekap pelayanan IB.'],
+                    ['calves.index', 'Pedet & Kelahiran', 'Lihat data pedet dan ekspor laporan kelahiran.'],
+                ] as [$route, $title, $description])
+                    <article class="card card-pad stack-sm">
+                        <div>
+                            <h3 class="fw-bold">{{ $title }}</h3>
+                            <p class="text-xs text-muted">{{ $description }}</p>
+                        </div>
+                        <a href="{{ route($route) }}" class="btn {{ $route === 'cows.create' ? 'btn-primary' : 'btn-secondary' }} btn-block">{{ $title }}</a>
+                    </article>
+                @endforeach
             </div>
         </section>
 

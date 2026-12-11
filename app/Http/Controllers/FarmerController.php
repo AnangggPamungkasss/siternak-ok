@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Farmer;
+use Illuminate\Database\Eloquent\Builder;
 use App\Models\Regency;
 use App\Models\District;
 use App\Models\Village;
@@ -111,6 +112,67 @@ class FarmerController extends Controller
             : ['id', 'name']);
 
         return response()->json($farmers);
+    }
+
+    public function searchForInsemination(Request $request)
+    {
+        $filters = $request->validate([
+            'q' => 'required_without:farmer_id|nullable|string|min:2|max:100',
+            'farmer_id' => 'nullable|integer|min:1',
+        ]);
+        $user = $request->user();
+        $term = $filters['q'] ?? null;
+        $farmerId = $filters['farmer_id'] ?? null;
+
+        $scopeCows = function (Builder $query) use ($user): void {
+            if ($user->isAdminKabupaten() || ($user->isOperator() && !$user->regency_id)) {
+                $query->forOperator($user);
+            }
+        };
+
+        $farmers = Farmer::query()->select('id', 'name', 'village_id')->where('is_active', true)
+            ->with('village:id,name')->withCount('cows');
+        if ($user->isAdminKabupaten()) {
+            $farmers->where('regency_id', $user->regency_id);
+        }
+
+        if ($farmerId) {
+            $farmers->whereKey($farmerId);
+        } else {
+            $farmers->where(function (Builder $query) use ($term, $scopeCows): void {
+                $query->where('name', 'LIKE', "%{$term}%")
+                    ->orWhereHas('cows', function (Builder $cows) use ($term, $scopeCows): void {
+                        $scopeCows($cows);
+                        $cows->where(function (Builder $match) use ($term): void {
+                            $match->where('cow_nik', 'LIKE', "%{$term}%")->orWhere('name', 'LIKE', "%{$term}%");
+                        });
+                    });
+            });
+        }
+
+        $matches = $farmers->with(['cows' => function ($cows) use ($term, $scopeCows): void {
+            $scopeCows($cows->getQuery());
+            $cows->select('id', 'farmer_id', 'cow_nik', 'name', 'current_status')
+                ->with('latestPregnancy:pregnancy_records.id,pregnancy_records.cow_id,pregnancy_records.status');
+            if ($term !== null) {
+                $cows->orderByRaw('CASE WHEN cow_nik LIKE ? OR name LIKE ? THEN 0 ELSE 1 END', ["%{$term}%", "%{$term}%"]);
+            }
+            $cows->orderBy('name')->limit(8);
+        }])->orderBy('name')->limit(12)->get();
+
+        return response()->json($matches->map(fn (Farmer $farmer) => [
+            'id' => $farmer->id,
+            'name' => $farmer->name,
+            'village' => $farmer->village?->name,
+            'cows_count' => $farmer->cows_count,
+            'cows' => $farmer->cows->map(fn ($cow) => [
+                'id' => $cow->id,
+                'nik' => $cow->cow_nik,
+                'name' => $cow->name ?: $cow->cow_nik,
+                'status' => $cow->current_status,
+                'can_receive_next_ib' => $cow->canReceiveNextIb(),
+            ]),
+        ]));
     }
 
     public function store(Request $request)

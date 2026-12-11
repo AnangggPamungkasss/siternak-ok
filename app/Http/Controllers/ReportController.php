@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\Cow;
 use App\Models\PregnancyRecord;
 use App\Models\Calf;
+use App\Models\User;
 use App\Models\Regency;
 use App\Models\District;
 use App\Services\XlsxExportService;
@@ -454,7 +455,8 @@ class ReportController extends Controller
         $regencyId   = $isAdminKabupaten ? $user->regency_id : $request->query('regency_id');
         $officerName = $request->query('officer_name');
         $nikStatus   = $request->query('nik_status');
-        $isPublic    = !auth()->check() || auth()->user()->isGuest();
+        $isPublic    = !$user?->can('view-farmer-private-data');
+        $search      = $request->query('search');
 
         $bornCalves = $this->buildFilteredCalvesQuery($request, $user, $regencyId)
             ->latest('birth_date')
@@ -470,9 +472,22 @@ class ReportController extends Controller
             'breedFilter',
             'officerName',
             'nikStatus',
+            'search',
             'regencyName',
             'isPublic'
         ));
+    }
+
+    public function exportCalvesExcel(Request $request)
+    {
+        $user = $request->user();
+        $regencyId = $user?->isAdminKabupaten() ? $user->regency_id : $request->query('regency_id');
+        $calves = $this->buildFilteredCalvesQuery($request, $user, $regencyId)
+            ->latest('birth_date')->get();
+
+        return XlsxExportService::download('Daftar_Pedet_' . now()->format('Ymd_His') . '.xlsx', [
+            $this->calfSheet($calves, !$user?->can('view-farmer-private-data'), 'SiTernak-OK · Daftar Pedet & Kelahiran'),
+        ]);
     }
 
     /**
@@ -553,37 +568,6 @@ class ReportController extends Controller
             ];
         }
 
-        // Sheet 3: Data Pedet & Kelahiran
-        $calfRows = [];
-        foreach ($calves as $idx => $calf) {
-            $mother = $calf->motherCow;
-            $farmer = $mother?->farmer;
-            $nikText = 'Tanpa NIK';
-            if ($farmer && $farmer->nik) {
-                $nikText = $isPublic
-                    ? 'Disembunyikan'
-                    : $farmer->nik;
-            }
-
-            $calfRows[] = [
-                $idx + 1,
-                $calf->calf_nik,
-                $calf->name,
-                $calf->breed ?? '-',
-                $calf->gender,
-                $calf->birth_date ? Carbon::parse($calf->birth_date)->format('d/m/Y') : '-',
-                $calf->condition ?? 'Sehat',
-                $mother?->cow_nik ?? '-',
-                $mother?->name ?? '-',
-                $farmer?->name ?? '-',
-                $nikText,
-                $mother?->regency?->name ?? '-',
-                $mother?->district?->name ?? '-',
-                $mother?->village?->name ?? '-',
-                $calf->pregnancyRecord?->officer_name ?? '-',
-            ];
-        }
-
         $filterNotes = array_filter([
             $request->query('start_date') ? 'Dari ' . $request->query('start_date') : null,
             $request->query('end_date') ? 's/d ' . $request->query('end_date') : null,
@@ -610,76 +594,62 @@ class ReportController extends Controller
                 ],
                 'rows' => $ibRows,
             ],
-            [
-                'title' => 'Pedet & Kelahiran',
-                'subtitle' => 'SiTernak-OK · Data Kelahiran Pedet' . $subtitleSuffix,
-                'headers' => [
-                    'No', 'NIK Pedet', 'Nama Pedet', 'Ras Pedet', 'Jenis Kelamin', 'Tanggal Lahir', 'Kondisi',
-                    'NIK Induk', 'Nama Induk', 'Pemilik', 'NIK Pemilik', 'Kabupaten/Kota', 'Kecamatan', 'Desa/Kelurahan', 'Inseminator',
-                ],
-                'rows' => $calfRows,
-            ],
+            $this->calfSheet($calves, $isPublic, 'SiTernak-OK · Data Kelahiran Pedet' . $subtitleSuffix),
         ]);
     }
 
-    private function buildFilteredCalvesQuery(Request $request, $user, $regencyId)
+    private function calfSheet(iterable $calves, bool $hidePrivateData, string $subtitle): array
     {
-        $isPureOperator = $user && $user->isOperator() && !$user->isAdmin();
-        $isAdminKabupaten = $user && $user->isAdminKabupaten();
+        $calfRows = [];
+        foreach ($calves as $idx => $calf) {
+            $mother = $calf->motherCow;
+            $farmer = $mother?->farmer;
+            $nikText = 'Tanpa NIK';
+            if ($farmer && $farmer->nik) {
+                $nikText = $hidePrivateData
+                    ? 'Disembunyikan'
+                    : $farmer->nik;
+            }
 
-        $startDate   = $request->query('start_date');
-        $endDate     = $request->query('end_date');
-        $calfGender  = $request->query('calf_gender') ?: $request->query('gender');
-        $breedFilter = $request->query('breed');
-        $districtId  = $request->query('district_id');
-        $villageId   = $request->query('village_id');
-        $officerName = $request->query('officer_name');
-        $nikStatus   = $request->query('nik_status');
+            $calfRows[] = [
+                $idx + 1,
+                $calf->calf_nik,
+                $calf->name,
+                $calf->breed ?? '-',
+                $calf->gender,
+                $calf->birth_date ? Carbon::parse($calf->birth_date)->format('d/m/Y') : '-',
+                $calf->condition ?? 'Sehat',
+                $mother?->cow_nik ?? '-',
+                $mother?->name ?? '-',
+                $farmer?->name ?? '-',
+                $nikText,
+                $mother?->regency?->name ?? '-',
+                $mother?->district?->name ?? '-',
+                $mother?->village?->name ?? '-',
+                $calf->pregnancyRecord?->officer_name ?? '-',
+            ];
+        }
 
-        $calvesQuery = Calf::with([
+        return [
+            'title' => 'Pedet & Kelahiran',
+            'subtitle' => $subtitle,
+            'headers' => [
+                'No', 'NIK Pedet', 'Nama Pedet', 'Ras Pedet', 'Jenis Kelamin', 'Tanggal Lahir', 'Kondisi',
+                'NIK Induk', 'Nama Induk', 'Pemilik', 'NIK Pemilik', 'Kabupaten/Kota', 'Kecamatan', 'Desa/Kelurahan', 'Inseminator',
+            ],
+            'rows' => $calfRows,
+        ];
+    }
+
+    private function buildFilteredCalvesQuery(Request $request, ?User $user, mixed $regencyId)
+    {
+        return Calf::forDirectory($user, array_merge($request->query(), ['regency_id' => $regencyId]))->with([
             'motherCow.farmer',
             'motherCow.regency',
             'motherCow.district',
             'motherCow.village',
             'pregnancyRecord',
         ]);
-
-        if ($startDate) {
-            $calvesQuery->whereDate('birth_date', '>=', $startDate);
-        }
-        if ($endDate) {
-            $calvesQuery->whereDate('birth_date', '<=', $endDate);
-        }
-        if ($isPureOperator) {
-            $calvesQuery->whereHas('pregnancyRecord', fn($q) => $q->where('operator_id', $user->id));
-        }
-        if ($isAdminKabupaten) {
-            $calvesQuery->whereHas('motherCow', fn($q) => $q->where('regency_id', $user->regency_id));
-        } elseif ($regencyId) {
-            $calvesQuery->whereHas('motherCow', fn($q) => $q->where('regency_id', $regencyId));
-        }
-        if ($calfGender) {
-            $calvesQuery->where('gender', $calfGender);
-        }
-        if ($breedFilter) {
-            $calvesQuery->where('breed', $breedFilter);
-        }
-        if ($officerName) {
-            $calvesQuery->whereHas('pregnancyRecord', fn($q) => $q->where('officer_name', $officerName));
-        }
-        if ($districtId) {
-            $calvesQuery->whereHas('motherCow', fn($q) => $q->where('district_id', $districtId));
-        }
-        if ($villageId) {
-            $calvesQuery->whereHas('motherCow', fn($q) => $q->where('village_id', $villageId));
-        }
-        if ($nikStatus === 'without_nik') {
-            $calvesQuery->whereHas('motherCow.farmer', fn($q) => $q->whereNull('nik')->orWhere('nik', ''));
-        } elseif ($nikStatus === 'with_nik') {
-            $calvesQuery->whereHas('motherCow.farmer', fn($q) => $q->whereNotNull('nik')->where('nik', '!=', ''));
-        }
-
-        return $calvesQuery;
     }
 
     private function buildFilteredPregnancyQuery(Request $request, $user, $regencyId)

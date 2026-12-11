@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Cow;
-use App\Models\Farmer;
 use App\Models\BullStraw;
 use App\Models\PregnancyRecord;
 use App\Models\Regency;
@@ -60,10 +59,6 @@ class DashboardController extends Controller
 
             // Wilayah bebas lintas kabupaten untuk Inseminator
             $regencies = Regency::with('districts.villages')->orderBy('name')->get();
-            $farmers = Farmer::with(['cows' => fn($q) => $q->select('id', 'farmer_id', 'cow_nik', 'name', 'breed', 'current_status')->latest()])
-                ->withCount('cows')
-                ->orderBy('name')
-                ->get(['id', 'name', 'nik', 'phone', 'regency_id', 'district_id', 'village_id']);
             $straws = BullStraw::where('is_active', true)->where('stock', '>', 0)->orderBy('breed')->orderBy('kode_bull')->get();
             $breeds = Cow::BREEDS;
 
@@ -88,7 +83,6 @@ class DashboardController extends Controller
                 'myTotalBunting',
                 'myTotalLahir',
                 'regencies',
-                'farmers',
                 'straws',
                 'breeds',
                 'myCowsForNextIb',

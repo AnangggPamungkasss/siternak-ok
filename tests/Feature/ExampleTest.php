@@ -318,6 +318,87 @@ class ExampleTest extends TestCase
         }
     }
 
+    public function test_birth_confirmation_requires_and_preserves_the_actual_birth_date(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $admin = User::role('admin_provinsi')->firstOrFail();
+        $cow = Cow::firstOrFail();
+        $today = Carbon::today();
+        $record = PregnancyRecord::create([
+            'cow_id' => $cow->id,
+            'insemination_date' => $today->copy()->subDays(281),
+            'day30_date' => $today->copy()->subDays(251),
+            'day90_date' => $today->copy()->subDays(191),
+            'day245_date' => $today->copy()->subDays(36),
+            'birth_window_end_date' => $today->copy()->addDays(49),
+            'day270_date' => $today->copy()->subDays(11),
+            'estimated_birth_date' => $today->copy()->subDay(),
+            'status' => 'Fase Melahirkan',
+        ]);
+        $url = route('pregnancy.update-status', $record);
+
+        $this->actingAs($admin)->get('/confirmations?stage=3&search='.$cow->cow_nik)
+            ->assertOk()->assertSee('Tanggal lahir aktual')->assertSee('Kelahiran Gagal');
+        $this->from('/confirmations')->put($url, ['action' => 'birth_yes', 'calf_gender' => 'Betina'])
+            ->assertSessionHasErrors('actual_birth_date');
+
+        $this->assertSame('Fase Melahirkan', $record->fresh()->status);
+        $date = $today->copy()->subDays(2)->toDateString();
+        $this->put($url, [
+            'action' => 'birth_yes',
+            'actual_birth_date' => $date,
+            'calf_gender' => 'Betina',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('Melahirkan (Selesai)', $record->fresh()->status);
+        $calf = $record->calves()->sole();
+        $this->assertSame($date, $calf->birth_date->toDateString());
+        $this->assertNull($calf->birth_weight);
+    }
+
+    public function test_pedet_exports_match_directory_search_and_excel_has_its_own_sheet(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $calves = Calf::orderBy('id')->limit(2)->get();
+        [$selected, $other] = $calves->all();
+        $filters = ['search' => $selected->calf_nik, 'gender' => $selected->gender];
+
+        $this->get(route('calves.index', $filters))->assertOk()
+            ->assertSee($selected->calf_nik)->assertDontSee($other->calf_nik);
+        $this->get(route('calves.pdf', $filters))->assertOk()
+            ->assertSee($selected->calf_nik)->assertDontSee($other->calf_nik);
+
+        $response = $this->get(route('calves.excel', $filters))->assertOk()->assertDownload();
+        $file = $response->baseResponse->getFile()->getPathname();
+        $archive = new \ZipArchive();
+        $this->assertTrue($archive->open($file));
+        try {
+            $sheet = $archive->getFromName('xl/worksheets/sheet1.xml');
+            $this->assertStringContainsString($selected->calf_nik, $sheet);
+            $this->assertStringNotContainsString($other->calf_nik, $sheet);
+            $this->assertFalse($archive->getFromName('xl/worksheets/sheet2.xml'));
+        } finally {
+            $archive->close();
+            unlink($file);
+        }
+    }
+
+    public function test_ib_farmer_lookup_finds_a_cow_by_nik_and_excludes_inactive_farmers(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $operator = User::role('inseminator')->firstOrFail();
+        $cow = Cow::with('farmer')->whereHas('farmer')->firstOrFail();
+        $url = route('farmers.search-ib', ['q' => $cow->cow_nik]);
+
+        $this->actingAs($operator)->getJson($url)->assertOk()
+            ->assertJsonPath('0.id', $cow->farmer_id)
+            ->assertJsonPath('0.cows.0.id', $cow->id)
+            ->assertJsonMissingPath('0.phone')
+            ->assertJsonMissingPath('0.nik');
+
+        $cow->farmer->update(['is_active' => false]);
+        $this->getJson($url)->assertOk()->assertExactJson([]);
+    }
+
     public function test_all_updated_blade_views_render_successfully_across_roles(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -368,6 +449,10 @@ class ExampleTest extends TestCase
         $this->assertNotNull($adminKab);
         $this->flushSession();
         $this->actingAs($adminKab)->get('/dashboard')->assertStatus(200);
+        $this->actingAs($adminKab)->get('/')
+            ->assertOk()->assertSee('Input IB Susulan')->assertSee('Laporan Wilayah')
+            ->assertDontSee('href="'.route('users.index').'"', false)
+            ->assertDontSee('href="'.route('regions.index').'"', false);
         $this->actingAs($adminKab)->get('/cows-create')->assertStatus(200);
         $this->actingAs($adminKab)->get('/pregnancies')->assertStatus(200);
         $this->actingAs($adminKab)->get('/farmers?nik_status=without_nik')->assertStatus(200);

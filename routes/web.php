@@ -54,7 +54,7 @@ Route::get('/confirmations', [NotificationController::class, 'index'])->name('co
 
 // Menu Terpadu: Data Pedet & Kelahiran
 Route::get('/calves', [CalfController::class, 'index'])->name('calves.index');
-Route::get('/calves/excel', [ReportController::class, 'exportExcel'])->name('calves.excel');
+Route::get('/calves/excel', [ReportController::class, 'exportCalvesExcel'])->name('calves.excel');
 Route::get('/calves/pdf', [ReportController::class, 'exportCalvesPdf'])->name('calves.pdf');
 Route::get('/calves/{id}', [CalfController::class, 'show'])->name('calves.show');
 
@@ -74,6 +74,7 @@ Route::get('/farmers', [FarmerController::class, 'index'])->name('farmers.index'
 // Inseminator & Admin Actions (Admin Kab/Kota dapat input susulan/backdate, Inseminator input bebas wilayah)
 Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|inseminator'])->group(function () {
     Route::get('/farmers/search-json', [FarmerController::class, 'searchJson'])->name('farmers.search-json');
+    Route::get('/farmers/search-ib', [FarmerController::class, 'searchForInsemination'])->name('farmers.search-ib');
     Route::get('/cows-create', [CowController::class, 'create'])->name('cows.create');
     Route::post('/cows', [CowController::class, 'store'])->name('cows.store');
     Route::post('/pregnancy', [PregnancyController::class, 'store'])->name('pregnancy.store');
