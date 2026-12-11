@@ -577,6 +577,70 @@ class ExampleTest extends TestCase
         $this->get('/reports/pdf')->assertOk()->assertSee('Rumpun Betina');
     }
 
+    public function test_confirmation_queue_orders_overdue_today_and_upcoming_without_sending_early_reminders(): void
+    {
+        $today = Carbon::today();
+        $regency = Regency::create(['name' => 'Wilayah Antrean', 'code' => 'UJI-ANTREAN']);
+        $farmer = Farmer::create(['name' => 'Pemilik Antrean', 'regency_id' => $regency->id]);
+        $records = collect([3, 0, -2, 8])->map(function (int $offset) use ($today, $regency, $farmer) {
+            $cow = Cow::create([
+                'cow_nik' => 'UJI-ANTREAN-'.$offset,
+                'name' => 'Sapi Antrean '.$offset,
+                'breed' => 'Bali',
+                'farmer_id' => $farmer->id,
+                'regency_id' => $regency->id,
+                'current_status' => 'Pasca IB',
+            ]);
+            $target = $today->copy()->addDays($offset);
+
+            return PregnancyRecord::create([
+                'cow_id' => $cow->id,
+                'insemination_date' => $target->copy()->subDays(90),
+                'day30_date' => $target->copy()->subDays(60),
+                'day90_date' => $target,
+                'day245_date' => $target->copy()->addDays(155),
+                'estimated_birth_date' => $target->copy()->addDays(190),
+                'birth_window_end_date' => $target->copy()->addDays(240),
+                'status' => 'Pasca IB',
+            ]);
+        });
+        [$upcoming, $due, $overdue, $outside] = $records->all();
+        $admin = User::factory()->create()->assignRole('admin_provinsi');
+
+        $this->actingAs($admin)->get('/confirmations')->assertOk()
+            ->assertSeeInOrder(['id="confirmation-'.$overdue->id.'"', 'id="confirmation-'.$due->id.'"', 'id="confirmation-'.$upcoming->id.'"'], false)
+            ->assertSee('Akan Datang')->assertSee('Hari Ini')->assertSee('Lewat Jadwal Kontrol')
+            ->assertDontSee('id="confirmation-'.$outside->id.'"', false)
+            ->assertDontSee('action="'.route('pregnancy.update-status', $upcoming).'"', false);
+
+        $this->assertFalse(PregnancyRecord::dueForReminder($today)->whereKey($upcoming->id)->exists());
+    }
+
+    public function test_straw_search_and_restock_preserve_identity_and_enforce_province_access(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $admin = User::role('admin_provinsi')->firstOrFail();
+        $operator = User::role('inseminator')->firstOrFail();
+        $straw = BullStraw::firstOrFail();
+        $straw->update(['kode_batch' => 'BATCH-UJI-STOK', 'stock' => 0, 'is_active' => false]);
+        $search = route('straws.index', ['search' => $straw->kode_batch]);
+        $stockUrl = route('straws.restock', $straw);
+
+        $this->actingAs($operator)->get($search)->assertOk()
+            ->assertSee('BATCH-UJI-STOK')->assertDontSee('>Tambah Stok</button>', false);
+        $this->patch($stockUrl, ['stock_to_add' => 2])->assertForbidden();
+
+        $this->flushSession();
+        $this->actingAs($admin)->get($search)->assertOk()->assertSee('Tambah Stok');
+        $this->from($search)->patch($stockUrl, ['stock_to_add' => 0])
+            ->assertRedirect($search)->assertSessionHasErrorsIn('restock', ['stock_to_add']);
+        $this->from($search)->patch($stockUrl, ['stock_to_add' => 2])->assertRedirect($search);
+        $this->assertSame(2, $straw->fresh()->stock);
+        $this->assertTrue($straw->fresh()->is_active);
+        $this->assertSame('BATCH-UJI-STOK', $straw->fresh()->kode_batch);
+        $this->assertSame($straw->code, $straw->fresh()->code);
+    }
+
     public function test_straw_stock_is_consumed_one_unit_at_a_time_and_can_be_restocked(): void
     {
         $this->seed(DatabaseSeeder::class);

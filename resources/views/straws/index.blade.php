@@ -4,22 +4,30 @@
 
 @section('content')
 @php
-    $canManageStraws = auth()->check() && auth()->user()->isAdminProvinsi();
-    $strawDetails = $straws->map(fn ($st) => [
-        'id' => $st->id,
-        'breed' => $st->breed,
-        'kode_bull' => $st->effective_kode_bull,
-        'kode_batch' => $st->kode_batch,
-        'bull_name' => $st->bull_name,
-        'producer' => $st->producer,
-        'stock' => (int) $st->stock,
-        'is_active' => (bool) $st->is_active,
-        'notes' => $st->notes,
-    ])->values();
+    $canManageStraws = auth()->user()?->isAdminProvinsi() && auth()->user()->can('manage-straws');
+    $restockStraw = $errors->restock->any() ? $straws->firstWhere('id', (int) old('restock_straw_id')) : null;
+    $restockState = $restockStraw ? [
+        'url' => route('straws.restock', $restockStraw),
+        'label' => $restockStraw->display_label,
+        'stock' => $restockStraw->stock,
+        'addition' => old('stock_to_add'),
+    ] : null;
 @endphp
 <div class="stack"
-     x-data="{ openAddModal: false, openEditModal: false, openDetailModal: false, detailBreed: '', detailStraws: [], strawDetails: @js($strawDetails), editStraw: { id: '', breed: '', kode_bull: '', kode_batch: '', bull_name: '', producer: '', stock: 0, stockToAdd: '', is_active: true, notes: '' }, openDetail(breed) { this.detailBreed = breed; this.detailStraws = this.strawDetails.filter(s => s.breed === breed); this.openDetailModal = true; } }"
-     @keydown.escape.window="openAddModal = false; openEditModal = false; openDetailModal = false">
+     x-data="{
+         openAddModal: false, openEditModal: false, editStraw: {},
+         restock: @js($restockState), restockTrigger: null,
+         openRestock(data, trigger) {
+             this.restockTrigger = trigger;
+             this.restock = { ...data, addition: '' };
+             this.$nextTick(() => this.$refs.stockInput.focus());
+         },
+         closeRestock() {
+             this.restock = null;
+             this.$nextTick(() => this.restockTrigger?.focus());
+         }
+     }" x-init="if (restock) $nextTick(() => $refs.stockInput.focus())"
+     @keydown.escape.window="openAddModal = false; openEditModal = false; if (restock) closeRestock()">
 
     <div class="page-header">
         <div>
@@ -48,79 +56,69 @@
         <div class="alert alert-danger" role="alert">{{ $errors->first('stock') ?: $errors->first('stock_to_add') }}</div>
     @endif
 
-    <div class="card">
-        {{-- Tampilan Mobile --}}
-        <div class="mobile-list">
-            @forelse($breedStocks as $breedStock)
-                <div class="mobile-row stack-sm">
-                    <div class="mobile-row-top">
-                        <div class="mobile-row-left">
-                            <div class="action-menu" data-action-menu>
-                                <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Aksi {{ $breedStock->breed }}">
-                                    <i class="fa-solid fa-ellipsis-vertical"></i>
-                                </button>
-                                <div class="action-popover" role="menu">
-                                    <button type="button" class="action-item action-item-info" role="menuitem" @click="openDetail('{{ addslashes($breedStock->breed) }}')">
-                                        <i class="fa-solid fa-list"></i> Detail Straw
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="min-w-0 flex-1">
-                                <span class="badge badge-teal">Rumpun</span>
-                                <div class="fw-bold" style="margin-top: 4px;">{{ $breedStock->breed }}</div>
-                            </div>
-                        </div>
-                        <span class="badge {{ (int) $breedStock->total_stock > 0 ? 'badge-success' : 'badge-neutral' }}">
-                            Stok tersedia {{ number_format((int) $breedStock->total_stock) }}
-                        </span>
-                    </div>
-                </div>
-            @empty
-                <div class="card-pad text-center text-xs text-muted">Belum ada master straw pejantan terdaftar.</div>
-            @endforelse
+    <form method="GET" action="{{ route('straws.index') }}" class="card card-pad stack-xs">
+        <label for="straw-search" class="form-label">Cari kode bull, kode batch, atau rumpun</label>
+        <div class="flex-row flex-wrap">
+            <input id="straw-search" name="search" type="search" value="{{ $search }}" maxlength="100"
+                   placeholder="Contoh: LIM-8890 atau B26-014" class="form-control flex-1">
+            <button type="submit" class="btn btn-primary">Cari Straw</button>
+            @if($search !== '')<a href="{{ route('straws.index') }}" class="btn btn-secondary">Hapus Pencarian</a>@endif
         </div>
+    </form>
 
-        {{-- Tabel Desktop Ringkasan Per Rumpun --}}
-        <div class="desktop-table table-wrap">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th class="col-action">Aksi</th>
-                        <th>Rumpun</th>
-                        <th>Stok tersedia</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($breedStocks as $breedStock)
-                    <tr>
-                        <td class="col-action">
-                            <div class="action-menu" data-action-menu>
-                                <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Aksi {{ $breedStock->breed }}">
-                                    <i class="fa-solid fa-ellipsis-vertical"></i>
-                                </button>
-                                <div class="action-popover" role="menu">
-                                    <button type="button" class="action-item action-item-info" role="menuitem" @click="openDetail('{{ addslashes($breedStock->breed) }}')">
-                                        <i class="fa-solid fa-list"></i> Detail Straw
-                                    </button>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="fw-bold text-teal">{{ $breedStock->breed }}</td>
-                        <td>
-                            <span class="badge {{ (int) $breedStock->total_stock > 0 ? 'badge-success' : 'badge-neutral' }}">
-                                {{ number_format((int) $breedStock->total_stock) }} Straw
-                            </span>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="3" class="text-center text-muted" style="padding: 28px;">Belum ada master straw pejantan terdaftar.</td>
-                    </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+    @if($breedStocks->isNotEmpty())
+        <details class="card card-pad">
+            <summary class="fw-bold">Ringkasan stok tersedia per rumpun</summary>
+            <div class="flex-row flex-wrap" style="margin-top: 8px;">
+                @foreach($breedStocks as $breedStock)
+                    <span class="badge badge-neutral">{{ $breedStock->breed }} · {{ number_format((int) $breedStock->total_stock) }} unit</span>
+                @endforeach
+            </div>
+        </details>
+    @endif
+
+    <div class="grid-3">
+        @forelse($straws as $straw)
+            @php
+                $editData = [
+                    'url' => route('straws.update', $straw), 'breed' => $straw->breed,
+                    'kode_bull' => $straw->effective_kode_bull, 'kode_batch' => $straw->kode_batch,
+                    'bull_name' => $straw->bull_name, 'producer' => $straw->producer,
+                    'stock' => $straw->stock, 'stockToAdd' => '', 'notes' => $straw->notes,
+                ];
+                $restockData = [
+                    'url' => route('straws.restock', $straw), 'label' => $straw->display_label, 'stock' => $straw->stock,
+                ];
+            @endphp
+            <article class="card card-pad stack-sm">
+                <div class="flex-between flex-wrap">
+                    <h2 class="card-title">{{ $straw->breed }} · {{ $straw->effective_kode_bull }}</h2>
+                    <span class="badge {{ $straw->stock > 0 && $straw->is_active ? 'badge-success' : 'badge-neutral' }}">
+                        {{ $straw->stock === 0 ? 'Habis' : number_format($straw->stock) . ' unit' }}
+                    </span>
+                </div>
+                <div class="text-sm">
+                    <div>Batch {{ $straw->kode_batch ?: '—' }} @if(!$straw->is_active && $straw->stock > 0) · Nonaktif @endif</div>
+                    <div class="text-muted">{{ $straw->bull_name }} · {{ $straw->producer ?: '—' }}</div>
+                </div>
+                @if($canManageStraws)
+                    <div class="flex-row flex-wrap">
+                        <button type="button" class="btn btn-primary btn-sm"
+                                @click="openRestock(@js($restockData), $event.currentTarget)"
+                                aria-label="Tambah stok {{ $straw->effective_kode_bull }} batch {{ $straw->kode_batch ?: 'tanpa kode' }}">Tambah Stok</button>
+                        <button type="button" class="btn btn-secondary btn-sm"
+                                @click="editStraw = @js($editData); openEditModal = true"
+                                aria-label="Edit {{ $straw->effective_kode_bull }} batch {{ $straw->kode_batch ?: 'tanpa kode' }}">Edit</button>
+                    </div>
+                @endif
+            </article>
+        @empty
+            <p class="card card-pad">{{ $search !== '' ? 'Straw tidak ditemukan. Coba kode bull atau batch lain.' : 'Belum ada master straw.' }}</p>
+        @endforelse
     </div>
+    @if($straws->hasPages())
+        <div class="card">{{ $straws->links() }}</div>
+    @endif
 
     @if($canManageStraws)
     {{-- Modal Tambah Master Straw --}}
@@ -181,7 +179,7 @@
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
             </div>
-            <form :action="'/straws/' + editStraw.id" method="POST">
+            <form :action="editStraw.url" method="POST">
                 @csrf @method('PUT')
                 <div class="modal-body stack-sm">
                     <div>
@@ -209,6 +207,10 @@
                         <input type="text" name="producer" x-model="editStraw.producer" class="form-control">
                     </div>
                     <div>
+                        <label for="straw-notes" class="form-label">Catatan (opsional)</label>
+                        <textarea id="straw-notes" name="notes" x-model="editStraw.notes" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div>
                         <label for="straw-stock-to-add" class="form-label">Tambah stok</label>
                         <input id="straw-stock-to-add" name="stock_to_add" x-model="editStraw.stockToAdd" type="number" min="0" step="1" max="4294967295" placeholder="0" class="form-control">
                         <p class="form-hint" x-text="'Stok saat ini: ' + editStraw.stock + ' unit'"></p>
@@ -224,57 +226,43 @@
 
     @endif
 
-    {{-- Modal Detail Straw Per Rumpun --}}
-    <div x-show="openDetailModal" x-cloak class="modal-overlay" role="dialog" aria-modal="true">
-        <div @click.away="openDetailModal = false" class="modal-box" style="max-width: 760px;">
-            <div class="modal-header">
-                <h2 class="modal-title" x-text="'Detail Straw — ' + detailBreed"></h2>
-                <button type="button" @click="openDetailModal = false" class="modal-close" aria-label="Tutup">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-            <div class="modal-body">
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Nama / Kode Bull</th>
-                                <th>Kode Batch</th>
-                                <th>Produsen</th>
-                                <th>Stok</th>
-                                <th>Status</th>
-                                @if($canManageStraws)<th>Aksi</th>@endif
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template x-for="st in detailStraws" :key="st.id">
-                                <tr>
-                                    <td>
-                                        <strong x-text="st.bull_name"></strong>
-                                        <div class="text-xs font-mono text-primary" x-text="st.kode_bull"></div>
-                                    </td>
-                                    <td class="font-mono" x-text="st.kode_batch || '-' "></td>
-                                    <td class="text-muted" x-text="st.producer || 'BBIB Singosari'"></td>
-                                    <td class="tabular-nums" x-text="st.stock"></td>
-                                    <td><span class="badge" :class="st.stock > 0 && st.is_active ? 'badge-success' : 'badge-neutral'" x-text="st.stock === 0 ? 'Habis' : (st.is_active ? 'Aktif' : 'Nonaktif')"></span></td>
-                                    @if($canManageStraws)
-                                    <td>
-                                        <button type="button" class="btn btn-secondary btn-sm" @click="editStraw = { id: st.id, breed: st.breed, kode_bull: st.kode_bull, kode_batch: st.kode_batch || '', bull_name: st.bull_name, producer: st.producer || '', stock: st.stock, stockToAdd: '', is_active: st.is_active, notes: st.notes || '' }; openDetailModal = false; openEditModal = true">
-                                            <i class="fa-solid fa-pen-to-square"></i> Edit
-                                        </button>
-                                    </td>
-                                    @endif
-                                </tr>
-                            </template>
-                        </tbody>
-                    </table>
+    @if($canManageStraws)
+        <div x-show="restock" x-cloak class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="restock-title">
+            <div class="modal-box" @click.away="if (restock) closeRestock()"
+                 @keydown.tab="
+                    const { closeStock, saveStock } = $refs;
+                    if ($event.shiftKey && document.activeElement === closeStock) { $event.preventDefault(); saveStock.focus(); }
+                    if (!$event.shiftKey && document.activeElement === saveStock) { $event.preventDefault(); closeStock.focus(); }
+                 ">
+                <div class="modal-header">
+                    <h2 id="restock-title" class="modal-title">Tambah Stok Straw</h2>
+                    <button type="button" x-ref="closeStock" @click="closeRestock()" class="modal-close" aria-label="Tutup">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
                 </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" @click="openDetailModal = false" class="btn btn-secondary">Tutup</button>
+                <form :action="restock?.url" method="POST">
+                    @csrf @method('PATCH')
+                    <div class="modal-body stack-sm">
+                        <p class="fw-bold" x-text="restock?.label"></p>
+                        <p class="text-sm text-muted" x-text="'Stok saat ini: ' + (restock?.stock ?? 0) + ' unit'"></p>
+                        <div>
+                            <label for="restock-quantity" class="form-label">Jumlah unit yang ditambahkan</label>
+                            <input id="restock-quantity" x-ref="stockInput" :value="restock?.addition ?? ''" name="stock_to_add"
+                                   type="number" min="1" max="4294967295" step="1" required class="form-control"
+                                   @if($errors->restock->has('stock_to_add')) aria-invalid="true" aria-describedby="restock-error" @endif>
+                            @error('stock_to_add', 'restock')
+                                <p id="restock-error" x-show="restock?.url === @js($restockState['url'] ?? null)" class="text-danger text-sm" role="alert">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @click="closeRestock()">Batal</button>
+                        <button type="submit" x-ref="saveStock" class="btn btn-primary">Simpan Tambahan Stok</button>
+                    </div>
+                </form>
             </div>
         </div>
-    </div>
+    @endif
 
 </div>
 @endsection

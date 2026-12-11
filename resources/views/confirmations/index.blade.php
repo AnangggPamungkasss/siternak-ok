@@ -8,7 +8,7 @@
     <div class="page-header">
         <div>
             <h1 class="page-header-title">
-                <span>Notifikasi 3 Tahap Kebuntingan (Auto-Lanjut 7 Hari)</span>
+                <span>Konfirmasi Kebuntingan dan Kelahiran</span>
                 <span class="badge badge-warning tabular-nums">{{ number_format($totalAll) }} Sapi dalam Pemantauan</span>
             </h1>
             <p class="page-header-sub">
@@ -37,7 +37,7 @@
             <div>
                 <span class="stat-label">Semua Tahap</span>
                 <div class="stat-value">{{ number_format($totalAll) }}</div>
-                <div class="stat-sub">Total antrean aktif</div>
+                <div class="stat-sub">Antrean dan jadwal 7 hari ke depan</div>
             </div>
         </a>
         <a href="{{ route('confirmations.index', array_merge(request()->except('page'), ['stage' => '1'])) }}"
@@ -110,20 +110,29 @@
                     $stageInfo = $rec->reminder_stage_info;
                     $targetDate = $stageInfo['target_date'];
                     $birthFormHasErrors = (int) old('birth_record_id') === $rec->id && $errors->any();
-                    $stageOnePending = in_array($rec->status, ['Pasca IB', 'Estimasi 30 Hari'])
-                        && $targetDate
-                        && \Carbon\Carbon::parse($targetDate)->isFuture();
+                    $scheduled = $targetDate && $targetDate->gt($today);
                     $stageThreeOverdue = $rec->status === 'Fase Melahirkan'
                         && $rec->estimated_birth_date
-                        && $rec->estimated_birth_date->isPast();
+                        && $rec->estimated_birth_date->lt($today);
                 @endphp
 
                 @if($cow)
-                <div class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 12px;">
+                <div id="confirmation-{{ $rec->id }}" class="card card-pad flex-between" style="flex-direction: column; align-items: stretch; gap: 12px;">
                     <div class="stack-sm">
                         <div class="flex-between">
                             <span class="code-chip">{{ $cow->cow_nik }}</span>
-                            <span class="badge badge-warning">IB ke-{{ $rec->ib_ke ?? 1 }}</span>
+                            <div class="flex-row flex-wrap">
+                                @if($stageThreeOverdue)
+                                    <span class="badge badge-danger">Lewat HPL</span>
+                                @elseif($scheduled)
+                                    <span class="badge badge-neutral">Akan Datang</span>
+                                @elseif($targetDate?->isSameDay($today))
+                                    <span class="badge badge-info">Hari Ini</span>
+                                @elseif($targetDate?->lt($today))
+                                    <span class="badge badge-warning">Lewat Jadwal Kontrol</span>
+                                @endif
+                                <span class="badge badge-neutral">IB ke-{{ $rec->ib_ke ?? 1 }}</span>
+                            </div>
                         </div>
 
                         <div>
@@ -132,6 +141,9 @@
                                 <span class="text-xs text-muted">({{ $cow->breed }})</span>
                             </a>
                             <div class="text-xs fw-bold text-warning" style="margin-top: 2px;">{{ $stageInfo['label'] }}</div>
+                            @if($rec->is_auto_advanced)
+                                <p class="text-xs text-muted">Tahap diperbarui otomatis oleh sistem.</p>
+                            @endif
                         </div>
 
                         <div class="sub-box">
@@ -163,8 +175,8 @@
                             <a href="{{ $rec->getGoogleCalendarUrl() }}" target="_blank" rel="noopener noreferrer" class="text-info fw-bold">
                                 <i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> + Google Calendar
                             </a>
-                            @if($stageOnePending)
-                                <span class="text-info fw-bold">Kontrol Hari ke-90</span>
+                            @if($scheduled)
+                                <span class="text-info fw-bold">Mulai {{ $targetDate->translatedFormat('d M Y') }}</span>
                             @elseif($stageThreeOverdue)
                                 <span class="text-danger fw-bold">Lewat HPL &middot; Wajib Konfirmasi</span>
                             @elseif($rec->status === 'Fase Melahirkan')
@@ -175,9 +187,9 @@
                         </div>
 
                         @if(auth()->check() && auth()->user()->canOperate())
-                            @if($stageOnePending)
+                            @if($scheduled)
                                 <div class="alert alert-info text-xs" style="padding: 8px 10px;">
-                                    Jadwal kontrol Pasca IB pada <strong>{{ \Carbon\Carbon::parse($targetDate)->format('d M Y') }}</strong>; petugas memiliki masa respons 7 hari.
+                                    Konfirmasi tersedia mulai <strong>{{ $targetDate->translatedFormat('d M Y') }}</strong>.
                                 </div>
                             @elseif($stageInfo['stage'] === 3)
                                 <div x-data="{

@@ -122,6 +122,7 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota'])->group(f
 // Pengelolaan master straw dan wilayah hanya untuk Admin Provinsi.
 Route::middleware(['auth', 'role:admin_provinsi', 'permission:manage-straws'])->group(function () {
     Route::post('/straws', [BullStrawController::class, 'store'])->name('straws.store');
+    Route::patch('/straws/{straw}/stock', [BullStrawController::class, 'restock'])->name('straws.restock');
     Route::put('/straws/{id}', [BullStrawController::class, 'update'])->name('straws.update');
     Route::delete('/straws/{id}', [BullStrawController::class, 'destroy'])->name('straws.destroy');
 });

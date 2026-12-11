@@ -17,17 +17,28 @@ class BullStrawController extends Controller
 {
     private const MAX_STOCK = 4_294_967_295;
 
-    public function index()
+    public function index(Request $request)
     {
-        $straws = BullStraw::latest()->get();
-        $breedStocks = BullStraw::query()
+        $filters = $request->validate(['search' => 'nullable|string|max:100']);
+        $search = $filters['search'] ?? '';
+        $query = BullStraw::query();
+        if ($search !== '') {
+            $query->where(function ($matching) use ($search) {
+                $matching->where('code', 'LIKE', "%{$search}%")
+                    ->orWhere('kode_bull', 'LIKE', "%{$search}%")
+                    ->orWhere('kode_batch', 'LIKE', "%{$search}%")
+                    ->orWhere('breed', 'LIKE', "%{$search}%");
+            });
+        }
+
+        $breedStocks = (clone $query)
             ->selectRaw('breed, SUM(CASE WHEN is_active THEN stock ELSE 0 END) as total_stock')
-            ->groupBy('breed')
-            ->orderBy('breed')
-            ->get();
+            ->groupBy('breed')->orderBy('breed')->get();
+        $straws = $query->orderBy('breed')->orderBy('kode_bull')->orderBy('kode_batch')->orderBy('id')
+            ->paginate(12)->withQueryString();
         $breeds = Cow::BREEDS;
 
-        return view('straws.index', compact('straws', 'breedStocks', 'breeds'));
+        return view('straws.index', compact('straws', 'breedStocks', 'breeds', 'search'));
     }
 
     public function store(Request $request)
@@ -109,12 +120,7 @@ class BullStrawController extends Controller
 
         DB::transaction(function () use ($request, $id) {
             $straw = BullStraw::query()->lockForUpdate()->findOrFail($id);
-            $stock = $straw->stock + (int) $request->input('stock_to_add');
-            if ($stock > self::MAX_STOCK) {
-                throw ValidationException::withMessages([
-                    'stock_to_add' => 'Total stok melebihi batas yang dapat disimpan.',
-                ]);
-            }
+            $stock = $this->stockAfterAddition($straw, (int) $request->input('stock_to_add'));
 
             $isActive = $request->has('is_active')
                 ? $request->boolean('is_active')
@@ -134,6 +140,40 @@ class BullStrawController extends Controller
         });
 
         return back()->with('success', "Master Straw Pejantan ({$straw->kode_bull}) berhasil diperbarui.");
+    }
+
+    public function restock(Request $request, BullStraw $straw)
+    {
+        abort_unless($request->user()?->isAdminProvinsi(), 403);
+        $request->merge(['restock_straw_id' => $straw->getKey()]);
+        $validated = $request->validateWithBag('restock', [
+            'stock_to_add' => ['required', 'integer', 'min:1', 'max:'.self::MAX_STOCK],
+        ]);
+
+        $straw = DB::transaction(function () use ($straw, $validated) {
+            $locked = BullStraw::query()->lockForUpdate()->findOrFail($straw->getKey());
+            $stock = $this->stockAfterAddition($locked, (int) $validated['stock_to_add'], 'restock');
+            $locked->update([
+                'stock' => $stock,
+                'is_active' => $locked->is_active || $locked->stock === 0,
+            ]);
+
+            return $locked;
+        });
+
+        return back()->with('success', "Stok {$straw->display_label} sekarang {$straw->stock} unit.");
+    }
+
+    private function stockAfterAddition(BullStraw $straw, int $added, string $errorBag = 'default'): int
+    {
+        $stock = $straw->stock + $added;
+        if ($stock > self::MAX_STOCK) {
+            throw ValidationException::withMessages([
+                'stock_to_add' => 'Total stok melebihi batas yang dapat disimpan.',
+            ])->errorBag($errorBag);
+        }
+
+        return $stock;
     }
 
     public function destroy($id)

@@ -36,6 +36,7 @@ class NotificationController extends Controller
         $stage       = $request->query('stage'); // '1', '2', '3'
         $regencyId   = $request->query('regency_id');
         $officerName = $request->query('officer_name');
+        $today = Carbon::today();
 
         if ($isAdminKabupaten) {
             $regencyId = $user->regency_id;
@@ -48,7 +49,7 @@ class NotificationController extends Controller
             'cow.village',
         ])
             ->whereHas('cow')
-            ->dueForReminder();
+            ->inConfirmationQueue($today);
 
         if ($isPureOperator) {
             $baseQuery->where('operator_id', $user->id);
@@ -76,11 +77,12 @@ class NotificationController extends Controller
         }
 
         // Hitung jumlah per tahap (sebelum filter tab stage)
-        $allDue = (clone $baseQuery)->get();
-        $totalAll = $allDue->count();
-        $countStage1 = $allDue->filter(fn($rec) => $rec->reminder_stage_info['stage'] === 1)->count();
-        $countStage2 = $allDue->filter(fn($rec) => $rec->reminder_stage_info['stage'] === 2)->count();
-        $countStage3 = $allDue->filter(fn($rec) => $rec->reminder_stage_info['stage'] === 3)->count();
+        $counts = (clone $baseQuery)->withoutEagerLoads()
+            ->select('status')->selectRaw('COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
+        $countStage1 = (int) ($counts['Pasca IB'] ?? 0) + (int) ($counts['Estimasi 30 Hari'] ?? 0);
+        $countStage2 = (int) ($counts['Bunting (PKB 90 Hari)'] ?? 0);
+        $countStage3 = (int) ($counts['Siap Melahirkan (245 Hari)'] ?? 0) + (int) ($counts['Fase Melahirkan'] ?? 0);
+        $totalAll = $countStage1 + $countStage2 + $countStage3;
 
         // Filter tab stage
         $listQuery = clone $baseQuery;
@@ -93,7 +95,13 @@ class NotificationController extends Controller
         }
 
         $confirmationReminders = $listQuery
-            ->orderBy('estimated_birth_date')
+            ->orderByRaw("CASE WHEN status = 'Fase Melahirkan' AND estimated_birth_date < ? THEN 0 ELSE 1 END", [$today->toDateString()])
+            ->orderByRaw("CASE
+                WHEN status IN ('Pasca IB', 'Estimasi 30 Hari') THEN day90_date
+                WHEN status = 'Bunting (PKB 90 Hari)' THEN day180_date
+                ELSE COALESCE(day270_date, estimated_birth_date)
+            END")
+            ->orderBy('id')
             ->paginate(12)
             ->withQueryString();
 
@@ -117,6 +125,7 @@ class NotificationController extends Controller
 
         return view('confirmations.index', compact(
             'confirmationReminders',
+            'today',
             'totalAll',
             'countStage1',
             'countStage2',

@@ -405,6 +405,30 @@ class PregnancyRecord extends Model
             });
     }
 
+    public function scopeInConfirmationQueue($query, Carbon $today)
+    {
+        $upcomingThrough = $today->copy()->addDays(7);
+
+        return $query->where(function ($records) use ($today, $upcomingThrough) {
+            $records->dueForReminder($today)->orWhere(function ($upcoming) use ($today, $upcomingThrough) {
+                $upcoming->whereHas('cow', fn ($cow) => $cow->whereNotIn('current_status', Cow::EXIT_STATUSES))
+                    ->where(function ($controls) use ($today, $upcomingThrough) {
+                        foreach ([
+                            'day90_date' => ['Pasca IB', 'Estimasi 30 Hari'],
+                            'day180_date' => ['Bunting (PKB 90 Hari)'],
+                            'day270_date' => ['Siap Melahirkan (245 Hari)'],
+                        ] as $date => $statuses) {
+                            $controls->orWhere(function ($stage) use ($date, $statuses, $today, $upcomingThrough) {
+                                $stage->whereIn('status', $statuses)
+                                    ->whereDate($date, '>', $today)
+                                    ->whereDate($date, '<=', $upcomingThrough);
+                            });
+                        }
+                    });
+            });
+        });
+    }
+
     public function getReminderStageInfoAttribute(): array
     {
         if (in_array($this->status, ['Pasca IB', 'Estimasi 30 Hari'])) {
