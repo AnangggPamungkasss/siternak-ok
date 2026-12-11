@@ -516,6 +516,46 @@ class ExampleTest extends TestCase
         $this->assertTrue($straw->fresh()->is_active);
     }
 
+    public function test_demo_mode_lists_active_demo_accounts_for_each_login_portal(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        config(['app.show_demo_accounts' => true]);
+        User::where('email', 'operator2@siternak.go.id')->update(['is_active' => false]);
+
+        $this->get(route('login'))->assertOk()
+            ->assertSee('id="demo-account-title-admin_provinsi"', false)
+            ->assertViewHas('demoAccounts', fn (array $accounts) =>
+                $accounts['admin_provinsi'][0]->email === 'admin@siternak.go.id'
+                && $accounts['admin_kabupaten'][0]->email === 'admin.gorontalo@siternak.go.id'
+                && $accounts['inseminator'][0]->email === 'operator@siternak.go.id'
+                && !collect($accounts['inseminator'])->contains('email', 'operator2@siternak.go.id'));
+    }
+
+    public function test_demo_password_is_prefilled_for_matching_local_accounts_only(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $password = 'Local-Demo-Test-2026';
+        config(['app.show_demo_accounts' => true, 'app.demo_account_password' => $password]);
+        $account = User::factory()->create([
+            'email' => 'demo.provinsi@example.test',
+            'password' => $password,
+        ])->assignRole('admin_provinsi');
+
+        $this->get(route('login'))->assertOk()->assertDontSee($password);
+
+        $this->app->instance('env', 'local');
+        $this->get(route('login'))->assertOk()->assertSee($password)->assertSee('1 Klik Langsung Masuk')
+            ->assertViewHas('demoAccounts', fn (array $accounts) => array_keys($accounts) === ['admin_provinsi']);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])
+            ->get(route('login'))->assertOk()->assertDontSee($password);
+
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])
+            ->post(route('login'), ['email' => $account->email, 'password' => $password, 'login_role' => 'admin_provinsi'])
+            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($account);
+    }
+
     public function test_pdf_reports_match_each_menu_and_three_role_login_portals_work(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -550,14 +590,14 @@ class ExampleTest extends TestCase
             ->assertOk()
             ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
-        // 4. Halaman login memiliki 3 tab pintu login dan tidak menampilkan blok demo bawah
+        // 4. Halaman login memiliki 3 tab pintu login dan menyembunyikan panel ketika mode demo mati.
+        config(['app.show_demo_accounts' => false]);
         $this->get('/login')
             ->assertOk()
             ->assertSee('Admin Provinsi')
             ->assertSee('Admin Kab/Kota')
             ->assertSee('Inseminator')
-            ->assertDontSee('3 Role Utama (Contoh Akun Demo)')
-            ->assertDontSee('setCredentials');
+            ->assertDontSee('id="demo-account-title-admin_provinsi"', false);
 
         $adminProv = User::role('admin_provinsi')->firstOrFail();
         $adminKab = User::role('admin_kabupaten_kota')->firstOrFail();

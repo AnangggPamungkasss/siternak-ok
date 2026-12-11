@@ -13,6 +13,12 @@ use App\Models\PregnancyRecord;
 
 class AuthController extends Controller
 {
+    private const LOCAL_DEMO_EMAILS = [
+        'admin_provinsi' => 'demo.provinsi@example.test',
+        'admin_kabupaten' => 'demo.kabupaten@example.test',
+        'inseminator' => 'demo.inseminator@example.test',
+    ];
+
     /**
      * Tampilan Landing Page / Home Utama (Disesuaikan Per-Role)
      */
@@ -63,17 +69,77 @@ class AuthController extends Controller
         return redirect()->route($target);
     }
 
-    public function showLogin()
+    public function showLogin(Request $request)
     {
         if (Auth::check() && !Auth::user()->isGuest()) {
             return redirect()->route('dashboard');
         }
 
+        $demoAccounts = [];
+        $demoPassword = null;
+        if (config('app.show_demo_accounts')) {
+            $demoPassword = $this->localDemoPassword($request);
+            $demoAccounts = $this->demoAccounts($demoPassword);
+        }
+
         return response()
-            ->view('auth.login')
+            ->view('auth.login', compact('demoAccounts', 'demoPassword'))
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             ->header('Pragma', 'no-cache')
             ->header('Expires', 'Sat, 01 Jan 2000 00:00:00 GMT');
+    }
+
+    private function localDemoPassword(Request $request): ?string
+    {
+        $password = config('app.demo_account_password');
+        if (!config('app.show_demo_accounts') || !app()->environment('local')
+            || !in_array($request->getClientIp(), ['127.0.0.1', '::1'], true)
+            || !is_string($password) || $password === '' || $password === 'password') {
+            return null;
+        }
+
+        return $password;
+    }
+
+    private function demoAccounts(?string $password): array
+    {
+        $emailsByPortal = [
+            'admin_provinsi' => ['admin@siternak.go.id'],
+            'admin_kabupaten' => ['admin.gorontalo@siternak.go.id', 'admin.kotagorontalo@siternak.go.id', 'admin.boalemo@siternak.go.id'],
+            'inseminator' => ['operator@siternak.go.id', 'operator2@siternak.go.id', 'hasman.ali@siternak.go.id', 'yudi.prasetyo@siternak.go.id'],
+        ];
+
+        if ($password !== null) {
+            $emailsByPortal = array_map(fn (string $email) => [$email], self::LOCAL_DEMO_EMAILS);
+        }
+
+        $accounts = User::query()->with('roles')
+            ->where('is_active', true)
+            ->whereIn('email', array_merge(...array_values($emailsByPortal)))
+            ->get()->keyBy('email');
+
+        $accountsByPortal = [];
+        foreach ($emailsByPortal as $portal => $emails) {
+            foreach ($emails as $email) {
+                $account = $accounts->get($email);
+                if ($account && $this->loginPortal($account) === $portal
+                    && ($password === null || Hash::check($password, $account->password))) {
+                    $accountsByPortal[$portal][] = $account;
+                }
+            }
+        }
+
+        return $accountsByPortal;
+    }
+
+    private function loginPortal(User $user): ?string
+    {
+        return match (true) {
+            $user->isAdminProvinsi() => 'admin_provinsi',
+            $user->isAdminKabupaten() => 'admin_kabupaten',
+            $user->isOperator() => 'inseminator',
+            default => null,
+        };
     }
 
     public function login(Request $request)
@@ -90,7 +156,9 @@ class AuthController extends Controller
         ];
         $loginRole = $validated['login_role'] ?? null;
 
-        if ($credentials['password'] === 'password') {
+        if ($credentials['password'] === 'password'
+            || (in_array(strtolower($credentials['email']), self::LOCAL_DEMO_EMAILS, true)
+                && $this->localDemoPassword($request) === null)) {
             return back()->withErrors(['email' => 'Email atau kata sandi tidak cocok.'])
                 ->withInput($request->only('email', 'login_role'));
         }
@@ -104,12 +172,7 @@ class AuthController extends Controller
         }
 
         if ($candidate && Hash::check($credentials['password'], $candidate->password) && $loginRole) {
-            $actualRoleKey = match (true) {
-                $candidate->isAdminProvinsi() => 'admin_provinsi',
-                $candidate->isAdminKabupaten() => 'admin_kabupaten',
-                $candidate->isOperator() => 'inseminator',
-                default => null,
-            };
+            $actualRoleKey = $this->loginPortal($candidate);
 
             if ($actualRoleKey !== $loginRole) {
                 $roleLabels = [

@@ -28,6 +28,9 @@ return [
 
     'env' => env('APP_ENV', 'production'),
 
+    'show_demo_accounts' => (bool) env('APP_SHOW_DEMO_ACCOUNTS', false),
+    'demo_account_password' => env('APP_DEMO_ACCOUNT_PASSWORD'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Debug Mode

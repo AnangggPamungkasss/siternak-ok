@@ -71,6 +71,18 @@
                          icon: 'fa-syringe'
                      }
                  },
+                 quickLogin(portal, email, password) {
+                     if (this.isSubmitting) return;
+                     this.role = portal;
+                     this.$refs.emailInput.value = email;
+                     this.$refs.passwordInput.value = password || '';
+                     if (!password) {
+                         this.$refs.passwordInput.focus();
+                         return;
+                     }
+                     this.$refs.loginForm.elements.remember.checked = false;
+                     this.$nextTick(() => this.$refs.loginForm.requestSubmit());
+                 },
                  get activePortal() {
                      return this.portals[this.role] || this.portals.admin_provinsi;
                  },
@@ -211,6 +223,32 @@
                     <span x-text="isSubmitting ? 'Memproses login...' : activePortal.btnLabel">Masuk Aplikasi</span>
                 </button>
             </form>
+
+            @if($demoAccounts)
+                @foreach($demoAccounts as $portal => $accounts)
+                    <section class="dev-quick-box" x-show="role === @js($portal)" x-cloak aria-labelledby="demo-account-title-{{ $portal }}">
+                        <div class="dev-quick-header">
+                            <h2 id="demo-account-title-{{ $portal }}">
+                                <i class="fa-solid fa-bolt text-warning" aria-hidden="true"></i>
+                                {{ $demoPassword ? 'Login Cepat (Demo)' : 'Akun Demo' }}
+                            </h2>
+                            @if($demoPassword)<span>1 Klik Langsung Masuk</span>@endif
+                        </div>
+                        <div @class(['dev-quick-list', 'is-single' => count($accounts) === 1])>
+                            @foreach($accounts as $account)
+                                <button type="button" class="dev-quick-btn" :disabled="isSubmitting"
+                                        @click="quickLogin(@js($portal), @js($account->email), @js($demoPassword))">
+                                    <span class="min-w-0">
+                                        <span class="dev-quick-btn-name">{{ $account->name }}</span>
+                                        <span class="dev-quick-btn-email">{{ $account->email }}</span>
+                                    </span>
+                                    <i class="fa-solid fa-arrow-right-to-bracket text-muted" aria-hidden="true"></i>
+                                </button>
+                            @endforeach
+                        </div>
+                    </section>
+                @endforeach
+            @endif
 
             <a href="{{ route('home') }}" class="btn btn-secondary btn-block">
                 <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
