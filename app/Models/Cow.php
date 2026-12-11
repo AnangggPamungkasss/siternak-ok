@@ -16,7 +16,7 @@ class Cow extends Model
 {
     use HasFactory;
 
-    public const EXIT_STATUSES = ['Dijual', 'Mati', 'Dipotong'];
+    public const EXIT_STATUSES = ['Dijual', 'Mati', 'Dipotong', 'Lainnya'];
 
     public const BREEDS = [
         'Limosin',
@@ -42,6 +42,7 @@ class Cow extends Model
         'village_id',
         'current_status',
         'exit_date',
+        'exit_reason_details',
     ];
 
     protected function casts(): array

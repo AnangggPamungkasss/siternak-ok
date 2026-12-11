@@ -75,7 +75,9 @@ class CowController extends Controller
             });
         }
 
+        $exitStatuses = implode(',', array_fill(0, count(Cow::EXIT_STATUSES), '?'));
         $cows = $query
+            ->orderByRaw("CASE WHEN current_status IN ({$exitStatuses}) THEN 1 ELSE 0 END", Cow::EXIT_STATUSES)
             ->latest()
             ->paginate(12)
             ->withQueryString();
@@ -498,17 +500,17 @@ class CowController extends Controller
 
         Gate::authorize('update', $cow);
 
-        $allowedStatuses = array_values(array_unique(array_merge([$cow->current_status], Cow::EXIT_STATUSES)));
-
         $request->validate([
             'name' => ['nullable', 'string', 'max:100'],
             'breed' => ['required', 'string', 'max:100'],
             'birth_date' => ['nullable', 'date'],
             'farmer_id' => ['required', 'exists:farmers,id'],
             'village_id' => ['required', 'exists:villages,id'],
-            'current_status' => ['required', Rule::in($allowedStatuses)],
+            'current_status' => ['prohibited'],
+            'exit_reason_details' => ['prohibited'],
         ], [
-            'current_status.in' => 'Status reproduksi sapi mengikuti siklus IB & Konfirmasi 3 Tahap, sehingga tidak dapat dibalikkan secara manual (hanya dapat dipertahankan atau diubah ke Status Keluar: Dijual / Mati / Dipotong).',
+            'current_status.prohibited' => 'Status sapi tidak dapat diubah dari halaman edit. Gunakan aksi Nonaktifkan Sapi pada menu titik tiga.',
+            'exit_reason_details.prohibited' => 'Alasan nonaktif diisi melalui aksi Nonaktifkan Sapi pada menu titik tiga.',
         ]);
 
         $village = Village::with('district.regency')->findOrFail($request->village_id);
@@ -536,13 +538,43 @@ class CowController extends Controller
             'regency_id' => $regencyId,
             'district_id' => $village->district_id,
             'village_id' => $village->id,
-            'current_status' => $request->current_status,
-            'exit_date' => in_array($request->current_status, Cow::EXIT_STATUSES, true)
-                ? ($cow->exit_date ?? Carbon::today()->toDateString())
-                : null,
         ]);
 
         return redirect()->route('cows.show', $cow->id)->with('success', 'Data sapi berhasil diperbarui.');
+    }
+
+    public function deactivate(Request $request, $id)
+    {
+        $cow = Cow::findOrFail($id);
+        Gate::authorize('update', $cow);
+
+        if ($cow->isExited()) {
+            return back()->with('error', 'Sapi ini sudah berstatus nonaktif.');
+        }
+
+        $validated = $request->validate([
+            'exit_reason' => ['required', Rule::in(Cow::EXIT_STATUSES)],
+            'exit_reason_details' => [
+                Rule::requiredIf($request->input('exit_reason') === 'Lainnya'),
+                'nullable',
+                'string',
+                'max:500',
+            ],
+        ], [
+            'exit_reason.required' => 'Alasan sapi dinonaktifkan wajib dipilih.',
+            'exit_reason.in' => 'Pilih alasan nonaktif yang tersedia.',
+            'exit_reason_details.required' => 'Jelaskan alasan lainnya terlebih dahulu.',
+        ]);
+
+        $cow->update([
+            'current_status' => $validated['exit_reason'],
+            'exit_date' => $cow->exit_date ?? Carbon::today()->toDateString(),
+            'exit_reason_details' => $validated['exit_reason'] === 'Lainnya'
+                ? $validated['exit_reason_details']
+                : null,
+        ]);
+
+        return redirect()->route('cows.index')->with('success', 'Sapi berhasil dinonaktifkan dan dipindahkan ke bagian bawah daftar.');
     }
 
     public function destroy($id)
@@ -552,7 +584,7 @@ class CowController extends Controller
         Gate::authorize('delete', $cow);
 
         return redirect()->route('cows.show', $cow->id)
-            ->with('error', 'Penghapusan permanen sapi dinonaktifkan agar riwayat IB dan klaim tetap tersimpan. Ubah Status Sapi menjadi Dijual, Mati, atau Dipotong.');
+            ->with('error', 'Penghapusan permanen sapi dinonaktifkan agar riwayat IB dan klaim tetap tersimpan. Gunakan aksi Nonaktifkan Sapi agar alasan tercatat.');
     }
 
     private function denyUnassignedCow(Cow $cow, ?User $user): ?Response

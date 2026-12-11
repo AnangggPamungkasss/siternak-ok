@@ -82,6 +82,7 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|inseminator
     Route::get('/cows-auto-nik', [CowController::class, 'getAutoNik'])->name('cows.auto-nik');
     Route::get('/cows/{id}/edit', [CowController::class, 'edit'])->name('cows.edit');
     Route::put('/cows/{id}', [CowController::class, 'update'])->name('cows.update');
+    Route::post('/cows/{id}/deactivate', [CowController::class, 'deactivate'])->name('cows.deactivate');
 
     // Database Master Identitas Pejantan (Straw) — Lihat untuk semua petugas, kelola untuk Admin Provinsi
     Route::get('/straws', [BullStrawController::class, 'index'])->name('straws.index');

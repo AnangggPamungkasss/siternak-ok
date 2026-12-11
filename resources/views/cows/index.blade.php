@@ -75,11 +75,11 @@
                     'Pasca IB' => 'badge-info',
                     'Siap Melahirkan', 'Mendekati Melahirkan' => 'badge-warning',
                     'Pasca Melahirkan' => 'badge-teal',
-                    'Dijual', 'Mati', 'Dipotong' => 'badge-danger',
+                    'Dijual', 'Mati', 'Dipotong', 'Lainnya' => 'badge-danger',
                     default => 'badge-neutral',
                 };
             @endphp
-            <div class="mobile-row stack-sm">
+            <div class="mobile-row stack-sm {{ $cow->isExited() ? 'is-exited-row' : '' }}">
                 <div class="mobile-row-top">
                     <div class="mobile-row-left">
                         <div class="action-menu" data-action-menu>
@@ -100,6 +100,11 @@
                                     <a href="{{ route('cows.edit', $cow->id) }}" class="action-item action-item-warning" role="menuitem">
                                         <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Data
                                     </a>
+                                    @if(!$cow->isExited())
+                                    <button type="button" class="action-item action-item-danger" role="menuitem" data-deactivate-cow data-deactivate-url="{{ route('cows.deactivate', $cow->id) }}" data-cow-name="{{ $cow->name ?? $cow->cow_nik }}">
+                                        <i class="fa-solid fa-circle-minus" aria-hidden="true"></i> Nonaktifkan Sapi
+                                    </button>
+                                    @endif
                                     @endcan
                                 @endif
                             </div>
@@ -155,11 +160,11 @@
                             'Pasca IB' => 'badge-info',
                             'Siap Melahirkan', 'Mendekati Melahirkan' => 'badge-warning',
                             'Pasca Melahirkan' => 'badge-teal',
-                            'Dijual', 'Mati', 'Dipotong' => 'badge-danger',
+                            'Dijual', 'Mati', 'Dipotong', 'Lainnya' => 'badge-danger',
                             default => 'badge-neutral',
                         };
                     @endphp
-                    <tr>
+                    <tr class="{{ $cow->isExited() ? 'is-exited-row' : '' }}">
                         <td class="col-action">
                             <div class="action-menu" data-action-menu>
                                 <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Menu aksi {{ $cow->name ?? $cow->cow_nik }}">
@@ -179,6 +184,11 @@
                                         <a href="{{ route('cows.edit', $cow->id) }}" class="action-item action-item-warning" role="menuitem">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Data
                                         </a>
+                                        @if(!$cow->isExited())
+                                        <button type="button" class="action-item action-item-danger" role="menuitem" data-deactivate-cow data-deactivate-url="{{ route('cows.deactivate', $cow->id) }}" data-cow-name="{{ $cow->name ?? $cow->cow_nik }}">
+                                            <i class="fa-solid fa-circle-minus" aria-hidden="true"></i> Nonaktifkan Sapi
+                                        </button>
+                                        @endif
                                         @endcan
                                     @endif
                                 </div>
@@ -225,4 +235,61 @@
     </div>
 
 </div>
+
+<dialog class="deactivate-dialog" id="deactivate-cow-dialog" aria-labelledby="deactivate-dialog-title">
+    <form method="POST" id="deactivate-cow-form" class="stack-sm">
+        @csrf
+        <h2 id="deactivate-dialog-title">Nonaktifkan Sapi</h2>
+        <p class="text-sm text-muted" id="deactivate-cow-name"></p>
+        <div>
+            <label for="exit-reason" class="form-label">Alasan <span class="req">*</span></label>
+            <select id="exit-reason" name="exit_reason" required class="form-select">
+                <option value="">-- Pilih alasan --</option>
+                <option value="Dijual">Dijual</option>
+                <option value="Mati">Mati</option>
+                <option value="Dipotong">Dipotong</option>
+                <option value="Lainnya">Lainnya</option>
+            </select>
+        </div>
+        <div id="exit-reason-details-wrap" hidden>
+            <label for="exit-reason-details" class="form-label">Jelaskan alasan lainnya <span class="req">*</span></label>
+            <textarea id="exit-reason-details" name="exit_reason_details" maxlength="500" class="form-textarea" placeholder="Tuliskan alasan penonaktifan"></textarea>
+        </div>
+        <div class="flex-row" style="justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--border);">
+            <button type="button" class="btn btn-secondary" data-close-deactivate>Batal</button>
+            <button type="submit" class="btn btn-danger">Kirim</button>
+        </div>
+    </form>
+</dialog>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const dialog = document.getElementById('deactivate-cow-dialog');
+        const form = document.getElementById('deactivate-cow-form');
+        const reason = document.getElementById('exit-reason');
+        const detailsWrap = document.getElementById('exit-reason-details-wrap');
+        const details = document.getElementById('exit-reason-details');
+
+        document.querySelectorAll('[data-deactivate-cow]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                form.action = button.dataset.deactivateUrl;
+                document.getElementById('deactivate-cow-name').textContent = button.dataset.cowName;
+                form.reset();
+                detailsWrap.hidden = true;
+                details.required = false;
+                dialog.showModal();
+            });
+        });
+
+        reason.addEventListener('change', function () {
+            const needsDetails = reason.value === 'Lainnya';
+            detailsWrap.hidden = !needsDetails;
+            details.required = needsDetails;
+        });
+
+        document.querySelector('[data-close-deactivate]').addEventListener('click', function () {
+            dialog.close();
+        });
+    });
+</script>
 @endsection

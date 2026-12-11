@@ -69,16 +69,14 @@
             </div>
 
             <div>
-                <label for="edit-cow-status" class="form-label">Status Sapi <span class="req">*</span></label>
-                <select id="edit-cow-status" name="current_status" required class="form-select">
-                    @if(!in_array($cow->current_status, \App\Models\Cow::EXIT_STATUSES, true))
-                        <option value="{{ $cow->current_status }}" selected>{{ $cow->current_status }} (Otomatis dari Siklus IB)</option>
+                <span class="form-label">Status Sapi</span>
+                <div class="flex-row" style="gap: 8px;">
+                    <span class="badge {{ $cow->isExited() ? 'badge-danger' : 'badge-neutral' }}">{{ $cow->current_status }}</span>
+                    @if($cow->isExited() && $cow->exit_reason_details)
+                        <span class="text-sm text-muted">{{ $cow->exit_reason_details }}</span>
                     @endif
-                    <option value="Dijual" {{ $cow->current_status == 'Dijual' ? 'selected' : '' }}>Dijual — keluar dari pemantauan</option>
-                    <option value="Mati" {{ $cow->current_status == 'Mati' ? 'selected' : '' }}>Mati — keluar dari pemantauan</option>
-                    <option value="Dipotong" {{ $cow->current_status == 'Dipotong' ? 'selected' : '' }}>Dipotong — keluar dari pemantauan</option>
-                </select>
-                <p class="form-hint">Status reproduksi berjalan otomatis dari Input IB &amp; Konfirmasi 3 Tahap (sapi Pasca Melahirkan tidak dapat dibalikkan manual menjadi Bunting). Di sini hanya tersedia Status Keluar untuk menghentikan pemantauan tanpa menghapus histori.</p>
+                </div>
+                <p class="form-hint">Status reproduksi diperbarui otomatis dari siklus IB. Untuk mengubah sapi menjadi nonaktif, gunakan menu titik tiga pada daftar sapi.</p>
             </div>
 
             <div class="flex-row" style="justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--border);">
