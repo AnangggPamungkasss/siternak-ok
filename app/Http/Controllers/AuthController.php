@@ -25,19 +25,19 @@ class AuthController extends Controller
             $totalCalves = Calf::whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id))->count();
             $totalIb = PregnancyRecord::whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id))->count();
             $totalFarmers = \App\Models\Farmer::where('regency_id', $user->regency_id)->count();
-            $totalInseminators = \App\Models\User::role('operator')->where('regency_id', $user->regency_id)->count();
+            $totalInseminators = \App\Models\User::role('inseminator')->where('regency_id', $user->regency_id)->count();
         } elseif ($user && $user->isOperator()) {
             $totalCows = Cow::forOperator($user)->count();
             $totalCalves = Calf::whereHas('cow', fn($q) => $q->forOperator($user))->count();
             $totalIb = PregnancyRecord::where('operator_id', $user->id)->count();
             $totalFarmers = \App\Models\Farmer::count();
-            $totalInseminators = \App\Models\User::role('operator')->count();
+            $totalInseminators = \App\Models\User::role('inseminator')->count();
         } else {
             $totalCows = Cow::count();
             $totalCalves = Calf::count();
             $totalIb = PregnancyRecord::count();
             $totalFarmers = \App\Models\Farmer::count();
-            $totalInseminators = \App\Models\User::role('operator')->count();
+            $totalInseminators = \App\Models\User::role('inseminator')->count();
         }
 
         if (!$user?->canOperate() || ($user->isAdminProvinsi() && $request->boolean('preview'))) {
@@ -97,6 +97,12 @@ class AuthController extends Controller
 
         $candidate = User::where('email', $credentials['email'])->first();
 
+        if ($candidate && !$candidate->is_active) {
+            return back()->withErrors([
+                'email' => 'Email atau kata sandi tidak cocok.',
+            ])->withInput($request->only('email', 'login_role'));
+        }
+
         if ($candidate && Hash::check($credentials['password'], $candidate->password) && $loginRole) {
             $actualRoleKey = match (true) {
                 $candidate->isAdminProvinsi() => 'admin_provinsi',
@@ -121,7 +127,7 @@ class AuthController extends Controller
 
         $remember = ($candidate && $candidate->isOperator()) ? false : $request->boolean('remember');
 
-        if (Auth::attempt($credentials, $remember)) {
+        if (Auth::attempt($credentials + ['is_active' => true], $remember)) {
             $request->session()->regenerate();
 
             $user = Auth::user();

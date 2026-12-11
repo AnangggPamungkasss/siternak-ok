@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Models\Regency;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 /**
  * Controller Manajemen Pengguna & Role
@@ -17,6 +19,8 @@ class UserController extends Controller
 {
     public function index()
     {
+        abort_unless(auth()->user()?->hasRole('admin_provinsi'), 403);
+
         $user = auth()->user();
         $query = User::with(['regency', 'roles'])->latest();
 
@@ -36,6 +40,8 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless(auth()->user()?->hasRole('admin_provinsi'), 403);
+
         $user = auth()->user();
 
         $request->validate([
@@ -58,13 +64,16 @@ class UserController extends Controller
             'regency_id' => $regencyId,
             'password' => Hash::make($request->password),
             'phone' => $request->phone,
-        ])->assignRole($request->input('role')));
+            'is_active' => true,
+        ])->assignRole($this->spatieRole($request->role, $regencyId)));
 
         return back()->with('success', 'Pengguna baru berhasil ditambahkan.');
     }
 
     public function update(Request $request, $id)
     {
+        abort_unless(auth()->user()?->hasRole('admin_provinsi'), 403);
+
         $currentUser = auth()->user();
         $targetUser = User::findOrFail($id);
 
@@ -97,27 +106,46 @@ class UserController extends Controller
             $data['password'] = Hash::make($request->password);
         }
 
-        DB::transaction(function () use ($targetUser, $data, $request) {
+        DB::transaction(function () use ($targetUser, $data, $request, $regencyId) {
             $targetUser->update($data);
-            $targetUser->syncRoles($request->input('role'));
+            $targetUser->syncRoles([$this->spatieRole($request->role, $regencyId)]);
         });
         return back()->with('success', 'Data pengguna berhasil diperbarui.');
     }
 
-    public function destroy($id)
+    public function toggleStatus($id)
     {
+        abort_unless(auth()->user()?->hasRole('admin_provinsi'), 403);
+
         $currentUser = auth()->user();
         $targetUser = User::findOrFail($id);
 
         if ($targetUser->id === $currentUser->id) {
-            return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
+            return back()->with('error', 'Anda tidak dapat menonaktifkan akun Anda sendiri.');
         }
 
-        if ($currentUser && $currentUser->isAdminKabupaten() && $targetUser->regency_id != $currentUser->regency_id) {
-            return back()->with('error', 'Anda tidak memiliki hak akses untuk menghapus user dari wilayah lain.');
+        $deactivate = (bool) $targetUser->is_active;
+        $targetUser->update([
+            'is_active' => !$deactivate,
+            'login_expires_at' => $deactivate ? null : $targetUser->login_expires_at,
+            'remember_token' => $deactivate ? Str::random(60) : $targetUser->remember_token,
+        ]);
+
+        if ($deactivate && Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('user_id', $targetUser->id)->delete();
         }
 
-        $targetUser->delete();
-        return back()->with('success', 'Pengguna berhasil dihapus.');
+        return back()->with('success', $deactivate
+            ? 'Akun pengguna berhasil dinonaktifkan.'
+            : 'Akun pengguna berhasil diaktifkan kembali.');
+    }
+
+    private function spatieRole(string $legacyRole, ?int $regencyId): string
+    {
+        return match (strtolower($legacyRole)) {
+            'admin' => $regencyId === null ? 'admin_provinsi' : 'admin_kabupaten_kota',
+            'operator' => 'inseminator',
+            default => 'guest',
+        };
     }
 }

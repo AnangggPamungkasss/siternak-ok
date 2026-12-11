@@ -16,6 +16,8 @@ class Cow extends Model
 {
     use HasFactory;
 
+    public const EXIT_STATUSES = ['Dijual', 'Mati', 'Dipotong'];
+
     public const BREEDS = [
         'Limosin',
         'Simental',
@@ -39,7 +41,21 @@ class Cow extends Model
         'district_id',
         'village_id',
         'current_status',
+        'exit_date',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'birth_date' => 'date',
+            'exit_date' => 'date',
+        ];
+    }
+
+    public function isExited(): bool
+    {
+        return in_array($this->current_status, self::EXIT_STATUSES, true);
+    }
 
     public function farmer(): BelongsTo
     {
@@ -113,9 +129,13 @@ class Cow extends Model
      */
     public function canReceiveNextIb(): bool
     {
+        if ($this->isExited()) {
+            return false;
+        }
+
         $latest = $this->latestPregnancy;
         if (!$latest) {
-            return true;
+            return false;
         }
 
         return in_array($latest->status, [
@@ -143,8 +163,13 @@ class Cow extends Model
         }
 
         if ($user->isOperator() && !$user->isAdmin()) {
-            $query->whereHas('pregnancyRecords', function ($q) use ($user) {
-                $q->where('operator_id', $user->id);
+            $query->where(function ($scope) use ($user) {
+                $scope->whereHas('pregnancyRecords', function ($q) use ($user) {
+                    $q->where('operator_id', $user->id);
+                });
+                if ($user->regency_id) {
+                    $scope->orWhere('regency_id', $user->regency_id);
+                }
             });
         }
 

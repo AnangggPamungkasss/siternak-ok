@@ -13,6 +13,7 @@ use App\Http\Controllers\CalfController;
 use App\Http\Controllers\BullStrawController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\LandingPageSettingController;
+use App\Http\Controllers\AccountController;
 
 /*
 |--------------------------------------------------------------------------
@@ -29,6 +30,12 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 Route::post('/guest-login', [AuthController::class, 'guestLogin'])->name('guest.login');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+// Pengaturan akun pribadi tersedia untuk semua user yang sudah masuk.
+Route::middleware('auth')->group(function () {
+    Route::get('/account', [AccountController::class, 'edit'])->name('account.edit');
+    Route::put('/account', [AccountController::class, 'update'])->name('account.update');
+});
 
 // Public Read-Only Access Routes
 Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
@@ -65,7 +72,7 @@ Route::get('/inseminators/excel', [ReportController::class, 'exportInseminatorsE
 Route::get('/farmers', [FarmerController::class, 'index'])->name('farmers.index');
 
 // Inseminator & Admin Actions (Admin Kab/Kota dapat input susulan/backdate, Inseminator input bebas wilayah)
-Route::middleware(['auth', 'role:admin|operator'])->group(function () {
+Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|inseminator'])->group(function () {
     Route::get('/farmers/search-json', [FarmerController::class, 'searchJson'])->name('farmers.search-json');
     Route::get('/cows-create', [CowController::class, 'create'])->name('cows.create');
     Route::post('/cows', [CowController::class, 'store'])->name('cows.store');
@@ -77,9 +84,6 @@ Route::middleware(['auth', 'role:admin|operator'])->group(function () {
 
     // Database Master Identitas Pejantan (Straw) — Lihat untuk semua petugas, kelola untuk Admin Provinsi
     Route::get('/straws', [BullStrawController::class, 'index'])->name('straws.index');
-    Route::post('/straws', [BullStrawController::class, 'store'])->name('straws.store');
-    Route::put('/straws/{id}', [BullStrawController::class, 'update'])->name('straws.update');
-    Route::delete('/straws/{id}', [BullStrawController::class, 'destroy'])->name('straws.destroy');
 
     // Konfirmasi Kebuntingan 3 Tahap & Trigger Cron
     Route::put('/pregnancy/{id}/update-status', [PregnancyController::class, 'updateStatus'])->name('pregnancy.update-status');
@@ -87,6 +91,7 @@ Route::middleware(['auth', 'role:admin|operator'])->group(function () {
 
     // Endpoint Notifikasi Peramban Ponsel & Pemantauan Sesi 8 Jam Inseminator
     Route::get('/notifications/poll', [NotificationController::class, 'poll'])->name('notifications.poll');
+    Route::post('/notifications/stage/{deliveryId}/ack', [NotificationController::class, 'acknowledgeStageNotification'])->name('notifications.stage.ack');
     Route::post('/notifications/sync-cron', [NotificationController::class, 'syncCron'])->name('notifications.sync-cron');
 
     // Edit, Update & Promosikan Pedet Betina
@@ -96,7 +101,7 @@ Route::middleware(['auth', 'role:admin|operator'])->group(function () {
 });
 
 // Administrasi Only Routes (Admin Provinsi & Admin Kabupaten/Kota)
-Route::middleware(['auth', 'role:admin'])->group(function () {
+Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota'])->group(function () {
     Route::get('/pengaturan/landing-page', [LandingPageSettingController::class, 'edit'])->name('settings.landing.edit');
     Route::put('/pengaturan/landing-page', [LandingPageSettingController::class, 'update'])->name('settings.landing.update');
 
@@ -104,10 +109,22 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::delete('/calves/{id}', [CalfController::class, 'destroy'])->name('calves.destroy');
 
     // Manajemen Peternak (NIK opsional)
-    Route::post('/farmers', [FarmerController::class, 'store'])->name('farmers.store');
-    Route::put('/farmers/{id}', [FarmerController::class, 'update'])->name('farmers.update');
-    Route::delete('/farmers/{id}', [FarmerController::class, 'destroy'])->name('farmers.destroy');
+    Route::middleware('permission:manage-farmers')->group(function () {
+        Route::post('/farmers', [FarmerController::class, 'store'])->name('farmers.store');
+        Route::put('/farmers/{id}', [FarmerController::class, 'update'])->name('farmers.update');
+        Route::patch('/farmers/{id}/status', [FarmerController::class, 'toggleStatus'])->name('farmers.toggle-status');
+    });
 
+});
+
+// Pengelolaan master straw dan wilayah hanya untuk Admin Provinsi.
+Route::middleware(['auth', 'role:admin_provinsi', 'permission:manage-straws'])->group(function () {
+    Route::post('/straws', [BullStrawController::class, 'store'])->name('straws.store');
+    Route::put('/straws/{id}', [BullStrawController::class, 'update'])->name('straws.update');
+    Route::delete('/straws/{id}', [BullStrawController::class, 'destroy'])->name('straws.destroy');
+});
+
+Route::middleware(['auth', 'role:admin_provinsi', 'permission:manage-regions'])->group(function () {
     // Manajemen Wilayah Administratif (Provinsi)
     Route::get('/regions', [RegionController::class, 'index'])->name('regions.index');
     Route::post('/regions/regency', [RegionController::class, 'storeRegency'])->name('regions.store-regency');
@@ -117,9 +134,12 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::post('/regions/village', [RegionController::class, 'storeVillage'])->name('regions.store-village');
     Route::put('/regions/village/{id}', [RegionController::class, 'updateVillage'])->name('regions.update-village');
 
-    // Manajemen Pengguna (Admin Provinsi, Admin Kab/Kota, Inseminator)
+});
+
+// Manajemen akun hanya untuk Admin Provinsi.
+Route::middleware(['auth', 'role:admin_provinsi', 'permission:manage-users'])->group(function () {
     Route::get('/users', [UserController::class, 'index'])->name('users.index');
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
-    Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
+    Route::patch('/users/{id}/status', [UserController::class, 'toggleStatus'])->name('users.toggle-status');
 });

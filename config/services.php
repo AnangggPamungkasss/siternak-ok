@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    // Disiapkan untuk integrasi lanjutan. Tidak mengirim pesan selama enabled=false.
+    'whatsapp' => [
+        'enabled' => (bool) env('WHATSAPP_NOTIFICATIONS_ENABLED', false),
+        'provider' => env('WHATSAPP_PROVIDER'),
+        'endpoint' => env('WHATSAPP_API_ENDPOINT'),
+        'token' => env('WHATSAPP_API_TOKEN'),
+        'sender' => env('WHATSAPP_SENDER_ID'),
+    ],
+
 ];

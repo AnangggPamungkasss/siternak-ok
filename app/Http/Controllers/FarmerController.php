@@ -17,6 +17,7 @@ class FarmerController extends Controller
     public function index(Request $request)
     {
         $user = auth()->user();
+        $canViewPrivateData = $user?->can('view-farmer-private-data') ?? false;
         $search = $request->query('search');
         $nikStatus = $request->query('nik_status');
         $regencyId = $request->query('regency_id');
@@ -25,7 +26,10 @@ class FarmerController extends Controller
             $regencyId = $user->regency_id;
         }
 
-        $query = Farmer::with(['regency', 'district', 'village', 'cows']);
+        $query = Farmer::query()->with(['regency', 'district', 'village', 'cows']);
+        if (!$canViewPrivateData) {
+            $query->select(['id', 'name', 'is_active', 'regency_id', 'district_id', 'village_id', 'created_at']);
+        }
 
         if ($user && $user->isAdminKabupaten()) {
             $query->where('regency_id', $user->regency_id);
@@ -34,11 +38,11 @@ class FarmerController extends Controller
         }
 
         if ($search) {
-            $query->where(function ($q) use ($search, $user) {
+            $query->where(function ($q) use ($search, $canViewPrivateData) {
                 $q->where('name', 'LIKE', "%{$search}%");
-                if ($user?->canOperate()) {
+                if ($canViewPrivateData) {
                     $q->orWhere('nik', 'LIKE', "%{$search}%")
-                      ->orWhere('phone', 'LIKE', "%{$search}%");
+                        ->orWhere('phone', 'LIKE', "%{$search}%");
                 }
             });
         }
@@ -81,7 +85,8 @@ class FarmerController extends Controller
             'regencyId',
             'totalFarmersCount',
             'withoutNikCount',
-            'withNikCount'
+            'withNikCount',
+            'canViewPrivateData'
         ));
     }
 
@@ -90,7 +95,7 @@ class FarmerController extends Controller
         $user = auth()->user();
         $search = $request->validate(['q' => 'required|string|min:2|max:100'])['q'];
 
-        $query = Farmer::where(function ($query) use ($search, $user) {
+        $query = Farmer::where('is_active', true)->where(function ($query) use ($search, $user) {
             $query->where('name', 'LIKE', "%{$search}%");
             if ($user->isAdmin()) {
                 $query->orWhere('nik', 'LIKE', "%{$search}%");
@@ -138,6 +143,7 @@ class FarmerController extends Controller
             'regency_id' => $farmerRegencyId,
             'district_id' => $village->district_id,
             'village_id' => $village->id,
+            'is_active' => true,
         ]);
 
         return back()->with('success', 'Data Pemilik Sapi (Peternak) berhasil ditambahkan.');
@@ -183,17 +189,21 @@ class FarmerController extends Controller
         return back()->with('success', 'Data Pemilik Sapi (Peternak) berhasil diperbarui.');
     }
 
-    public function destroy($id)
+    public function toggleStatus($id)
     {
+        abort_unless(auth()->user()?->can('manage-farmers'), 403);
+
         $user = auth()->user();
         $farmer = Farmer::findOrFail($id);
 
         if ($user && $user->isAdminKabupaten() && $farmer->regency_id != $user->regency_id) {
-            return back()->with('error', 'Anda tidak memiliki hak akses untuk menghapus peternak dari wilayah lain.');
+            return back()->with('error', 'Anda tidak memiliki hak akses untuk mengubah status peternak dari wilayah lain.');
         }
 
-        $farmer->delete();
+        $farmer->update(['is_active' => !$farmer->is_active]);
 
-        return back()->with('success', 'Data Pemilik Sapi berhasil dihapus.');
+        return back()->with('success', $farmer->is_active
+            ? 'Pemilik berhasil diaktifkan kembali.'
+            : 'Pemilik berhasil dinonaktifkan. Data dan riwayat sapi tetap tersimpan.');
     }
 }

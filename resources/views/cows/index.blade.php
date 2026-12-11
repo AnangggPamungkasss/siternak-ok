@@ -75,6 +75,7 @@
                     'Pasca IB' => 'badge-info',
                     'Siap Melahirkan', 'Mendekati Melahirkan' => 'badge-warning',
                     'Pasca Melahirkan' => 'badge-teal',
+                    'Dijual', 'Mati', 'Dipotong' => 'badge-danger',
                     default => 'badge-neutral',
                 };
             @endphp
@@ -100,15 +101,6 @@
                                         <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Data
                                     </a>
                                     @endcan
-                                    <div class="action-divider"></div>
-                                    @can('delete', $cow)
-                                    <form action="{{ route('cows.destroy', $cow->id) }}" method="POST" onsubmit="return confirm('Hapus data sapi ini?')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="action-item action-item-danger" role="menuitem">
-                                            <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus Sapi
-                                        </button>
-                                    </form>
-                                    @endcan
                                 @endif
                             </div>
                         </div>
@@ -123,9 +115,11 @@
                             </div>
                             <p class="text-xs text-muted" style="margin-top: 2px;">
                                 Pemilik: <strong style="color: var(--text);">{{ $cow->farmer->name ?? '-' }}</strong>
-                                @if($cow->farmer && !$cow->farmer->nik)
-                                    <span class="badge badge-warning">Tanpa NIK</span>
-                                @endif
+                                @can('view-farmer-private-data')
+                                    @if($cow->farmer && !$cow->farmer->nik)
+                                        <span class="badge badge-warning">Tanpa NIK</span>
+                                    @endif
+                                @endcan
                             </p>
                             <p class="text-xs text-muted" style="margin-top: 2px;">
                                 {{ $cow->regency->name ?? '-' }} &bull; Kec. {{ $cow->district->name ?? '-' }} &middot; Total IB: {{ $cow->pregnancyRecords->count() }}x
@@ -161,6 +155,7 @@
                             'Pasca IB' => 'badge-info',
                             'Siap Melahirkan', 'Mendekati Melahirkan' => 'badge-warning',
                             'Pasca Melahirkan' => 'badge-teal',
+                            'Dijual', 'Mati', 'Dipotong' => 'badge-danger',
                             default => 'badge-neutral',
                         };
                     @endphp
@@ -185,15 +180,6 @@
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Data
                                         </a>
                                         @endcan
-                                        <div class="action-divider"></div>
-                                        @can('delete', $cow)
-                                        <form action="{{ route('cows.destroy', $cow->id) }}" method="POST" onsubmit="return confirm('Hapus data sapi ini?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="action-item action-item-danger" role="menuitem">
-                                                <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus Sapi
-                                            </button>
-                                        </form>
-                                        @endcan
                                     @endif
                                 </div>
                             </div>
@@ -207,13 +193,13 @@
                         <td class="fw-600">{{ $cow->breed }}</td>
                         <td>
                             <div class="fw-bold">{{ $cow->farmer->name ?? '-' }}</div>
-                            @if($cow->farmer && $cow->farmer->nik)
-                                @if(auth()->check() && !auth()->user()->isGuest())
+                            @can('view-farmer-private-data')
+                                @if($cow->farmer && $cow->farmer->nik)
                                     <div class="text-xs text-muted font-mono tabular-nums">NIK: {{ $cow->farmer->nik }}</div>
+                                @else
+                                    <span class="badge badge-warning" style="margin-top: 2px;">Tanpa NIK</span>
                                 @endif
-                            @else
-                                <span class="badge badge-warning" style="margin-top: 2px;">Tanpa NIK</span>
-                            @endif
+                            @endcan
                         </td>
                         <td class="text-muted">
                             <strong style="color: var(--text);">{{ $cow->regency->name ?? '-' }}</strong>

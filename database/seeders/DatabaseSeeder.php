@@ -68,6 +68,8 @@ class DatabaseSeeder extends Seeder
 
         $this->command->info('   -> Berhasil memuat ' . count($regencyMap) . ' Kab/Kota, ' . count($districtMap) . ' Kecamatan, ' . count($villageList) . ' Desa/Kelurahan.');
 
+        $this->call(RolePermissionSeeder::class);
+
         // 2. Buat User Hak Akses (Admin Provinsi Gorontalo, Admin Tiap Kabupaten/Kota, Operator/Inseminator)
         $this->command->info('2. Membuat data pengguna & hak akses Gorontalo...');
 
@@ -77,7 +79,7 @@ class DatabaseSeeder extends Seeder
             'password' => Str::random(48),
             'regency_id' => null, // Akses Semua Kabupaten/Kota
             'phone' => '081234567890',
-        ])->assignRole('admin');
+        ])->assignRole('admin_provinsi');
 
         $regGorontalo = $regencyMap['75.02'] ?? array_values($regencyMap)[0];
         $regKotaGorontalo = $regencyMap['75.71'] ?? array_values($regencyMap)[0];
@@ -92,7 +94,7 @@ class DatabaseSeeder extends Seeder
             'password' => Str::random(48),
             'regency_id' => $regGorontalo->id,
             'phone' => '081299887766',
-        ])->assignRole('admin');
+        ])->assignRole('admin_kabupaten_kota');
 
         $adminKotaGorontalo = User::create([
             'name' => 'Admin Kota Gorontalo',
@@ -100,7 +102,7 @@ class DatabaseSeeder extends Seeder
             'password' => Str::random(48),
             'regency_id' => $regKotaGorontalo->id,
             'phone' => '081377665544',
-        ])->assignRole('admin');
+        ])->assignRole('admin_kabupaten_kota');
 
         $adminBoalemo = User::create([
             'name' => 'Admin Kabupaten Boalemo',
@@ -108,7 +110,7 @@ class DatabaseSeeder extends Seeder
             'password' => Str::random(48),
             'regency_id' => $regBoalemo->id,
             'phone' => '081344556677',
-        ])->assignRole('admin');
+        ])->assignRole('admin_kabupaten_kota');
 
         $opA = User::create([
             'name' => 'Budi Santoso (Inseminator)',
@@ -116,7 +118,7 @@ class DatabaseSeeder extends Seeder
             'password' => Str::random(48),
             'regency_id' => $regGorontalo->id,
             'phone' => '089876543210',
-        ])->assignRole('operator');
+        ])->assignRole('inseminator');
 
         $opB = User::create([
             'name' => 'M. Taufik (Inseminator)',
@@ -124,7 +126,7 @@ class DatabaseSeeder extends Seeder
             'password' => Str::random(48),
             'regency_id' => $regGorontalo->id,
             'phone' => '087711223344',
-        ])->assignRole('operator');
+        ])->assignRole('inseminator');
 
         // 3. Database Master Identitas Pejantan (Straw) IB — Dikelola Admin Provinsi
         $this->command->info('3. Membuat master data Straw Pejantan IB...');
@@ -274,6 +276,9 @@ class DatabaseSeeder extends Seeder
         // 7. Jalankan BoalemoInseminationSeeder
         $this->call(BoalemoInseminationSeeder::class);
 
+        // Sinkronkan akun legacy ke role dan permission Spatie.
+
         $this->command->info('Seeding database Gorontalo selesai dengan sukses!');
     }
+
 }

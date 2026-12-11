@@ -230,7 +230,8 @@ class PregnancyController extends Controller
         if (!empty($filters['stageFilter'])) {
             $query->where('status', $filters['stageFilter']);
         } else {
-            $query->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES);
+            $query->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+                ->whereHas('cow', fn($q) => $q->whereNotIn('current_status', Cow::EXIT_STATUSES));
         }
 
         if ($isPureOperator) {
@@ -317,55 +318,70 @@ class PregnancyController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $cow = Cow::findOrFail($request->cow_id);
-        Gate::authorize('update', $cow);
+        return DB::transaction(function () use ($request, $user) {
+            $cow = Cow::query()->lockForUpdate()->findOrFail($request->cow_id);
+            Gate::authorize('recordInsemination', $cow);
 
-        $operator = $user->resolveInseminator($request->input('operator_id'));
+            if ($cow->isExited()) {
+                return back()->withInput()->with('error', 'Sapi berstatus keluar dan tidak dapat menerima IB baru. Riwayat lama tetap tersimpan.');
+            }
 
-        $ibDate = Carbon::parse($request->insemination_date);
-        $nextIbKe = $cow->getNextIbNumber();
-        $strawMode = $request->input('straw_mode', 'master');
-        $strawData = CowController::resolveStrawPayload($request, $strawMode);
+            if (!$cow->canReceiveNextIb()) {
+                return back()->withInput()->with('error', 'IB ulang hanya dapat dicatat setelah IB terakhir dinyatakan gagal atau sapi selesai melahirkan.');
+            }
 
-        $officerName = $operator?->name ?? (trim((string) $request->input('officer_name', '')) ?: $user->name);
+            $operator = $user->resolveInseminator($request->input('operator_id'));
 
-        $record = PregnancyRecord::create([
-            'cow_id' => $cow->id,
-            'operator_id' => $operator?->id,
-            'ib_ke' => $nextIbKe,
-            'insemination_date' => $ibDate->format('Y-m-d'),
-            'semen_code' => $strawData['semen_code'],
-            'bull_straw_id' => $strawData['bull_straw_id'],
-            'straw_rumpun' => $strawData['straw_rumpun'],
-            'straw_kode_bull' => $strawData['straw_kode_bull'],
-            'straw_kode_batch' => $strawData['straw_kode_batch'],
-            'straw_producer' => $strawData['straw_producer'],
-            'is_custom_straw' => $strawData['is_custom_straw'],
-            'day30_date' => $ibDate->copy()->addDays(30)->format('Y-m-d'),
-            'day90_date' => $ibDate->copy()->addDays(90)->format('Y-m-d'),
-            'day245_date' => $ibDate->copy()->addDays(245)->format('Y-m-d'),
-            'day270_date' => $ibDate->copy()->addDays(270)->format('Y-m-d'),
-            'estimated_birth_date' => $ibDate->copy()->addDays(280)->format('Y-m-d'),
-            'birth_window_end_date' => $ibDate->copy()->addDays(330)->format('Y-m-d'),
-            'status' => 'Pasca IB',
-            'officer_name' => $officerName,
-            'notes' => $request->notes ?: "Input IB Lanjutan (IB ke-{$nextIbKe}).",
-        ]);
+            $ibDate = Carbon::parse($request->insemination_date);
+            $nextIbKe = $cow->getNextIbNumber();
+            $strawMode = $request->input('straw_mode', 'master');
+            $strawData = CowController::resolveStrawPayload($request, $strawMode);
 
-        $cow->update(['current_status' => 'Pasca IB']);
+            $officerName = $operator?->name ?? (trim((string) $request->input('officer_name', '')) ?: $user->name);
 
-        // Jalankan penyesuaian otomatis jika tanggal inseminasi backdate
-        $record->checkAndAutoAdvance();
+            if ($strawData['bull_straw_id'] !== null) {
+                CowController::consumeMasterStraw((int) $strawData['bull_straw_id']);
+            }
 
-        return redirect()
-            ->route('cows.show', $cow->id)
-            ->with(
-                'success',
-                "IB Lanjutan (IB ke-{$nextIbKe}) berhasil dicatat! " .
-                'Tahap 1 (30 Hari): ' . $ibDate->copy()->addDays(30)->format('d-m-Y') .
-                ' · Tahap 2 (PKB 90 Hari): ' . $ibDate->copy()->addDays(90)->format('d-m-Y') .
-                ' · Tahap 3 (Bulan ke-9): ' . $ibDate->copy()->addDays(275)->format('d-m-Y')
-            );
+            $record = PregnancyRecord::create([
+                'cow_id' => $cow->id,
+                'operator_id' => $operator?->id,
+                'ib_ke' => $nextIbKe,
+                'insemination_date' => $ibDate->format('Y-m-d'),
+                'semen_code' => $strawData['semen_code'],
+                'bull_straw_id' => $strawData['bull_straw_id'],
+                'straw_rumpun' => $strawData['straw_rumpun'],
+                'straw_kode_bull' => $strawData['straw_kode_bull'],
+                'straw_kode_batch' => $strawData['straw_kode_batch'],
+                'straw_producer' => $strawData['straw_producer'],
+                'is_custom_straw' => $strawData['is_custom_straw'],
+                'day30_date' => $ibDate->copy()->addDays(30)->format('Y-m-d'),
+                'day90_date' => $ibDate->copy()->addDays(90)->format('Y-m-d'),
+                'day180_date' => $ibDate->copy()->addDays(180)->format('Y-m-d'),
+                'day245_date' => $ibDate->copy()->addDays(245)->format('Y-m-d'),
+                'day270_date' => $ibDate->copy()->addDays(270)->format('Y-m-d'),
+                'estimated_birth_date' => $ibDate->copy()->addDays(280)->format('Y-m-d'),
+                'birth_window_end_date' => $ibDate->copy()->addDays(330)->format('Y-m-d'),
+                'status' => 'Pasca IB',
+                'officer_name' => $officerName,
+                'notes' => $request->notes ?: "Input IB Lanjutan (IB ke-{$nextIbKe}).",
+            ]);
+
+            $cow->update(['current_status' => 'Pasca IB']);
+
+            // Jalankan penyesuaian otomatis jika tanggal inseminasi backdate
+            $record->checkAndAutoAdvance();
+
+            return redirect()
+                ->route('cows.show', $cow->id)
+                ->with(
+                    'success',
+                    "IB Lanjutan (IB ke-{$nextIbKe}) berhasil dicatat! " .
+                    'Tahap 1 (90 Hari): ' . $ibDate->copy()->addDays(90)->format('d-m-Y') .
+                    ' · Tahap 2 (180 Hari): ' . $ibDate->copy()->addDays(180)->format('d-m-Y') .
+                    ' · Tahap 3 (270 Hari): ' . $ibDate->copy()->addDays(270)->format('d-m-Y')
+                );
+        });
     }
 
     /**
@@ -403,8 +419,23 @@ class PregnancyController extends Controller
         $cow = $record->cow;
         $now = now();
 
+        if ($cow?->isExited()) {
+            return back()->with('error', 'Sapi sudah berstatus keluar. Riwayatnya tetap tersimpan, tetapi tidak dapat dipantau atau dikonfirmasi kembali.');
+        }
+
         // 1. KONFIRMASI YA (Tahap 1 Hari 30 -> Tahap 2 PKB 90 -> Bunting Terkonfirmasi Menuju Bulan ke-9)
         if ($request->action === 'confirm_yes') {
+            $controlDate = match ($record->status) {
+                'Pasca IB', 'Estimasi 30 Hari' => $record->day90_date,
+                'Bunting (PKB 90 Hari)' => $record->day180_date,
+                'Siap Melahirkan (245 Hari)' => $record->day270_date,
+                default => null,
+            };
+
+            if (!$controlDate || Carbon::today()->lt($controlDate) || Carbon::today()->gt($controlDate->copy()->addDays(7))) {
+                return back()->with('error', 'Konfirmasi hanya dapat dilakukan pada jadwal kontrol yang sedang aktif (hari target sampai masa tenggang 7 hari).');
+            }
+
             $nextStatus = match ($record->status) {
                 'Pasca IB', 'Estimasi 30 Hari' => 'Bunting (PKB 90 Hari)',
                 'Bunting (PKB 90 Hari)' => 'Siap Melahirkan (245 Hari)',
@@ -460,8 +491,10 @@ class PregnancyController extends Controller
 
         // 3. KONFIRMASI MELAHIRKAN (Tahap 3 Bulan ke-9 -> Otomatis masuk Data Pedet & Kelahiran)
         if ($request->action === 'birth_yes') {
-            if (!in_array($record->status, ['Fase Melahirkan', 'Siap Melahirkan (245 Hari)'])) {
-                return back()->with('error', 'Konfirmasi kelahiran hanya dapat dicatat pada tahap Bunting Terkonfirmasi atau Bulan ke-9.');
+            $birthControlDate = $record->day270_date;
+            if (!in_array($record->status, ['Fase Melahirkan', 'Siap Melahirkan (245 Hari)'])
+                || ($record->status === 'Siap Melahirkan (245 Hari)' && (!$birthControlDate || Carbon::today()->lt($birthControlDate)))) {
+                return back()->with('error', 'Konfirmasi kelahiran hanya dapat dicatat mulai jadwal kontrol Tahap 3 (hari ke-270).');
             }
 
             $birthDate = $request->actual_birth_date ?? Carbon::today()->format('Y-m-d');

@@ -18,7 +18,7 @@ class ReadyToGiveBirthSeeder extends Seeder
         */
 
         // Operator yang sudah ada
-        $operator = User::role('operator')
+        $operator = User::role('inseminator')
             ->first();
 
         if (!$operator) {

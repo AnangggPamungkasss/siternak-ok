@@ -26,12 +26,12 @@ class SecurityHardeningTest extends TestCase
         $guest = User::factory()->create()->assignRole('guest');
         $this->actingAs($guest)->getJson($url)->assertForbidden();
 
-        $operator = User::role('operator')->firstOrFail();
+        $operator = User::role('inseminator')->firstOrFail();
         $this->flushSession();
         $this->actingAs($operator)->getJson($url)->assertOk()
             ->assertJsonMissingPath('0.nik')->assertJsonMissingPath('0.phone');
 
-        $admin = User::role('admin')->whereNull('regency_id')->firstOrFail();
+        $admin = User::role('admin_provinsi')->firstOrFail();
         $this->flushSession();
         $this->actingAs($admin)->getJson($url)->assertOk()
             ->assertJsonFragment(['id' => $farmer->id, 'nik' => $farmer->nik, 'phone' => $farmer->phone]);
@@ -44,8 +44,8 @@ class SecurityHardeningTest extends TestCase
             ->with('pregnancyRecord', 'motherCow')->firstOrFail();
         $cow = $calf->motherCow;
         $owner = User::findOrFail($calf->pregnancyRecord->operator_id);
-        $otherOperator = User::factory()->create()->assignRole('operator');
-        $otherRegencyAdmin = User::role('admin')->whereNotNull('regency_id')
+        $otherOperator = User::factory()->create()->assignRole('inseminator');
+        $otherRegencyAdmin = User::role('admin_kabupaten_kota')
             ->where('regency_id', '!=', $cow->regency_id)->firstOrFail();
 
         $this->actingAs($otherOperator)->get(route('cows.edit', $cow))->assertForbidden();
@@ -68,7 +68,7 @@ class SecurityHardeningTest extends TestCase
 
     public function test_login_rejects_legacy_password_and_limits_repeated_attempts(): void
     {
-        $user = User::factory()->create(['password' => 'password'])->assignRole('admin');
+        $user = User::factory()->create(['password' => 'password'])->assignRole('admin_provinsi');
         $this->from('/login')->post('/login', ['email' => $user->email, 'password' => 'password'])
             ->assertSessionHasErrors('email');
         $this->assertGuest();

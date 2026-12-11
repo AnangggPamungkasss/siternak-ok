@@ -16,6 +16,13 @@ class CowPolicy
         return $this->delete($user, $cow);
     }
 
+    public function recordInsemination(User $user, Cow $cow): bool
+    {
+        return $this->update($user, $cow)
+            || ($user->isOperator() && !$user->isAdmin() && $user->regency_id !== null
+                && (int) $user->regency_id === (int) $cow->regency_id);
+    }
+
     public function delete(User $user, Cow $cow): bool
     {
         return $user->isAdminProvinsi()

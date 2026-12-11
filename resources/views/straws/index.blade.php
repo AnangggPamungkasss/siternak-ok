@@ -5,10 +5,21 @@
 @section('content')
 @php
     $canManageStraws = auth()->check() && auth()->user()->isAdminProvinsi();
+    $strawDetails = $straws->map(fn ($st) => [
+        'id' => $st->id,
+        'breed' => $st->breed,
+        'kode_bull' => $st->effective_kode_bull,
+        'kode_batch' => $st->kode_batch,
+        'bull_name' => $st->bull_name,
+        'producer' => $st->producer,
+        'stock' => (int) $st->stock,
+        'is_active' => (bool) $st->is_active,
+        'notes' => $st->notes,
+    ])->values();
 @endphp
 <div class="stack"
-     x-data="{ openAddModal: false, openEditModal: false, editStraw: { id: '', breed: '', kode_bull: '', kode_batch: '', bull_name: '', producer: '', is_active: true, notes: '' } }"
-     @keydown.escape.window="openAddModal = false; openEditModal = false">
+     x-data="{ openAddModal: false, openEditModal: false, openDetailModal: false, detailBreed: '', detailStraws: [], strawDetails: @js($strawDetails), editStraw: { id: '', breed: '', kode_bull: '', kode_batch: '', bull_name: '', producer: '', stock: 0, is_active: true, notes: '' }, openDetail(breed) { this.detailBreed = breed; this.detailStraws = this.strawDetails.filter(s => s.breed === breed); this.openDetailModal = true; } }"
+     @keydown.escape.window="openAddModal = false; openEditModal = false; openDetailModal = false">
 
     <div class="page-header">
         <div>
@@ -36,50 +47,28 @@
     <div class="card">
         {{-- Tampilan Mobile --}}
         <div class="mobile-list">
-            @forelse($straws as $st)
+            @forelse($breedStocks as $breedStock)
                 <div class="mobile-row stack-sm">
                     <div class="mobile-row-top">
                         <div class="mobile-row-left">
-                            @if($canManageStraws)
-                                <div class="action-menu" data-action-menu>
-                                    <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Aksi straw {{ $st->bull_name }}">
-                                        <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                            <div class="action-menu" data-action-menu>
+                                <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Aksi {{ $breedStock->breed }}">
+                                    <i class="fa-solid fa-ellipsis-vertical"></i>
+                                </button>
+                                <div class="action-popover" role="menu">
+                                    <button type="button" class="action-item action-item-info" role="menuitem" @click="openDetail('{{ addslashes($breedStock->breed) }}')">
+                                        <i class="fa-solid fa-list"></i> Detail Straw
                                     </button>
-                                    <div class="action-popover" role="menu">
-                                        <button type="button" class="action-item action-item-warning" role="menuitem"
-                                            @click="editStraw = { id: {{ $st->id }}, breed: '{{ addslashes($st->breed) }}', kode_bull: '{{ addslashes($st->effective_kode_bull) }}', kode_batch: '{{ addslashes($st->kode_batch ?? '') }}', bull_name: '{{ addslashes($st->bull_name) }}', producer: '{{ addslashes($st->producer ?? '') }}', is_active: {{ $st->is_active ? 'true' : 'false' }}, notes: '{{ addslashes($st->notes ?? '') }}' }; openEditModal = true">
-                                            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Straw
-                                        </button>
-                                        <div class="action-divider"></div>
-                                        <form action="{{ route('straws.destroy', $st->id) }}" method="POST" onsubmit="return confirm('Hapus straw ini?')">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="action-item action-item-danger" role="menuitem">
-                                                <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus Straw
-                                            </button>
-                                        </form>
-                                    </div>
                                 </div>
-                            @endif
+                            </div>
                             <div class="min-w-0 flex-1">
-                                <span class="badge badge-teal">{{ $st->breed }}</span>
-                                <div class="fw-bold" style="margin-top: 4px;">{{ $st->bull_name }}</div>
-                                <div class="text-xs text-muted">{{ $st->producer ?: 'BBIB Singosari' }}</div>
+                                <span class="badge badge-teal">Rumpun</span>
+                                <div class="fw-bold" style="margin-top: 4px;">{{ $breedStock->breed }}</div>
                             </div>
                         </div>
-                        <span class="badge {{ $st->is_active ? 'badge-success' : 'badge-neutral' }}">
-                            {{ $st->is_active ? 'Aktif' : 'Nonaktif' }}
+                        <span class="badge {{ (int) $breedStock->total_stock > 0 ? 'badge-success' : 'badge-neutral' }}">
+                            Stok {{ number_format((int) $breedStock->total_stock) }}
                         </span>
-                    </div>
-
-                    <div class="grid-2 sub-box text-xs">
-                        <div>
-                            <span class="text-muted" style="display:block;">Kode Bull</span>
-                            <strong class="font-mono text-primary">{{ $st->effective_kode_bull }}</strong>
-                        </div>
-                        <div>
-                            <span class="text-muted" style="display:block;">Kode Batch</span>
-                            <strong class="font-mono">{{ $st->kode_batch ?: '-' }}</strong>
-                        </div>
                     </div>
                 </div>
             @empty
@@ -87,61 +76,41 @@
             @endforelse
         </div>
 
-        {{-- Tabel Desktop (Kolom Aksi di Kiri dengan Titik 3) --}}
+        {{-- Tabel Desktop Ringkasan Per Rumpun --}}
         <div class="desktop-table table-wrap">
             <table class="data-table">
                 <thead>
                     <tr>
-                        @if($canManageStraws)
-                            <th class="col-action">Aksi</th>
-                        @endif
+                        <th class="col-action">Aksi</th>
                         <th>Rumpun</th>
-                        <th>Kode Bull</th>
-                        <th>Kode Batch</th>
-                        <th>Nama Pejantan</th>
-                        <th>Produsen / Sumber</th>
-                        <th>Status</th>
+                        <th>Stok</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($straws as $st)
+                    @forelse($breedStocks as $breedStock)
                     <tr>
-                        @if($canManageStraws)
                         <td class="col-action">
                             <div class="action-menu" data-action-menu>
-                                <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Menu aksi {{ $st->bull_name }}">
-                                    <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                                <button type="button" class="action-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Aksi {{ $breedStock->breed }}">
+                                    <i class="fa-solid fa-ellipsis-vertical"></i>
                                 </button>
                                 <div class="action-popover" role="menu">
-                                    <button type="button" class="action-item action-item-warning" role="menuitem"
-                                        @click="editStraw = { id: {{ $st->id }}, breed: '{{ addslashes($st->breed) }}', kode_bull: '{{ addslashes($st->effective_kode_bull) }}', kode_batch: '{{ addslashes($st->kode_batch ?? '') }}', bull_name: '{{ addslashes($st->bull_name) }}', producer: '{{ addslashes($st->producer ?? '') }}', is_active: {{ $st->is_active ? 'true' : 'false' }}, notes: '{{ addslashes($st->notes ?? '') }}' }; openEditModal = true">
-                                        <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Straw
+                                    <button type="button" class="action-item action-item-info" role="menuitem" @click="openDetail('{{ addslashes($breedStock->breed) }}')">
+                                        <i class="fa-solid fa-list"></i> Detail Straw
                                     </button>
-                                    <div class="action-divider"></div>
-                                    <form action="{{ route('straws.destroy', $st->id) }}" method="POST" onsubmit="return confirm('Hapus straw ini?')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="action-item action-item-danger" role="menuitem">
-                                            <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus Straw
-                                        </button>
-                                    </form>
                                 </div>
                             </div>
                         </td>
-                        @endif
-                        <td class="fw-bold text-teal">{{ $st->breed }}</td>
-                        <td class="font-mono fw-bold text-primary">{{ $st->effective_kode_bull }}</td>
-                        <td class="font-mono text-muted">{{ $st->kode_batch ?: '-' }}</td>
-                        <td class="fw-bold">{{ $st->bull_name }}</td>
-                        <td class="text-muted">{{ $st->producer ?: 'BBIB Singosari' }}</td>
+                        <td class="fw-bold text-teal">{{ $breedStock->breed }}</td>
                         <td>
-                            <span class="badge {{ $st->is_active ? 'badge-success' : 'badge-neutral' }}">
-                                {{ $st->is_active ? 'Aktif' : 'Nonaktif' }}
+                            <span class="badge {{ (int) $breedStock->total_stock > 0 ? 'badge-success' : 'badge-neutral' }}">
+                                {{ number_format((int) $breedStock->total_stock) }} Straw
                             </span>
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="{{ $canManageStraws ? 7 : 6 }}" class="text-center text-muted" style="padding: 28px;">Belum ada master straw pejantan terdaftar.</td>
+                        <td colspan="3" class="text-center text-muted" style="padding: 28px;">Belum ada master straw pejantan terdaftar.</td>
                     </tr>
                     @endforelse
                 </tbody>
@@ -185,6 +154,9 @@
                     <div>
                         <label class="form-label">Produsen / Balai IB (Opsional)</label>
                         <input type="text" name="producer" value="BBIB Singosari" placeholder="BBIB Singosari / BIB Lembang" class="form-control">
+                    </div>
+                    <div class="sub-box text-xs text-muted">
+                        Setiap straw yang ditambahkan dianggap satu unit unik. Tidak perlu mengisi jumlah stok.
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -231,12 +203,65 @@
                         <label class="form-label">Produsen / Balai IB</label>
                         <input type="text" name="producer" x-model="editStraw.producer" class="form-control">
                     </div>
+                    <div class="sub-box text-xs text-muted">
+                        Straw ini adalah satu unit unik. Stok berubah otomatis menjadi 0 setelah digunakan pada IB.
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" @click="openEditModal = false" class="btn btn-secondary">Batal</button>
                     <button type="submit" class="btn btn-primary">Perbarui Straw</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    {{-- Modal Detail Straw Per Rumpun --}}
+    <div x-show="openDetailModal" x-cloak class="modal-overlay" role="dialog" aria-modal="true">
+        <div @click.away="openDetailModal = false" class="modal-box" style="max-width: 760px;">
+            <div class="modal-header">
+                <h2 class="modal-title" x-text="'Detail Straw — ' + detailBreed"></h2>
+                <button type="button" @click="openDetailModal = false" class="modal-close" aria-label="Tutup">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Nama / Kode Bull</th>
+                                <th>Kode Batch</th>
+                                <th>Produsen</th>
+                                <th>Status</th>
+                                @if($canManageStraws)<th>Aksi</th>@endif
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="st in detailStraws" :key="st.id">
+                                <tr>
+                                    <td>
+                                        <strong x-text="st.bull_name"></strong>
+                                        <div class="text-xs font-mono text-primary" x-text="st.kode_bull"></div>
+                                    </td>
+                                    <td class="font-mono" x-text="st.kode_batch || '-' "></td>
+                                    <td class="text-muted" x-text="st.producer || 'BBIB Singosari'"></td>
+                                    <td><span class="badge" :class="st.is_active ? 'badge-success' : 'badge-neutral'" x-text="st.is_active ? 'Aktif' : 'Nonaktif'"></span></td>
+                                    @if($canManageStraws)
+                                    <td>
+                                        <button type="button" class="btn btn-secondary btn-sm" @click="editStraw = { id: st.id, breed: st.breed, kode_bull: st.kode_bull, kode_batch: st.kode_batch || '', bull_name: st.bull_name, producer: st.producer || '', stock: st.stock, is_active: st.is_active, notes: st.notes || '' }; openDetailModal = false; openEditModal = true">
+                                            <i class="fa-solid fa-pen-to-square"></i> Edit
+                                        </button>
+                                    </td>
+                                    @endif
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" @click="openDetailModal = false" class="btn btn-secondary">Tutup</button>
+            </div>
         </div>
     </div>
     @endif

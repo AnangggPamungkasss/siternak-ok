@@ -17,7 +17,7 @@ class LandingPageSettingsTest extends TestCase
     public function test_province_admin_can_publish_and_replace_the_public_banner(): void
     {
         Storage::fake('local');
-        $admin = User::factory()->create()->assignRole('admin');
+        $admin = User::factory()->create()->assignRole('admin_provinsi');
         $editor = route('settings.landing.edit');
         $save = route('settings.landing.update');
         $content = [
@@ -60,12 +60,12 @@ class LandingPageSettingsTest extends TestCase
         $this->get($editor)->assertRedirect(route('login'));
 
         $regency = Regency::create(['code' => '75.99', 'name' => 'Kabupaten Uji']);
-        $regionalAdmin = User::factory()->create(['regency_id' => $regency->id])->assignRole('admin');
+        $regionalAdmin = User::factory()->create(['regency_id' => $regency->id])->assignRole('admin_kabupaten_kota');
         $this->actingAs($regionalAdmin)->get($editor)->assertForbidden();
         $this->put($save, ['title' => 'Judul sementara'])->assertForbidden();
 
         $this->flushSession();
-        $provinceAdmin = User::factory()->create()->assignRole('admin');
+        $provinceAdmin = User::factory()->create()->assignRole('admin_provinsi');
         $this->actingAs($provinceAdmin)->from($editor)->put($save, [
             'title' => 'Judul sementara',
             'description' => 'Deskripsi untuk pengujian.',
@@ -77,7 +77,7 @@ class LandingPageSettingsTest extends TestCase
     public function test_additional_slides_can_be_published_and_restored_independently(): void
     {
         Storage::fake('local');
-        $admin = User::factory()->create()->assignRole('admin');
+        $admin = User::factory()->create()->assignRole('admin_provinsi');
         $save = route('settings.landing.update');
         $content = ['title' => 'Pemantauan Ternak', 'description' => 'Pantau pelayanan dan perkembangan ternak.'];
 

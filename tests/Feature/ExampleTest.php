@@ -7,6 +7,7 @@ use App\Models\Calf;
 use App\Models\Cow;
 use App\Models\Farmer;
 use App\Models\PregnancyRecord;
+use App\Models\Regency;
 use App\Models\User;
 use App\Models\Village;
 use Carbon\Carbon;
@@ -25,11 +26,97 @@ class ExampleTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_dashboard_distinguishes_ib_cows_services_and_calf_breeds(): void
+    {
+        $regency = Regency::create(['code' => 'TEST-KPI', 'name' => 'Kabupaten Uji KPI']);
+        $farmer = Farmer::create([
+            'nik' => '9999999999999999',
+            'name' => 'Peternak Uji KPI',
+            'regency_id' => $regency->id,
+        ]);
+
+        $cows = collect([1, 2])->map(fn($number) => Cow::create([
+            'cow_nik' => "TEST-KPI-00{$number}",
+            'name' => "Sapi KPI {$number}",
+            'breed' => 'Bali',
+            'farmer_id' => $farmer->id,
+            'regency_id' => $regency->id,
+        ]));
+
+        $today = Carbon::today();
+        $createPregnancy = function (Cow $cow, int $ibNumber, string $status) use ($today) {
+            return PregnancyRecord::create([
+                'cow_id' => $cow->id,
+                'ib_ke' => $ibNumber,
+                'insemination_date' => $today,
+                'day30_date' => $today->copy()->addDays(30),
+                'day90_date' => $today->copy()->addDays(90),
+                'day245_date' => $today->copy()->addDays(245),
+                'day270_date' => $today->copy()->addDays(270),
+                'estimated_birth_date' => $today->copy()->addDays(283),
+                'birth_window_end_date' => $today->copy()->addDays(333),
+                'actual_birth_date' => $status === 'Melahirkan (Selesai)' ? $today : null,
+                'status' => $status,
+                'officer_name' => 'Dashboard KPI Uji',
+            ]);
+        };
+
+        $createPregnancy($cows[0], 1, 'Gagal/Keguguran');
+        $createPregnancy($cows[0], 2, 'Bunting (PKB 90 Hari)');
+        $deliveredPregnancy = $createPregnancy($cows[1], 1, 'Melahirkan (Selesai)');
+
+        Calf::create([
+            'pregnancy_record_id' => $deliveredPregnancy->id,
+            'cow_id' => $cows[1]->id,
+            'calf_nik' => 'TEST-KPI-CALF-001',
+            'breed' => 'Sapi Gama',
+            'gender' => 'Betina',
+            'birth_date' => $today,
+        ]);
+
+        $this->get('/dashboard?officer_name=Dashboard%20KPI%20Uji')
+            ->assertOk()
+            ->assertSee('id="kpi-ib-cows">2 ekor', false)
+            ->assertSee('id="kpi-ib-services">3 layanan IB', false)
+            ->assertSee('id="kpi-active-pregnancies">1</div>', false)
+            ->assertSee('id="kpi-delivered-cows">1 ekor', false)
+            ->assertSee('id="kpi-success-rate">Keberhasilan: 50,0%', false)
+            ->assertSee('Sapi Gama', false)
+            ->assertSee('1 ekor');
+    }
+
+    public function test_dashboard_selected_regency_shows_scope_and_can_return_to_all_regions(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $regency = Regency::firstOrFail();
+
+        $this->get('/dashboard?regency_id=' . $regency->id)
+            ->assertOk()
+            ->assertSee('Data yang ditampilkan: ' . $regency->name)
+            ->assertSee('Tampilkan Semua Wilayah')
+            ->assertDontSee('Ringkasan per Kabupaten/Kota');
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Ringkasan per Kabupaten/Kota');
+    }
+
+    public function test_confirmation_stage_names_match_requested_lifecycle_labels(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $this->get('/confirmations')
+            ->assertOk()
+            ->assertSee('Pasca IB')
+            ->assertSee('Kebuntingan')
+            ->assertSee('Melahirkan dan Pedet');
+    }
+
     public function test_operator_poll_marks_due_stage_two_and_three_reminders(): void
     {
         $this->seed(DatabaseSeeder::class);
 
-        $operator = User::role('operator')->firstOrFail();
+        $operator = User::role('inseminator')->firstOrFail();
         $cow = Cow::firstOrFail();
         $today = Carbon::today();
 
@@ -39,7 +126,8 @@ class ExampleTest extends TestCase
             'ib_ke' => 19,
             'insemination_date' => $today,
             'day30_date' => $today->copy()->addDays(30),
-            'day90_date' => $today->copy()->addDays(90),
+            'day90_date' => $today,
+            'day180_date' => $today->copy()->addDays(90),
             'day245_date' => $today->copy()->addDays(245),
             'day270_date' => $today->copy()->addDays(270),
             'estimated_birth_date' => $today->copy()->addDays(283),
@@ -54,7 +142,8 @@ class ExampleTest extends TestCase
             'ib_ke' => 20,
             'insemination_date' => $today->copy()->subDays(90),
             'day30_date' => $today->copy()->subDays(60),
-            'day90_date' => $today,
+            'day90_date' => $today->copy(),
+            'day180_date' => $today,
             'day245_date' => $today->copy()->addDays(155),
             'day270_date' => $today->copy()->addDays(180),
             'estimated_birth_date' => $today->copy()->addDays(193),
@@ -100,7 +189,7 @@ class ExampleTest extends TestCase
             ->assertJsonFragment([
                 'id' => $stageOne->id,
                 'stage' => 1,
-                'is_due' => false,
+                'is_due' => true,
             ])
             ->assertJsonFragment([
                 'id' => $stageTwo->id,
@@ -118,10 +207,101 @@ class ExampleTest extends TestCase
                 'is_due' => true,
             ]);
 
+        $stageOneDelivery = \Illuminate\Support\Facades\DB::table('pregnancy_notification_deliveries')
+            ->where('pregnancy_record_id', $stageOne->id)
+            ->where('recipient_id', $operator->id)
+            ->where('stage', 1)
+            ->where('channel', 'browser')
+            ->first();
+        $this->assertNotNull($stageOneDelivery);
+
+        $deliveryCount = \Illuminate\Support\Facades\DB::table('pregnancy_notification_deliveries')->count();
+        $this->actingAs($operator)->getJson('/notifications/poll')->assertOk();
+        $this->assertSame($deliveryCount, \Illuminate\Support\Facades\DB::table('pregnancy_notification_deliveries')->count());
+
+        $this->actingAs($operator)
+            ->postJson("/notifications/stage/{$stageOneDelivery->id}/ack")
+            ->assertOk()
+            ->assertJson(['acknowledged' => true]);
+        $this->assertDatabaseHas('pregnancy_notification_deliveries', [
+            'id' => $stageOneDelivery->id,
+            'status' => 'delivered',
+        ]);
+
         $this->actingAs($operator)
             ->get('/confirmations?stage=3')
             ->assertOk()
             ->assertSee('Lewat HPL');
+    }
+
+    public function test_pregnancy_controls_advance_at_90_180_270_days_after_seven_day_grace(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $cow = Cow::firstOrFail();
+        $today = Carbon::today();
+
+        $record = PregnancyRecord::create([
+            'cow_id' => $cow->id,
+            'insemination_date' => $today->copy()->subDays(96),
+            'day30_date' => $today->copy()->subDays(66),
+            'day90_date' => $today->copy()->subDays(6),
+            'day180_date' => $today->copy()->addDays(84),
+            'day245_date' => $today->copy()->addDays(149),
+            'day270_date' => $today->copy()->addDays(174),
+            'estimated_birth_date' => $today->copy()->addDays(184),
+            'birth_window_end_date' => $today->copy()->addDays(234),
+            'status' => 'Pasca IB',
+        ]);
+
+        $this->assertFalse($record->checkAndAutoAdvance(), 'Belum boleh auto-advance sebelum 7 hari penuh.');
+        $record->update(['day90_date' => $today->copy()->subDays(7)]);
+        $this->assertTrue($record->fresh()->checkAndAutoAdvance());
+        $this->assertSame('Bunting (PKB 90 Hari)', $record->fresh()->status);
+
+        $record->update([
+            'day180_date' => $today->copy()->subDays(7),
+            'status' => 'Bunting (PKB 90 Hari)',
+        ]);
+        $this->assertTrue($record->fresh()->checkAndAutoAdvance());
+        $this->assertSame('Siap Melahirkan (245 Hari)', $record->fresh()->status);
+
+        $record->update([
+            'day270_date' => $today->copy()->subDays(7),
+            'status' => 'Siap Melahirkan (245 Hari)',
+        ]);
+        $this->assertTrue($record->fresh()->checkAndAutoAdvance());
+        $this->assertSame('Fase Melahirkan', $record->fresh()->status);
+    }
+
+    public function test_exited_cow_stops_monitoring_but_keeps_cow_and_ib_history(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $cow = Cow::firstOrFail();
+        $today = Carbon::today();
+        $record = PregnancyRecord::create([
+            'cow_id' => $cow->id,
+            'insemination_date' => $today->copy()->subDays(90),
+            'day30_date' => $today->copy()->subDays(60),
+            'day90_date' => $today,
+            'day180_date' => $today->copy()->addDays(90),
+            'day245_date' => $today->copy()->addDays(155),
+            'day270_date' => $today->copy()->addDays(180),
+            'estimated_birth_date' => $today->copy()->addDays(190),
+            'birth_window_end_date' => $today->copy()->addDays(240),
+            'status' => 'Pasca IB',
+        ]);
+
+        $cow->update(['current_status' => 'Dijual', 'exit_date' => $today]);
+
+        $this->assertTrue($cow->fresh()->isExited());
+        $this->assertFalse($cow->fresh()->canReceiveNextIb());
+        $this->assertFalse($record->fresh()->checkAndAutoAdvance());
+        $this->assertFalse(PregnancyRecord::dueForReminder($today)->whereKey($record->id)->exists());
+
+        $adminProv = User::role('admin_provinsi')->firstOrFail();
+        $this->actingAs($adminProv)->delete("/cows/{$cow->id}")->assertRedirect("/cows/{$cow->id}");
+        $this->assertDatabaseHas('cows', ['id' => $cow->id, 'current_status' => 'Dijual']);
+        $this->assertDatabaseHas('pregnancy_records', ['id' => $record->id, 'cow_id' => $cow->id]);
     }
 
     public function test_all_updated_blade_views_render_successfully_across_roles(): void
@@ -161,7 +341,7 @@ class ExampleTest extends TestCase
         }
 
         // Role 3: Inseminator (Mobile-First Dashboard + Input IB lintas kabupaten)
-        $operator = User::role('operator')->first();
+        $operator = User::role('inseminator')->first();
         $this->assertNotNull($operator);
         $this->actingAs($operator)->get('/dashboard')->assertStatus(200);
         $this->actingAs($operator)->get('/cows-create')->assertStatus(200);
@@ -170,7 +350,7 @@ class ExampleTest extends TestCase
         $this->actingAs($operator)->get('/notifications/poll')->assertStatus(200);
 
         // Role 2: Admin Kabupaten/Kota (Recorder Dinas — dapat input IB susulan / backdate)
-        $adminKab = User::role('admin')->whereNotNull('regency_id')->first();
+        $adminKab = User::role('admin_kabupaten_kota')->first();
         $this->assertNotNull($adminKab);
         $this->flushSession();
         $this->actingAs($adminKab)->get('/dashboard')->assertStatus(200);
@@ -179,7 +359,7 @@ class ExampleTest extends TestCase
         $this->actingAs($adminKab)->get('/farmers?nik_status=without_nik')->assertStatus(200);
 
         // Role 1: Admin Provinsi
-        $adminProv = User::role('admin')->whereNull('regency_id')->first();
+        $adminProv = User::role('admin_provinsi')->first();
         $this->assertNotNull($adminProv);
         $this->flushSession();
         $this->actingAs($adminProv)->get('/dashboard')->assertStatus(200);
@@ -192,8 +372,8 @@ class ExampleTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $inseminator = User::role('operator')->firstOrFail();
-        $adminKab = User::role('admin')->whereNotNull('regency_id')->firstOrFail();
+        $inseminator = User::role('inseminator')->firstOrFail();
+        $adminKab = User::role('admin_kabupaten_kota')->firstOrFail();
         $village = Village::with('district.regency')->firstOrFail();
 
         // 1. Inseminator input IB dengan Peternak Custom TANPA NIK, Nama Sapi KOSONG (auto "[Nama Pemilik] 1"), Straw Custom (3 kolom), dan Tanggal Inseminasi Backdate
@@ -242,9 +422,13 @@ class ExampleTest extends TestCase
         $this->assertTrue($cow->fresh()->canReceiveNextIb());
         $this->assertEquals(2, $cow->fresh()->getNextIbNumber());
 
-        // 3. Input IB Lanjutan (IB ke-2) langsung pada sapi yang sama tanpa input ulang peternak & sapi
+        // 3. Petugas berbeda mencatat IB ke-2; nomor urut tetap mengikuti riwayat sapi secara global.
+        $secondOperator = User::where('email', 'operator2@siternak.go.id')->firstOrFail();
+        $secondOperator->update(['regency_id' => $cow->regency_id]);
         $masterStraw = BullStraw::firstOrFail();
-        $this->actingAs($inseminator)->post('/pregnancy', [
+        $masterStraw->update(['stock' => 1]);
+        $this->flushSession();
+        $this->actingAs($secondOperator)->post('/pregnancy', [
             'cow_id' => $cow->id,
             'insemination_date' => Carbon::today()->subDays(95)->format('Y-m-d'),
             'straw_mode' => 'master',
@@ -253,10 +437,21 @@ class ExampleTest extends TestCase
 
         $ib2 = $cow->pregnancyRecords()->where('ib_ke', 2)->first();
         $this->assertNotNull($ib2);
-        // Karena backdate 95 hari (melewati hari 30+3 dan hari 90+3), auto-advance otomatis memajukan ke Bunting Terkonfirmasi
-        $this->assertEquals('Siap Melahirkan (245 Hari)', $ib2->status);
+        // Hari ke-95 masih dalam masa tenggang sampai hari ke-97.
+        $this->assertEquals('Pasca IB', $ib2->status);
         $this->assertEquals($masterStraw->breed, $ib2->straw_rumpun);
         $this->assertEquals($masterStraw->effective_kode_bull, $ib2->straw_kode_bull);
+        $this->assertEquals($secondOperator->id, $ib2->operator_id);
+        $this->assertEquals(0, $masterStraw->fresh()->stock);
+
+        $this->assertDatabaseHas('pregnancy_records', [
+            'id' => $ib1->id,
+            'ib_ke' => 1,
+            'status' => 'Gagal/Keguguran',
+        ]);
+        $this->actingAs($secondOperator)->get("/cows/{$cow->id}")
+            ->assertOk()
+            ->assertSee($ib1->straw_identity_label);
 
         // 4. Filter Tanpa NIK berfungsi pada Daftar Pemilik
         $this->flushSession();
@@ -290,7 +485,7 @@ class ExampleTest extends TestCase
         // 3b. PDF & Excel Leaderboard Inseminator
         $this->get('/inseminators/pdf')
             ->assertOk()
-            ->assertSee('LAPORAN LEADERBOARD INSEMINATOR (DATA PELAYANAN IB TERBANYAK)')
+            ->assertSee('LAPORAN LEADERBOARD KINERJA INSEMINATOR (CR TERTINGGI)')
             ->assertSee('TOTAL / RATA-RATA KESELURUHAN');
 
         $this->get('/inseminators/excel')
@@ -306,9 +501,9 @@ class ExampleTest extends TestCase
             ->assertDontSee('3 Role Utama (Contoh Akun Demo)')
             ->assertDontSee('setCredentials');
 
-        $adminProv = User::role('admin')->whereNull('regency_id')->firstOrFail();
-        $adminKab = User::role('admin')->whereNotNull('regency_id')->firstOrFail();
-        $inseminator = User::role('operator')->firstOrFail();
+        $adminProv = User::role('admin_provinsi')->firstOrFail();
+        $adminKab = User::role('admin_kabupaten_kota')->firstOrFail();
+        $inseminator = User::role('inseminator')->firstOrFail();
 
         $testPassword = 'KataSandiUji-2026';
         foreach ([$adminProv, $adminKab, $inseminator] as $account) {

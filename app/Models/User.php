@@ -21,14 +21,19 @@ class User extends Authenticatable
 
     public const OPERATOR_SESSION_HOURS = 8;
 
+    protected $attributes = ['is_active' => true];
+
     protected $fillable = [
         'name',
         'email',
         'password',
         'regency_id',
         'phone',
+        'whatsapp_notifications_enabled',
+        'whatsapp_opt_in_at',
         'last_login_at',
         'login_expires_at',
+        'is_active',
     ];
 
     protected $hidden = [
@@ -41,6 +46,9 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
+            'whatsapp_notifications_enabled' => 'boolean',
+            'whatsapp_opt_in_at' => 'datetime',
             'last_login_at' => 'datetime',
             'login_expires_at' => 'datetime',
         ];
@@ -56,7 +64,7 @@ class User extends Authenticatable
      */
     public function isAdmin(): bool
     {
-        return $this->hasRole('admin');
+        return $this->hasAnyRole(['admin_provinsi', 'admin_kabupaten_kota']);
     }
 
     /**
@@ -64,7 +72,7 @@ class User extends Authenticatable
      */
     public function isAdminProvinsi(): bool
     {
-        return $this->isAdmin() && is_null($this->regency_id);
+        return $this->hasRole('admin_provinsi') && is_null($this->regency_id);
     }
 
     /**
@@ -72,7 +80,7 @@ class User extends Authenticatable
      */
     public function isAdminKabupaten(): bool
     {
-        return $this->isAdmin() && !is_null($this->regency_id);
+        return $this->hasRole('admin_kabupaten_kota') && !is_null($this->regency_id);
     }
 
     /**
@@ -115,7 +123,7 @@ class User extends Authenticatable
      */
     public function isOperator(): bool
     {
-        return $this->hasRole('operator');
+        return $this->hasRole('inseminator');
     }
 
     public function resolveInseminator(int|string|null $id): ?self
@@ -128,7 +136,7 @@ class User extends Authenticatable
             return null;
         }
 
-        $query = self::role('operator');
+        $query = self::role('inseminator')->where('is_active', true);
         if ($this->isAdminKabupaten()) {
             $query->where('regency_id', $this->regency_id);
         }
@@ -140,12 +148,16 @@ class User extends Authenticatable
 
     public function roleName(): string
     {
-        return $this->getRoleNames()->first() ?? 'guest';
+        return match (true) {
+            $this->isAdmin() => 'admin',
+            $this->isOperator() => 'operator',
+            default => 'guest',
+        };
     }
 
     public function canOperate(): bool
     {
-        return $this->hasAnyRole('admin', 'operator');
+        return $this->hasAnyRole(['admin_provinsi', 'admin_kabupaten_kota', 'inseminator']);
     }
 
     /**

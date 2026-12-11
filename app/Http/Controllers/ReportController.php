@@ -53,7 +53,8 @@ class ReportController extends Controller
             'Fase Melahirkan',
             'Melahirkan (Selesai)',
         ])->count();
-        $totalActiveBunting = $pregnancyRecords->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count();
+        $totalActiveBunting = $pregnancyRecords->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+            ->filter(fn($record) => !$record->cow?->isExited())->count();
         $totalMelahirkan = $pregnancyRecords->where('status', 'Melahirkan (Selesai)')->count();
 
         $conceptionRate = $totalIb > 0 ? round(($totalConfirmedBunting / $totalIb) * 100, 1) : 0;
@@ -66,7 +67,8 @@ class ReportController extends Controller
                 return (object) [
                     'breed' => $breedName,
                     'total_ib' => $group->count(),
-                    'total_bunting' => $group->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count(),
+                    'total_bunting' => $group->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+                        ->filter(fn($record) => !$record->cow?->isExited())->count(),
                     'total_lahir' => $group->where('status', 'Melahirkan (Selesai)')->count(),
                     'total_gagal' => $group->where('status', 'Gagal/Keguguran')->count(),
                 ];
@@ -141,7 +143,7 @@ class ReportController extends Controller
     }
 
     /**
-     * Cetak PDF Khusus Leaderboard Inseminator (Data Pelayanan IB Terbanyak)
+    * Cetak PDF khusus peringkat kinerja inseminator.
      */
     public function exportInseminatorsPdf(Request $request)
     {
@@ -149,14 +151,14 @@ class ReportController extends Controller
         $leaderboard = $this->buildInseminatorLeaderboardData($request, $user);
 
         $regencyName = !empty($leaderboard['regencyId'])
-            ? Regency::where('id', $leaderboard['regencyId'])->value('name')
-            : null;
+            ? (Regency::where('id', $leaderboard['regencyId'])->value('name') ?? 'Kabupaten/Kota tidak ditemukan')
+            : 'Seluruh Provinsi Gorontalo';
 
         return view('reports.pdf-inseminators', array_merge($leaderboard, compact('regencyName')));
     }
 
     /**
-     * Ekspor Excel (.xlsx) Leaderboard Inseminator (Data Pelayanan IB Terbanyak)
+    * Ekspor Excel (.xlsx) peringkat kinerja inseminator.
      */
     public function exportInseminatorsExcel(Request $request)
     {
@@ -164,21 +166,22 @@ class ReportController extends Controller
         $leaderboard = $this->buildInseminatorLeaderboardData($request, $user);
 
         $regencyName = !empty($leaderboard['regencyId'])
-            ? Regency::where('id', $leaderboard['regencyId'])->value('name')
+            ? (Regency::where('id', $leaderboard['regencyId'])->value('name') ?? 'Kabupaten/Kota tidak ditemukan')
             : 'Seluruh Provinsi Gorontalo';
 
         $rows = [];
         foreach ($leaderboard['inseminatorRecap'] as $idx => $row) {
-            $statusKinerja = $row->cr >= 60 ? 'Sangat Baik' : ($row->cr >= 40 ? 'Cukup' : 'Perlu Evaluasi');
+            $statusKinerja = $this->inseminatorPerformanceLabel($row->cr);
             $rows[] = [
                 $idx + 1,
                 $row->officer_name,
+                $row->regency_name ?: 'Wilayah tidak diketahui',
                 (int) $row->total_ib,
                 (int) $row->total_bunting,
                 (int) $row->total_melahirkan,
                 (int) $row->total_gagal,
-                $row->cr . '%',
-                $row->cvr . '%',
+                number_format($row->cr, 2, ',', '.') . '%',
+                number_format($row->cvr, 2, ',', '.') . '%',
                 $statusKinerja,
             ];
         }
@@ -190,8 +193,8 @@ class ReportController extends Controller
             (int) $leaderboard['totalBuntingAll'],
             (int) $leaderboard['totalMelahirkanAll'],
             (int) $leaderboard['totalGagalAll'],
-            $leaderboard['avgCr'] . '%',
-            $leaderboard['avgCvr'] . '%',
+            number_format($leaderboard['avgCr'], 2, ',', '.') . '%',
+            number_format($leaderboard['avgCvr'], 2, ',', '.') . '%',
             '-',
         ];
 
@@ -207,10 +210,11 @@ class ReportController extends Controller
         return XlsxExportService::download($filename, [
             [
                 'title' => 'Leaderboard Inseminator',
-                'subtitle' => 'SiTernak-OK · Peringkat Kinerja Inseminator (Pelayanan IB Terbanyak) | ' . implode(' · ', $filterNotes),
+                'subtitle' => 'SiTernak-OK · Peringkat berdasarkan CR tertinggi; seri diurutkan berdasarkan pelayanan IB terbanyak, CvR tertinggi, lalu wilayah A–Z dan nama inseminator A–Z | ' . implode(' · ', $filterNotes),
                 'headers' => [
                     'Peringkat',
                     'Nama Inseminator / Petugas',
+                    'Kabupaten / Kota',
                     'Total Pelayanan IB',
                     'Sapi Bunting Positif',
                     'Pedet Lahir Selesai',
@@ -234,17 +238,20 @@ class ReportController extends Controller
         $endDate   = $request->query('end_date');
 
         $inseminatorQuery = DB::table('pregnancy_records')
+            ->join('cows', 'pregnancy_records.cow_id', '=', 'cows.id')
+            ->leftJoin('regencies', 'cows.regency_id', '=', 'regencies.id')
             ->select(
-                'officer_name',
+                'pregnancy_records.officer_name',
+                'cows.regency_id',
+                'regencies.name as regency_name',
                 DB::raw('COUNT(*) as total_ib'),
                 DB::raw("SUM(CASE WHEN status IN ('Bunting (PKB 90 Hari)', 'Siap Melahirkan (245 Hari)', 'Fase Melahirkan', 'Melahirkan (Selesai)') THEN 1 ELSE 0 END) as total_bunting"),
                 DB::raw("SUM(CASE WHEN status = 'Melahirkan (Selesai)' THEN 1 ELSE 0 END) as total_melahirkan"),
                 DB::raw("SUM(CASE WHEN status = 'Gagal/Keguguran' THEN 1 ELSE 0 END) as total_gagal")
             )
-            ->whereNotNull('officer_name')
-            ->where('officer_name', '!=', '')
-            ->groupBy('officer_name')
-            ->orderBy('total_ib', 'desc');
+            ->whereNotNull('pregnancy_records.officer_name')
+            ->where('pregnancy_records.officer_name', '!=', '')
+            ->groupBy('pregnancy_records.officer_name', 'cows.regency_id', 'regencies.name');
 
         if ($isAdminKabupaten) {
             $inseminatorQuery->whereIn('cow_id', function ($q) use ($user) {
@@ -257,29 +264,36 @@ class ReportController extends Controller
         }
 
         if ($startDate) {
-            $inseminatorQuery->whereDate('insemination_date', '>=', $startDate);
+            $inseminatorQuery->whereDate('pregnancy_records.insemination_date', '>=', $startDate);
         }
 
         if ($endDate) {
-            $inseminatorQuery->whereDate('insemination_date', '<=', $endDate);
+            $inseminatorQuery->whereDate('pregnancy_records.insemination_date', '<=', $endDate);
         }
 
         if ($search) {
-            $inseminatorQuery->where('officer_name', 'LIKE', "%{$search}%");
+            $inseminatorQuery->where('pregnancy_records.officer_name', 'LIKE', "%{$search}%");
         }
 
         $inseminatorRecap = $inseminatorQuery->get()->map(function ($row) {
-            $row->cr = $row->total_ib > 0 ? round(($row->total_bunting / $row->total_ib) * 100, 1) : 0;
-            $row->cvr = $row->total_bunting > 0 ? round(($row->total_melahirkan / $row->total_bunting) * 100, 1) : 0;
+            $row->cr = $row->total_ib > 0 ? round(($row->total_bunting / $row->total_ib) * 100, 2) : 0;
+            $row->cvr = $row->total_bunting > 0 ? round(($row->total_melahirkan / $row->total_bunting) * 100, 2) : 0;
+            $row->performance_label = $this->inseminatorPerformanceLabel($row->cr);
             return $row;
-        });
+        })->sort(function ($first, $second) {
+            return ($second->cr <=> $first->cr)
+                ?: ((int) $second->total_ib <=> (int) $first->total_ib)
+                ?: ($second->cvr <=> $first->cvr)
+                ?: strcasecmp($first->regency_name ?? '', $second->regency_name ?? '')
+                ?: strcasecmp($first->officer_name, $second->officer_name);
+        })->values();
 
         $totalIbAll = $inseminatorRecap->sum('total_ib');
         $totalBuntingAll = $inseminatorRecap->sum('total_bunting');
         $totalMelahirkanAll = $inseminatorRecap->sum('total_melahirkan');
         $totalGagalAll = $inseminatorRecap->sum('total_gagal');
-        $avgCr = $totalIbAll > 0 ? round(($totalBuntingAll / $totalIbAll) * 100, 1) : 0;
-        $avgCvr = $totalBuntingAll > 0 ? round(($totalMelahirkanAll / $totalBuntingAll) * 100, 1) : 0;
+        $avgCr = $totalIbAll > 0 ? round(($totalBuntingAll / $totalIbAll) * 100, 2) : 0;
+        $avgCvr = $totalBuntingAll > 0 ? round(($totalMelahirkanAll / $totalBuntingAll) * 100, 2) : 0;
 
         return compact(
             'inseminatorRecap',
@@ -294,6 +308,16 @@ class ReportController extends Controller
             'startDate',
             'endDate'
         );
+    }
+
+    private function inseminatorPerformanceLabel(float|int $cr): string
+    {
+        return match (true) {
+            $cr >= 80 => 'Sangat Baik',
+            $cr >= 60 => 'Baik',
+            $cr >= 40 => 'Cukup',
+            default => 'Kurang',
+        };
     }
 
     /**
@@ -329,7 +353,8 @@ class ReportController extends Controller
             'Fase Melahirkan',
             'Melahirkan (Selesai)',
         ])->count();
-        $totalActiveBunting = $pregnancyRecords->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count();
+        $totalActiveBunting = $pregnancyRecords->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+            ->filter(fn($record) => !$record->cow?->isExited())->count();
         $totalMelahirkan = $pregnancyRecords->where('status', 'Melahirkan (Selesai)')->count();
         $totalGagal = $pregnancyRecords->where('status', 'Gagal/Keguguran')->count();
 
@@ -353,7 +378,8 @@ class ReportController extends Controller
                 return (object) [
                     'breed' => $breedName,
                     'total_ib' => $ib,
-                    'total_bunting' => $group->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count(),
+                    'total_bunting' => $group->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+                        ->filter(fn($record) => !$record->cow?->isExited())->count(),
                     'total_confirmed' => $confirmed,
                     'total_lahir' => $group->where('status', 'Melahirkan (Selesai)')->count(),
                     'total_gagal' => $group->where('status', 'Gagal/Keguguran')->count(),
@@ -454,7 +480,8 @@ class ReportController extends Controller
         $no = 1;
         foreach ($grouped as $breedName => $group) {
             $ib = $group->count();
-            $bunting = $group->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count();
+            $bunting = $group->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+                ->filter(fn($record) => !$record->cow?->isExited())->count();
             $lahir = $group->where('status', 'Melahirkan (Selesai)')->count();
             $gagal = $group->where('status', 'Gagal/Keguguran')->count();
             $recapRows[] = [$no++, $breedName, $ib, $bunting, $lahir, $gagal];
@@ -463,7 +490,8 @@ class ReportController extends Controller
             '',
             'TOTAL KESELURUHAN',
             $pregnancyRecords->count(),
-            $pregnancyRecords->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)->count(),
+            $pregnancyRecords->whereIn('status', PregnancyRecord::ACTIVE_PREGNANCY_STATUSES)
+                ->filter(fn($record) => !$record->cow?->isExited())->count(),
             $pregnancyRecords->where('status', 'Melahirkan (Selesai)')->count(),
             $pregnancyRecords->where('status', 'Gagal/Keguguran')->count(),
         ];

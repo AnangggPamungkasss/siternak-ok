@@ -14,6 +14,10 @@ return new class extends Migration
         $teams = config('permission.teams');
         $tableNames = config('permission.table_names');
         $columnNames = config('permission.column_names');
+        if (Schema::hasTable($tableNames['roles'])) {
+            return;
+        }
+
         $pivotRole = $columnNames['role_pivot_key'] ?? 'role_id';
         $pivotPermission = $columnNames['permission_pivot_key'] ?? 'permission_id';
 
@@ -121,6 +125,12 @@ return new class extends Migration
      */
     public function down(): void
     {
+        $batch = \Illuminate\Support\Facades\DB::table('migrations')->where('migration', '2026_12_10_033756_create_permission_tables')->value('batch');
+        $otherBatch = \Illuminate\Support\Facades\DB::table('migrations')->where('migration', '2026_12_10_112657_create_permission_tables')->value('batch');
+        if ($otherBatch !== null && $otherBatch < $batch) {
+            return;
+        }
+
         $tableNames = config('permission.table_names');
 
         throw_if(empty($tableNames), Exception::class, 'Error: config/permission.php not found and defaults could not be merged. Please publish the package configuration before proceeding, or drop the tables manually.');

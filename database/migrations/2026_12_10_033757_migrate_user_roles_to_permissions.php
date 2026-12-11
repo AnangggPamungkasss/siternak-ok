@@ -22,7 +22,11 @@ return new class extends Migration
         DB::table('users')->select('id', 'role')->chunkById(500, function ($users) use ($roles) {
             DB::table(config('permission.table_names.model_has_roles'))->insertOrIgnore(
                 $users->map(fn ($user) => [
-                    'role_id' => $roles->get(strtolower(trim((string) $user->role)), $roles['guest']),
+                    'role_id' => $roles[match (strtolower(trim((string) $user->role))) {
+                        'admin', 'admin_provinsi', 'admin_kabupaten', 'admin_kabupaten_kota', 'admin_kabkota' => 'admin',
+                        'operator', 'inseminator' => 'operator',
+                        default => 'guest',
+                    }],
                     'model_type' => User::class,
                     'model_id' => $user->id,
                 ])->all()

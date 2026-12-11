@@ -52,7 +52,7 @@ class BoalemoInseminationSeeder extends Seeder
 
         foreach ([$hasman, $yudi] as $operator) {
             if ($operator->wasRecentlyCreated) {
-                $operator->assignRole('operator');
+                $operator->assignRole('inseminator');
             }
         }
 
@@ -233,4 +233,5 @@ class BoalemoInseminationSeeder extends Seeder
 
         $this->command->info("Selesai! Berhasil menambahkan {$insertedCount} data IB, Sapi, dan Peternak Boalemo.");
     }
+
 }

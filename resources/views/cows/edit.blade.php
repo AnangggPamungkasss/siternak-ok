@@ -69,7 +69,7 @@
             </div>
 
             <div>
-                <label for="edit-cow-status" class="form-label">Status Kebuntingan Saat Ini <span class="req">*</span></label>
+                <label for="edit-cow-status" class="form-label">Status Sapi <span class="req">*</span></label>
                 <select id="edit-cow-status" name="current_status" required class="form-select">
                     <option value="Tidak Bunting" {{ $cow->current_status == 'Tidak Bunting' ? 'selected' : '' }}>Tidak Bunting</option>
                     <option value="Pasca IB" {{ $cow->current_status == 'Pasca IB' ? 'selected' : '' }}>Pasca IB</option>
@@ -77,7 +77,11 @@
                     <option value="Siap Melahirkan" {{ $cow->current_status == 'Siap Melahirkan' ? 'selected' : '' }}>Siap Melahirkan (245 Hari)</option>
                     <option value="Mendekati Melahirkan" {{ $cow->current_status == 'Mendekati Melahirkan' ? 'selected' : '' }}>Mendekati Melahirkan</option>
                     <option value="Pasca Melahirkan" {{ $cow->current_status == 'Pasca Melahirkan' ? 'selected' : '' }}>Pasca Melahirkan</option>
+                    <option value="Dijual" {{ $cow->current_status == 'Dijual' ? 'selected' : '' }}>Dijual — keluar dari pemantauan</option>
+                    <option value="Mati" {{ $cow->current_status == 'Mati' ? 'selected' : '' }}>Mati — keluar dari pemantauan</option>
+                    <option value="Dipotong" {{ $cow->current_status == 'Dipotong' ? 'selected' : '' }}>Dipotong — keluar dari pemantauan</option>
                 </select>
+                <p class="form-hint">Status keluar menghentikan pemantauan tanpa menghapus sapi, riwayat IB, atau data klaim.</p>
             </div>
 
             <div class="flex-row" style="justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--border);">

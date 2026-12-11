@@ -252,19 +252,19 @@
                     <div class="summary-sub">Sedang dalam siklus kebuntingan</div>
                 </td>
                 <td>
-                    <div class="summary-label">Menunggu PKB 90 Hari</div>
+                    <div class="summary-label">Menunggu Kontrol 180 Hari</div>
                     <div class="summary-value">{{ number_format($totalTahapPkb90) }} Ekor</div>
-                    <div class="summary-sub">Tahap 1 &rarr; Tahap 2 (3 Bulan)</div>
+                    <div class="summary-sub">Pasca IB &rarr; Kebuntingan</div>
                 </td>
                 <td>
                     <div class="summary-label">Bunting Terkonfirmasi</div>
                     <div class="summary-value">{{ number_format($totalTerkonfirmasi) }} Ekor</div>
-                    <div class="summary-sub">Lulus PKB 90 Hari</div>
+                    <div class="summary-sub">Kontrol Kebuntingan Hari ke-180</div>
                 </td>
                 <td>
-                    <div class="summary-label">Bulan ke-9 (Siap Lahir)</div>
+                    <div class="summary-label">Melahirkan dan Pedet</div>
                     <div class="summary-value">{{ number_format($totalBulan9) }} Ekor</div>
-                    <div class="summary-sub">Tahap 3 Konfirmasi Kelahiran</div>
+                    <div class="summary-sub">Konfirmasi kelahiran</div>
                 </td>
             </tr>
         </table>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Leaderboard Inseminator (Data Pelayanan IB Terbanyak) - Dinas Peternakan dan Perkebunan Provinsi Gorontalo</title>
+    <title>Leaderboard Kinerja Inseminator - Dinas Peternakan dan Perkebunan Provinsi Gorontalo</title>
     <style>
         @page {
             size: A4 landscape;
@@ -182,7 +182,7 @@
 
     <div class="no-print no-print-bar">
         <div>
-            <div class="no-print-bar-title">Laporan PDF Leaderboard Inseminator (Data Pelayanan IB Terbanyak) — SiTernak-OK</div>
+            <div class="no-print-bar-title">Laporan PDF Leaderboard Kinerja Inseminator — SiTernak-OK</div>
             <div class="no-print-bar-sub">Gunakan orientasi Landscape (A4) saat mencetak atau menyimpan sebagai PDF.</div>
         </div>
         <button type="button" onclick="window.print()" class="btn-print">
@@ -198,10 +198,11 @@
 
     <main>
         <div class="title-section">
-            <h3>LAPORAN LEADERBOARD INSEMINATOR (DATA PELAYANAN IB TERBANYAK)</h3>
+            <h3>LAPORAN LEADERBOARD KINERJA INSEMINATOR (CR TERTINGGI)</h3>
             <p>
                 @php
                     $filterParts = [];
+                    $filterParts[] = 'Urutan: CR tertinggi; jika seri, pelayanan IB terbanyak, CvR tertinggi, lalu wilayah A–Z dan nama inseminator A–Z';
                     if (!empty($startDate) && !empty($endDate)) {
                         $filterParts[] = 'Periode IB: ' . \Carbon\Carbon::parse($startDate)->translatedFormat('d F Y') . ' s/d ' . \Carbon\Carbon::parse($endDate)->translatedFormat('d F Y');
                     } elseif (!empty($startDate)) {
@@ -240,11 +241,11 @@
                 <td>
                     <div class="kpi-label">Pedet Lahir Selesai</div>
                     <div class="kpi-value">{{ number_format($totalMelahirkanAll) }} Ekor</div>
-                    <div class="kpi-sub">CvR Rata-rata: {{ $avgCvr }}%</div>
+                    <div class="kpi-sub">CvR Rata-rata: {{ number_format($avgCvr, 2, ',', '.') }}%</div>
                 </td>
                 <td>
                     <div class="kpi-label">Rata-rata CR %</div>
-                    <div class="kpi-value">{{ $avgCr }}%</div>
+                    <div class="kpi-value">{{ number_format($avgCr, 2, ',', '.') }}%</div>
                     <div class="kpi-sub">Conception Rate gabungan</div>
                 </td>
             </tr>
@@ -253,36 +254,38 @@
         <table class="data-table">
             <thead>
                 <tr>
-                    <th style="width: 64px;">Peringkat</th>
+                    <th style="width: 52px;">Peringkat</th>
                     <th>Nama Inseminator / Petugas</th>
-                    <th style="width: 105px;">Total Pelayanan IB</th>
-                    <th style="width: 105px;">Sapi Bunting Positif</th>
-                    <th style="width: 105px;">Pedet Lahir Selesai</th>
-                    <th style="width: 100px;">Tidak Bunting / Gagal</th>
-                    <th style="width: 95px;">Conception Rate (CR %)</th>
-                    <th style="width: 90px;">Calving Rate (CvR %)</th>
-                    <th style="width: 105px;">Status Kinerja</th>
+                    <th>Kabupaten / Kota</th>
+                    <th style="width: 75px;">Pelayanan IB</th>
+                    <th style="width: 78px;">Sapi Bunting</th>
+                    <th style="width: 75px;">Pedet Lahir</th>
+                    <th style="width: 75px;">Gagal</th>
+                    <th style="width: 78px;">CR</th>
+                    <th style="width: 78px;">CvR</th>
+                    <th style="width: 78px;">Predikat</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($inseminatorRecap as $index => $row)
                     @php
-                        $statusKinerja = $row->cr >= 60 ? 'Sangat Baik' : ($row->cr >= 40 ? 'Cukup' : 'Perlu Evaluasi');
+                        $statusKinerja = $row->performance_label;
                     @endphp
                     <tr>
                         <td class="text-center fw-bold">#{{ $index + 1 }}</td>
                         <td class="fw-bold">{{ $row->officer_name }}</td>
+                        <td>{{ $row->regency_name ?: 'Wilayah tidak diketahui' }}</td>
                         <td class="text-center fw-bold">{{ number_format($row->total_ib) }}</td>
                         <td class="text-center fw-bold">{{ number_format($row->total_bunting) }}</td>
                         <td class="text-center fw-bold">{{ number_format($row->total_melahirkan) }}</td>
                         <td class="text-center">{{ number_format($row->total_gagal) }}</td>
-                        <td class="text-center fw-bold">{{ $row->cr }}%</td>
-                        <td class="text-center">{{ $row->cvr }}%</td>
+                        <td class="text-center fw-bold">{{ number_format($row->cr, 2, ',', '.') }}%</td>
+                        <td class="text-center">{{ number_format($row->cvr, 2, ',', '.') }}%</td>
                         <td class="text-center">{{ $statusKinerja }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" class="text-center" style="padding: 14px;">Belum ada data inseminator yang sesuai dengan filter ini.</td>
+                        <td colspan="10" class="text-center" style="padding: 14px;">Belum ada data inseminator yang sesuai dengan filter ini.</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -294,8 +297,8 @@
                     <td class="text-center">{{ number_format($totalBuntingAll) }}</td>
                     <td class="text-center">{{ number_format($totalMelahirkanAll) }}</td>
                     <td class="text-center">{{ number_format($totalGagalAll) }}</td>
-                    <td class="text-center">{{ $avgCr }}%</td>
-                    <td class="text-center">{{ $avgCvr }}%</td>
+                    <td class="text-center">{{ number_format($avgCr, 2, ',', '.') }}%</td>
+                    <td class="text-center">{{ number_format($avgCvr, 2, ',', '.') }}%</td>
                     <td class="text-center">-</td>
                 </tr>
             </tfoot>

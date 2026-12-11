@@ -16,12 +16,14 @@ class BullStraw extends Model
         'bull_name',
         'breed',
         'producer',
+        'stock',
         'is_active',
         'notes',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'stock' => 'integer',
     ];
 
     public function getEffectiveKodeBullAttribute(): string

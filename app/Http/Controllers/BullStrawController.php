@@ -16,9 +16,14 @@ class BullStrawController extends Controller
     public function index()
     {
         $straws = BullStraw::latest()->get();
+        $breedStocks = BullStraw::query()
+            ->selectRaw('breed, SUM(stock) as total_stock, COUNT(*) as straw_count')
+            ->groupBy('breed')
+            ->orderBy('breed')
+            ->get();
         $breeds = Cow::BREEDS;
 
-        return view('straws.index', compact('straws', 'breeds'));
+        return view('straws.index', compact('straws', 'breedStocks', 'breeds'));
     }
 
     public function store(Request $request)
@@ -59,6 +64,7 @@ class BullStrawController extends Controller
             'bull_name' => trim((string) $request->bull_name) ?: ($request->breed . ' ' . $request->kode_bull),
             'breed' => $request->breed,
             'producer' => trim((string) $request->producer) ?: 'BBIB Singosari',
+            'stock' => 1,
             'is_active' => true,
             'notes' => $request->notes,
         ]);
@@ -91,7 +97,6 @@ class BullStrawController extends Controller
             'code' => 'required|string|max:80|unique:bull_straws,code,' . $straw->id,
             'bull_name' => 'nullable|string|max:100',
             'producer' => 'nullable|string|max:100',
-            'is_active' => 'nullable',
             'notes' => 'nullable|string',
         ]);
 

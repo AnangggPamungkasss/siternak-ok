@@ -23,7 +23,15 @@ class Farmer extends Model
         'regency_id',
         'district_id',
         'village_id',
+        'is_active',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
 
     public function regency(): BelongsTo
     {
