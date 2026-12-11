@@ -219,39 +219,41 @@ class CowController extends Controller
 
         $operator = $user->resolveInseminator($request->input('operator_id'));
 
-        // 1. Resolve Pemilik Sapi (Existing atau Custom baru dengan NIK opsional)
-        if ($farmerMode === 'custom') {
-            $customNik = trim((string) $request->input('custom_farmer_nik', ''));
-            $farmer = Farmer::create([
-                'nik' => $customNik !== '' ? $customNik : null,
-                'name' => trim($request->input('custom_farmer_name')),
-                'phone' => trim((string) $request->input('custom_farmer_phone', '')) ?: null,
-                'address' => ($village->district->regency && str_contains(strtolower($village->district->regency->name), 'kota') ? 'Kel. ' : 'Desa ') . $village->name,
-                'regency_id' => $regencyId,
-                'district_id' => $village->district_id,
-                'village_id' => $village->id,
-            ]);
-        } else {
+        $farmer = null;
+        if ($farmerMode !== 'custom') {
             $farmer = Farmer::where('is_active', true)->findOrFail($request->farmer_id);
             if ($user->isAdminKabupaten() && (int) $farmer->regency_id !== $user->getScopeRegencyId()) {
                 return back()->withErrors(['farmer_id' => 'Peternak harus berada di wilayah Kabupaten/Kota Anda.']);
             }
         }
 
-        // 3. Auto-generate Nama Panggilan Sapi jika dikosongkan -> "[Nama Pemilik] 1", "[Nama Pemilik] 2", dst.
-        $cowName = trim((string) $request->input('name', ''));
-        if ($cowName === '') {
-            $cowName = Cow::generateDefaultName($farmer);
-        }
-
-        $cowNik = CattleNikGenerator::generate($village->id);
-        $currentStatus = $request->filled('insemination_date') ? 'Pasca IB' : 'Tidak Bunting';
-
-        $cow = null;
-        $record = null;
-
         try {
-            DB::transaction(function () use ($request, $strawMode, $farmer, $village, $regencyId, $cowName, $cowNik, $currentStatus, $operator, $user, &$cow, &$record) {
+            [$cow, $record] = DB::transaction(function () use ($request, $strawMode, $farmer, $village, $regencyId, $operator, $user) {
+                Village::query()->lockForUpdate()->findOrFail($village->id);
+
+                if ($farmer === null) {
+                    $customNik = trim((string) $request->input('custom_farmer_nik', ''));
+                    $farmer = Farmer::create([
+                        'nik' => $customNik !== '' ? $customNik : null,
+                        'name' => trim($request->input('custom_farmer_name')),
+                        'phone' => trim((string) $request->input('custom_farmer_phone', '')) ?: null,
+                        'address' => ($village->district->regency && str_contains(strtolower($village->district->regency->name), 'kota') ? 'Kel. ' : 'Desa ') . $village->name,
+                        'regency_id' => $regencyId,
+                        'district_id' => $village->district_id,
+                        'village_id' => $village->id,
+                    ]);
+                }
+
+                // 3. Auto-generate Nama Panggilan Sapi jika dikosongkan -> "[Nama Pemilik] 1", "[Nama Pemilik] 2", dst.
+                $cowName = trim((string) $request->input('name', ''));
+                if ($cowName === '') {
+                    $cowName = Cow::generateDefaultName($farmer);
+                }
+
+                $cowNik = CattleNikGenerator::generate($village->id);
+                $currentStatus = $request->filled('insemination_date') ? 'Pasca IB' : 'Tidak Bunting';
+                $record = null;
+
                 $cow = Cow::create([
                     'cow_nik' => $cowNik,
                     'name' => $cowName,
@@ -298,13 +300,11 @@ class CowController extends Controller
                         'notes' => $request->notes ?: 'Pendaftaran sapi betina baru beserta laporan Inseminasi Buatan (IB ke-1).',
                     ]);
 
-                    if ($user->isOperator() && !$user->isAdmin()) {
-                        session()->put('operator_new_ib_record_id', $record->id);
-                    }
-
                     // Jika input backdate, otomatis sesuaikan tahap berdasarkan tanggal_inseminasi
                     $record->checkAndAutoAdvance();
                 }
+
+                return [$cow->setRelation('farmer', $farmer), $record];
             });
         } catch (ValidationException $e) {
             throw $e;
@@ -314,15 +314,19 @@ class CowController extends Controller
             return back()->withInput()->with('error', 'Terjadi kesalahan saat mendaftar sapi.');
         }
 
+        if ($record && $user->isOperator() && !$user->isAdmin()) {
+            session()->put('operator_new_ib_record_id', $record->id);
+        }
+
         if ($user->isOperator() && !$user->isAdmin() && $request->input('redirect_to') === 'dashboard') {
             return redirect()
                 ->route('dashboard')
-                ->with('success', "Laporan IB berhasil tersimpan! Sapi: {$cow->name} ({$cowNik}) · Pemilik: {$farmer->name}.");
+                ->with('success', "Laporan IB berhasil tersimpan! Sapi: {$cow->name} ({$cow->cow_nik}) · Pemilik: {$cow->farmer->name}.");
         }
 
         return redirect()
             ->route('cows.show', $cow->id)
-            ->with('success', "Sapi betina '{$cow->name}' berhasil didaftarkan dengan NIK Otomatis: {$cowNik}");
+            ->with('success', "Sapi betina '{$cow->name}' berhasil didaftarkan dengan NIK Otomatis: {$cow->cow_nik}");
     }
 
     public static function consumeMasterStraw(int $bullStrawId): void
@@ -330,21 +334,22 @@ class CowController extends Controller
         DB::transaction(function () use ($bullStrawId) {
             $straw = BullStraw::whereKey($bullStrawId)->lockForUpdate()->firstOrFail();
 
-            if (!$straw->is_active) {
-                throw ValidationException::withMessages([
-                    'bull_straw_id' => 'Straw master yang dipilih sudah nonaktif.',
-                ]);
-            }
-
             if ((int) $straw->stock < 1) {
                 throw ValidationException::withMessages([
                     'bull_straw_id' => 'Stok straw ' . $straw->display_label . ' sudah habis.',
                 ]);
             }
 
+            if (!$straw->is_active) {
+                throw ValidationException::withMessages([
+                    'bull_straw_id' => 'Straw master yang dipilih sudah nonaktif.',
+                ]);
+            }
+
+            $remainingStock = $straw->stock - 1;
             $straw->update([
-                'stock' => 0,
-                'is_active' => false,
+                'stock' => $remainingStock,
+                'is_active' => $remainingStock > 0,
             ]);
         });
     }
@@ -355,7 +360,8 @@ class CowController extends Controller
 
         if ($strawMode === 'master') {
             if ($request->filled('bull_straw_id')) {
-                $bullStraw = BullStraw::find($request->bull_straw_id);
+                $bullStraw = BullStraw::find($request->bull_straw_id)
+                    ?? throw ValidationException::withMessages(['bull_straw_id' => 'Straw master tidak tersedia.']);
             } elseif ($request->filled('semen_code')) {
                 $bullStraw = BullStraw::where('code', $request->semen_code)
                     ->orWhere('kode_bull', $request->semen_code)
@@ -363,7 +369,11 @@ class CowController extends Controller
             }
         }
 
-        if ($bullStraw && $strawMode !== 'custom') {
+        if (!$bullStraw && $request->input('straw_mode') === 'master') {
+            throw ValidationException::withMessages(['bull_straw_id' => 'Pilih straw master yang tersedia.']);
+        }
+
+        if ($bullStraw) {
             $kodeBull = $bullStraw->effective_kode_bull;
             $kodeBatch = $bullStraw->kode_batch;
             $semenCode = $bullStraw->code ?: trim($kodeBull . ($kodeBatch ? " / {$kodeBatch}" : ''));

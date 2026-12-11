@@ -426,7 +426,7 @@ class ExampleTest extends TestCase
         $secondOperator = User::where('email', 'operator2@siternak.go.id')->firstOrFail();
         $secondOperator->update(['regency_id' => $cow->regency_id]);
         $masterStraw = BullStraw::firstOrFail();
-        $masterStraw->update(['stock' => 1]);
+        $masterStraw->update(['stock' => 3]);
         $this->flushSession();
         $this->actingAs($secondOperator)->post('/pregnancy', [
             'cow_id' => $cow->id,
@@ -442,7 +442,8 @@ class ExampleTest extends TestCase
         $this->assertEquals($masterStraw->breed, $ib2->straw_rumpun);
         $this->assertEquals($masterStraw->effective_kode_bull, $ib2->straw_kode_bull);
         $this->assertEquals($secondOperator->id, $ib2->operator_id);
-        $this->assertEquals(0, $masterStraw->fresh()->stock);
+        $this->assertSame(2, $masterStraw->fresh()->stock);
+        $this->assertTrue($masterStraw->fresh()->is_active);
 
         $this->assertDatabaseHas('pregnancy_records', [
             'id' => $ib1->id,
@@ -456,6 +457,63 @@ class ExampleTest extends TestCase
         // 4. Filter Tanpa NIK berfungsi pada Daftar Pemilik
         $this->flushSession();
         $this->actingAs($adminKab)->get('/farmers?nik_status=without_nik')->assertStatus(200);
+    }
+
+    public function test_straw_stock_is_consumed_one_unit_at_a_time_and_can_be_restocked(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $admin = User::role('admin_provinsi')->firstOrFail();
+        $operator = User::role('inseminator')->firstOrFail();
+        $village = Village::firstOrFail();
+        $strawData = ['breed' => 'Bali', 'kode_bull' => 'STOK-UJI', 'kode_batch' => 'B-01'];
+
+        $this->actingAs($admin)->post(route('straws.store'), $strawData + ['stock' => -1])
+            ->assertSessionHasErrors('stock');
+        $this->actingAs($admin)->post(route('straws.store'), $strawData + ['stock' => 2])
+            ->assertSessionHasNoErrors();
+        $straw = BullStraw::where('kode_bull', 'STOK-UJI')->firstOrFail();
+        $this->get(route('straws.index'))->assertOk()->assertViewHas('breedStocks',
+            fn ($totals) => (int) $totals->firstWhere('breed', 'Bali')->total_stock === 2);
+
+        $this->flushSession();
+        $this->actingAs($operator);
+        $ib = [
+            'farmer_mode' => 'custom',
+            'village_id' => $village->id,
+            'breed' => 'Bali',
+            'insemination_date' => Carbon::today()->toDateString(),
+            'straw_mode' => 'master',
+            'bull_straw_id' => $straw->id,
+            'redirect_to' => 'dashboard',
+        ];
+
+        $this->post(route('cows.store'), $ib + ['custom_farmer_name' => 'Pemilik Stok 1'])
+            ->assertRedirect(route('dashboard'))->assertSessionHasNoErrors();
+        $this->assertSame(1, $straw->fresh()->stock);
+        $this->assertTrue($straw->fresh()->is_active);
+
+        $this->post(route('cows.store'), $ib + ['custom_farmer_name' => 'Pemilik Stok 2'])
+            ->assertRedirect(route('dashboard'))->assertSessionHasNoErrors();
+        $this->assertSame(0, $straw->fresh()->stock);
+        $this->assertFalse($straw->fresh()->is_active);
+
+        $this->post(route('cows.store'), $ib + ['custom_farmer_name' => 'Pemilik Stok Habis'])
+            ->assertSessionHasErrors('bull_straw_id');
+        $this->assertDatabaseMissing('farmers', ['name' => 'Pemilik Stok Habis']);
+        $this->assertSame(2, PregnancyRecord::where('bull_straw_id', $straw->id)->count());
+        $this->assertSame(0, $straw->fresh()->stock);
+
+        $ib['straw_mode'] = 'custom';
+        $this->post(route('cows.store'), $ib + ['custom_farmer_name' => 'Pemilik Straw Custom'])
+            ->assertRedirect(route('dashboard'))->assertSessionHasNoErrors();
+        $this->assertSame(2, PregnancyRecord::where('bull_straw_id', $straw->id)->count());
+        $this->assertSame(0, $straw->fresh()->stock);
+
+        $this->flushSession();
+        $this->actingAs($admin)->put(route('straws.update', $straw), $strawData + ['stock_to_add' => 4])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(4, $straw->fresh()->stock);
+        $this->assertTrue($straw->fresh()->is_active);
     }
 
     public function test_pdf_reports_match_each_menu_and_three_role_login_portals_work(): void

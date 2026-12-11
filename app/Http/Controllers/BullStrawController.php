@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Models\BullStraw;
 use App\Models\Cow;
 
@@ -13,11 +15,13 @@ use App\Models\Cow;
  */
 class BullStrawController extends Controller
 {
+    private const MAX_STOCK = 4_294_967_295;
+
     public function index()
     {
         $straws = BullStraw::latest()->get();
         $breedStocks = BullStraw::query()
-            ->selectRaw('breed, SUM(stock) as total_stock, COUNT(*) as straw_count')
+            ->selectRaw('breed, SUM(CASE WHEN is_active THEN stock ELSE 0 END) as total_stock')
             ->groupBy('breed')
             ->orderBy('breed')
             ->get();
@@ -55,6 +59,7 @@ class BullStrawController extends Controller
             'bull_name' => 'nullable|string|max:100',
             'producer' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
+            'stock' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_STOCK],
         ]);
 
         BullStraw::create([
@@ -64,7 +69,7 @@ class BullStrawController extends Controller
             'bull_name' => trim((string) $request->bull_name) ?: ($request->breed . ' ' . $request->kode_bull),
             'breed' => $request->breed,
             'producer' => trim((string) $request->producer) ?: 'BBIB Singosari',
-            'stock' => 1,
+            'stock' => (int) $request->input('stock', 1),
             'is_active' => true,
             'notes' => $request->notes,
         ]);
@@ -82,7 +87,7 @@ class BullStrawController extends Controller
 
         $kodeBull = strtoupper(trim((string) ($request->input('kode_bull') ?: $request->input('code') ?: $straw->effective_kode_bull)));
         $kodeBatch = strtoupper(trim((string) $request->input('kode_batch', '')));
-        $codeToSave = $request->filled('code') ? strtoupper(trim($request->code)) : $kodeBull;
+        $codeToSave = $request->filled('code') ? strtoupper(trim($request->code)) : $straw->code;
 
         $request->merge([
             'code' => $codeToSave,
@@ -98,18 +103,35 @@ class BullStrawController extends Controller
             'bull_name' => 'nullable|string|max:100',
             'producer' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
+            'stock_to_add' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_STOCK],
+            'is_active' => 'sometimes|boolean',
         ]);
 
-        $straw->update([
-            'code' => $request->code,
-            'kode_bull' => $request->kode_bull,
-            'kode_batch' => $request->kode_batch,
-            'bull_name' => trim((string) $request->bull_name) ?: ($request->breed . ' ' . $request->kode_bull),
-            'breed' => $request->breed,
-            'producer' => trim((string) $request->producer) ?: 'BBIB Singosari',
-            'is_active' => $request->has('is_active') ? (bool) $request->is_active : true,
-            'notes' => $request->notes,
-        ]);
+        DB::transaction(function () use ($request, $id) {
+            $straw = BullStraw::query()->lockForUpdate()->findOrFail($id);
+            $stock = $straw->stock + (int) $request->input('stock_to_add');
+            if ($stock > self::MAX_STOCK) {
+                throw ValidationException::withMessages([
+                    'stock_to_add' => 'Total stok melebihi batas yang dapat disimpan.',
+                ]);
+            }
+
+            $isActive = $request->has('is_active')
+                ? $request->boolean('is_active')
+                : ($straw->is_active || ($straw->stock === 0 && $stock > 0));
+
+            $straw->update([
+                'code' => $request->code,
+                'kode_bull' => $request->kode_bull,
+                'kode_batch' => $request->kode_batch,
+                'bull_name' => trim((string) $request->bull_name) ?: ($request->breed . ' ' . $request->kode_bull),
+                'breed' => $request->breed,
+                'producer' => trim((string) $request->producer) ?: 'BBIB Singosari',
+                'stock' => $stock,
+                'is_active' => $isActive,
+                'notes' => $request->notes,
+            ]);
+        });
 
         return back()->with('success', "Master Straw Pejantan ({$straw->kode_bull}) berhasil diperbarui.");
     }

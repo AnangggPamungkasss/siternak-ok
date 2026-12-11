@@ -18,7 +18,7 @@
     ])->values();
 @endphp
 <div class="stack"
-     x-data="{ openAddModal: false, openEditModal: false, openDetailModal: false, detailBreed: '', detailStraws: [], strawDetails: @js($strawDetails), editStraw: { id: '', breed: '', kode_bull: '', kode_batch: '', bull_name: '', producer: '', stock: 0, is_active: true, notes: '' }, openDetail(breed) { this.detailBreed = breed; this.detailStraws = this.strawDetails.filter(s => s.breed === breed); this.openDetailModal = true; } }"
+     x-data="{ openAddModal: false, openEditModal: false, openDetailModal: false, detailBreed: '', detailStraws: [], strawDetails: @js($strawDetails), editStraw: { id: '', breed: '', kode_bull: '', kode_batch: '', bull_name: '', producer: '', stock: 0, stockToAdd: '', is_active: true, notes: '' }, openDetail(breed) { this.detailBreed = breed; this.detailStraws = this.strawDetails.filter(s => s.breed === breed); this.openDetailModal = true; } }"
      @keydown.escape.window="openAddModal = false; openEditModal = false; openDetailModal = false">
 
     <div class="page-header">
@@ -44,6 +44,10 @@
         </div>
     </div>
 
+    @if($errors->hasAny(['stock', 'stock_to_add']))
+        <div class="alert alert-danger" role="alert">{{ $errors->first('stock') ?: $errors->first('stock_to_add') }}</div>
+    @endif
+
     <div class="card">
         {{-- Tampilan Mobile --}}
         <div class="mobile-list">
@@ -67,7 +71,7 @@
                             </div>
                         </div>
                         <span class="badge {{ (int) $breedStock->total_stock > 0 ? 'badge-success' : 'badge-neutral' }}">
-                            Stok {{ number_format((int) $breedStock->total_stock) }}
+                            Stok tersedia {{ number_format((int) $breedStock->total_stock) }}
                         </span>
                     </div>
                 </div>
@@ -83,7 +87,7 @@
                     <tr>
                         <th class="col-action">Aksi</th>
                         <th>Rumpun</th>
-                        <th>Stok</th>
+                        <th>Stok tersedia</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -155,8 +159,9 @@
                         <label class="form-label">Produsen / Balai IB (Opsional)</label>
                         <input type="text" name="producer" value="BBIB Singosari" placeholder="BBIB Singosari / BIB Lembang" class="form-control">
                     </div>
-                    <div class="sub-box text-xs text-muted">
-                        Setiap straw yang ditambahkan dianggap satu unit unik. Tidak perlu mengisi jumlah stok.
+                    <div>
+                        <label for="straw-initial-stock" class="form-label">Jumlah stok awal <span class="req">*</span></label>
+                        <input id="straw-initial-stock" name="stock" type="number" min="0" step="1" max="4294967295" value="{{ old('stock', 1) }}" required class="form-control">
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -203,8 +208,10 @@
                         <label class="form-label">Produsen / Balai IB</label>
                         <input type="text" name="producer" x-model="editStraw.producer" class="form-control">
                     </div>
-                    <div class="sub-box text-xs text-muted">
-                        Straw ini adalah satu unit unik. Stok berubah otomatis menjadi 0 setelah digunakan pada IB.
+                    <div>
+                        <label for="straw-stock-to-add" class="form-label">Tambah stok</label>
+                        <input id="straw-stock-to-add" name="stock_to_add" x-model="editStraw.stockToAdd" type="number" min="0" step="1" max="4294967295" placeholder="0" class="form-control">
+                        <p class="form-hint" x-text="'Stok saat ini: ' + editStraw.stock + ' unit'"></p>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -214,6 +221,8 @@
             </form>
         </div>
     </div>
+
+    @endif
 
     {{-- Modal Detail Straw Per Rumpun --}}
     <div x-show="openDetailModal" x-cloak class="modal-overlay" role="dialog" aria-modal="true">
@@ -232,6 +241,7 @@
                                 <th>Nama / Kode Bull</th>
                                 <th>Kode Batch</th>
                                 <th>Produsen</th>
+                                <th>Stok</th>
                                 <th>Status</th>
                                 @if($canManageStraws)<th>Aksi</th>@endif
                             </tr>
@@ -245,10 +255,11 @@
                                     </td>
                                     <td class="font-mono" x-text="st.kode_batch || '-' "></td>
                                     <td class="text-muted" x-text="st.producer || 'BBIB Singosari'"></td>
-                                    <td><span class="badge" :class="st.is_active ? 'badge-success' : 'badge-neutral'" x-text="st.is_active ? 'Aktif' : 'Nonaktif'"></span></td>
+                                    <td class="tabular-nums" x-text="st.stock"></td>
+                                    <td><span class="badge" :class="st.stock > 0 && st.is_active ? 'badge-success' : 'badge-neutral'" x-text="st.stock === 0 ? 'Habis' : (st.is_active ? 'Aktif' : 'Nonaktif')"></span></td>
                                     @if($canManageStraws)
                                     <td>
-                                        <button type="button" class="btn btn-secondary btn-sm" @click="editStraw = { id: st.id, breed: st.breed, kode_bull: st.kode_bull, kode_batch: st.kode_batch || '', bull_name: st.bull_name, producer: st.producer || '', stock: st.stock, is_active: st.is_active, notes: st.notes || '' }; openDetailModal = false; openEditModal = true">
+                                        <button type="button" class="btn btn-secondary btn-sm" @click="editStraw = { id: st.id, breed: st.breed, kode_bull: st.kode_bull, kode_batch: st.kode_batch || '', bull_name: st.bull_name, producer: st.producer || '', stock: st.stock, stockToAdd: '', is_active: st.is_active, notes: st.notes || '' }; openDetailModal = false; openEditModal = true">
                                             <i class="fa-solid fa-pen-to-square"></i> Edit
                                         </button>
                                     </td>
@@ -264,7 +275,6 @@
             </div>
         </div>
     </div>
-    @endif
 
 </div>
 @endsection

@@ -67,7 +67,7 @@
 
     @if($selectedCow)
         <div class="card card-pad stack"
-             x-data="{ strawMode: '{{ old('straw_mode', 'master') }}', selectedStrawBreed: '', selectedStrawId: '{{ old('bull_straw_id', '') }}', straws: @js($strawsPayload), init() { const selected = this.straws.find(s => String(s.id) === String(this.selectedStrawId)); if (selected) this.selectedStrawBreed = selected.breed; }, get availableStrawBreeds() { return [...new Set(this.straws.map(s => s.breed))]; }, get availableStraws() { return this.straws.filter(s => s.breed === this.selectedStrawBreed); }, get selectedStrawStock() { return this.availableStraws.length; }, get selectedStrawObj() { return this.straws.find(s => String(s.id) === String(this.selectedStrawId)) || null; } }">
+             x-data="{ strawMode: '{{ old('straw_mode', 'master') }}', selectedStrawBreed: '', selectedStrawId: '{{ old('bull_straw_id', '') }}', straws: @js($strawsPayload), init() { const selected = this.straws.find(s => String(s.id) === String(this.selectedStrawId)); if (selected) this.selectedStrawBreed = selected.breed; }, get availableStrawBreeds() { return [...new Set(this.straws.map(s => s.breed))]; }, get availableStraws() { return this.straws.filter(s => s.breed === this.selectedStrawBreed); }, get selectedStrawStock() { return this.availableStraws.reduce((total, straw) => total + straw.stock, 0); }, get selectedStrawObj() { return this.straws.find(s => String(s.id) === String(this.selectedStrawId)) || null; } }">
             <div class="flex-between" style="border-bottom: 1px solid var(--border); padding-bottom: 14px;">
                 <div>
                     <span class="badge badge-warning"><i class="fa-solid fa-repeat" aria-hidden="true"></i> IB Lanjutan &middot; IB ke-{{ $selectedCow->getNextIbNumber() }}</span>
@@ -137,17 +137,17 @@
                             <select id="create-straw-rumpun" x-model="selectedStrawBreed" @change="selectedStrawId = ''" class="form-select">
                                 <option value="">-- Pilih Rumpun / Lihat Stok --</option>
                                 <template x-for="breed in availableStrawBreeds" :key="breed">
-                                    <option :value="breed" x-text="breed + ' — Stok: ' + straws.filter(s => s.breed === breed).length"></option>
+                                    <option :value="breed" x-text="breed + ' — Stok: ' + straws.filter(s => s.breed === breed).reduce((total, straw) => total + straw.stock, 0)"></option>
                                 </template>
                             </select>
                             <p x-show="selectedStrawBreed" class="form-hint" x-text="'Stok tersedia untuk ' + selectedStrawBreed + ': ' + selectedStrawStock + ' straw'"></p>
                         </div>
                         <div>
                             <label for="create-straw-master" class="form-label">Identitas Pejantan <span class="req">*</span></label>
-                            <select id="create-straw-master" name="bull_straw_id" x-model="selectedStrawId" class="form-select" :disabled="!selectedStrawBreed">
+                            <select id="create-straw-master" name="bull_straw_id" x-model="selectedStrawId" class="form-select" :disabled="strawMode !== 'master'" :required="strawMode === 'master'">
                                 <option value="">-- Pilih Identitas sesuai Rumpun --</option>
                                 <template x-for="st in availableStraws" :key="st.id">
-                                    <option :value="st.id" x-text="st.label"></option>
+                                    <option :value="st.id" x-text="st.label + ' (stok: ' + st.stock + ')'"></option>
                                 </template>
                             </select>
                         </div>
@@ -222,6 +222,18 @@
                 get availableVillages() {
                     const dist = this.availableDistricts.find(d => String(d.id) === String(this.selectedDistrictId));
                     return dist ? dist.villages : [];
+                },
+                init() {
+                    this.selectedStrawBreed = this.selectedStrawObj?.breed || '';
+                },
+                get availableStrawBreeds() {
+                    return [...new Set(this.straws.map(straw => straw.breed))];
+                },
+                get availableStraws() {
+                    return this.straws.filter(straw => straw.breed === this.selectedStrawBreed);
+                },
+                get selectedStrawStock() {
+                    return this.availableStraws.reduce((total, straw) => total + straw.stock, 0);
                 },
                 get selectedStrawObj() {
                     return this.straws.find(s => String(s.id) === String(this.selectedStrawId)) || null;
@@ -432,7 +444,7 @@
                             <select id="create-straw-rumpun" x-model="selectedStrawBreed" @change="selectedStrawId = ''" class="form-select">
                                 <option value="">-- Pilih Rumpun / Lihat Stok --</option>
                                 <template x-for="breed in availableStrawBreeds" :key="breed">
-                                    <option :value="breed" x-text="breed + ' — Stok: ' + straws.filter(s => s.breed === breed).length"></option>
+                                    <option :value="breed" x-text="breed + ' — Stok: ' + straws.filter(s => s.breed === breed).reduce((total, straw) => total + straw.stock, 0)"></option>
                                 </template>
                             </select>
                             <p x-show="selectedStrawBreed" class="form-hint" x-text="'Stok tersedia untuk ' + selectedStrawBreed + ': ' + selectedStrawStock + ' straw'">
@@ -440,10 +452,10 @@
                         </div>
                         <div>
                             <label for="create-straw-master" class="form-label">Identitas Pejantan <span class="req">*</span></label>
-                            <select id="create-straw-master" name="bull_straw_id" x-model="selectedStrawId" class="form-select" :disabled="!selectedStrawBreed">
+                            <select id="create-straw-master" name="bull_straw_id" x-model="selectedStrawId" class="form-select" :disabled="strawMode !== 'master'" :required="strawMode === 'master'">
                                 <option value="">-- Pilih Identitas sesuai Rumpun --</option>
                                 <template x-for="st in availableStraws" :key="st.id">
-                                    <option :value="st.id" x-text="st.label"></option>
+                                    <option :value="st.id" x-text="st.label + ' (stok: ' + st.stock + ')'"></option>
                                 </template>
                             </select>
                         </div>
