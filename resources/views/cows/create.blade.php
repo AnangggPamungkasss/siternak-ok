@@ -162,19 +162,19 @@
 
                     <div x-show="strawMode === 'custom'" x-cloak class="grid-3">
                         <div>
-                            <label class="form-label">Rumpun</label>
-                            <select name="straw_rumpun" class="form-select">
+                            <label class="form-label">Rumpun Pejantan <span class="req">*</span></label>
+                            <select name="straw_rumpun" class="form-select" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
                                 <option value="">-- Pilih Rumpun --</option>
                                 @foreach($breeds as $b)<option value="{{ $b }}">{{ $b }}</option>@endforeach
                             </select>
                         </div>
                         <div>
-                            <label class="form-label">Kode Bull</label>
-                            <input type="text" name="straw_kode_bull" placeholder="Contoh: LIM-8890" class="form-control font-mono">
+                            <label class="form-label">Kode Bull <span class="req">*</span></label>
+                            <input type="text" name="straw_kode_bull" placeholder="Kode asli batang straw (mis: LIM-8890)" class="form-control font-mono" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
                         </div>
                         <div>
-                            <label class="form-label">Kode Batch</label>
-                            <input type="text" name="straw_kode_batch" placeholder="Contoh: B26-014" class="form-control font-mono">
+                            <label class="form-label">Kode Batch <span class="req">*</span></label>
+                            <input type="text" name="straw_kode_batch" placeholder="Contoh: B26-014" class="form-control font-mono" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
                         </div>
                     </div>
                 </div>
@@ -471,19 +471,19 @@
                     <div x-show="strawMode === 'custom'" x-cloak class="stack-sm">
                         <div class="grid-3">
                             <div>
-                                <label class="form-label">Rumpun Pejantan</label>
-                                <select name="straw_rumpun" class="form-select">
+                                <label class="form-label">Rumpun Pejantan <span class="req">*</span></label>
+                                <select name="straw_rumpun" class="form-select" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
                                     <option value="">-- Pilih Rumpun --</option>
                                     @foreach($breeds as $b)<option value="{{ $b }}">{{ $b }}</option>@endforeach
                                 </select>
                             </div>
                             <div>
-                                <label class="form-label">Kode Bull</label>
-                                <input type="text" name="straw_kode_bull" value="{{ old('straw_kode_bull') }}" placeholder="Contoh: LIM-8890" class="form-control font-mono">
+                                <label class="form-label">Kode Bull <span class="req">*</span></label>
+                                <input type="text" name="straw_kode_bull" value="{{ old('straw_kode_bull') }}" placeholder="Kode asli batang straw (mis: LIM-8890)" class="form-control font-mono" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
                             </div>
                             <div>
-                                <label class="form-label">Kode Batch</label>
-                                <input type="text" name="straw_kode_batch" value="{{ old('straw_kode_batch') }}" placeholder="Contoh: B26-014" class="form-control font-mono">
+                                <label class="form-label">Kode Batch <span class="req">*</span></label>
+                                <input type="text" name="straw_kode_batch" value="{{ old('straw_kode_batch') }}" placeholder="Contoh: B26-014" class="form-control font-mono" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
                             </div>
                         </div>
                         <div>

@@ -286,7 +286,8 @@
             <thead>
                 <tr>
                     <th style="width: 28px;">No</th>
-                    <th>NIK &amp; Nama Sapi</th>
+                    <th>NIK / Nama Sapi Indukan</th>
+                    <th style="width: 72px;">Rumpun Betina</th>
                     <th style="width: 82px;">Tgl IB &amp; Umur</th>
                     <th>Identitas Pejantan (Straw)</th>
                     <th>Pemilik &amp; NIK</th>
@@ -311,9 +312,10 @@
                     <tr>
                         <td class="text-center">{{ $index + 1 }}</td>
                         <td>
-                            <span class="fw-bold">{{ $cow?->name ?? '-' }}</span> ({{ $cow?->breed ?? '-' }})
+                            <span class="fw-bold">{{ $cow?->name ?? '-' }}</span>
                             <span class="sub-line mono">{{ $cow?->cow_nik ?? '-' }} &middot; IB ke-{{ $rec->ib_ke ?? 1 }}</span>
                         </td>
+                        <td>{{ $cow?->breed ?? '-' }}</td>
                         <td class="text-center">
                             <span class="fw-bold">{{ $rec->pregnancy_age_label }}</span>
                             <span class="sub-line">{{ $rec->insemination_date ? $rec->insemination_date->format('d/m/Y') : '-' }}</span>

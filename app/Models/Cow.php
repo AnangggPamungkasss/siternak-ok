@@ -97,17 +97,19 @@ class Cow extends Model
 
     /**
      * Menghasilkan nama panggilan sapi otomatis jika petugas mengosongkannya:
-     * Pola: "[Nama Pemilik] 1", "[Nama Pemilik] 2", dst.
+     * Pola 2 digit sesuai Pertemuan ke-3: "[Nama Pemilik] 01", "[Nama Pemilik] 02", dst.
      */
     public static function generateDefaultName(Farmer $farmer): string
     {
         $ownerName = trim($farmer->name) ?: 'Sapi';
         $seq = $farmer->cows()->count() + 1;
-        $candidate = "{$ownerName} {$seq}";
+        $formattedSeq = str_pad((string) $seq, 2, '0', STR_PAD_LEFT);
+        $candidate = "{$ownerName} {$formattedSeq}";
 
-        while ($farmer->cows()->where('name', $candidate)->exists()) {
+        while ($farmer->cows()->whereIn('name', [$candidate, "{$ownerName} {$seq}"])->exists()) {
             $seq++;
-            $candidate = "{$ownerName} {$seq}";
+            $formattedSeq = str_pad((string) $seq, 2, '0', STR_PAD_LEFT);
+            $candidate = "{$ownerName} {$formattedSeq}";
         }
 
         return $candidate;

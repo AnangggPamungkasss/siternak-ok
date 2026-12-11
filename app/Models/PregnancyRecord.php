@@ -442,9 +442,9 @@ class PregnancyRecord extends Model
     public function getStatusDisplayLabelAttribute(): string
     {
         return match ($this->status) {
-            'Pasca IB', 'Estimasi 30 Hari' => 'Pasca IB (Kontrol 90 Hari)',
-            'Bunting (PKB 90 Hari)' => 'Kebuntingan (Kontrol 180 Hari)',
-            'Siap Melahirkan (245 Hari)' => 'Kebuntingan (Kontrol 270 Hari)',
+            'Pasca IB', 'Estimasi 30 Hari' => 'Pasca IB (Bulan ke-3 / 90 Hari)',
+            'Bunting (3 Bulan)', 'Bunting (PKB 90 Hari)' => 'Kebuntingan (Bulan ke-6 / 180 Hari)',
+            'Bunting (6 Bulan)', 'Siap Melahirkan (245 Hari)' => 'Kebuntingan (Bulan ke-9 / 270 Hari)',
             'Fase Melahirkan' => 'Melahirkan dan Pedet',
             'Melahirkan (Selesai)' => 'Melahirkan (Selesai)',
             'Gagal/Keguguran' => 'Tidak Bunting / Gagal (Siap IB Ulang)',
@@ -483,7 +483,7 @@ class PregnancyRecord extends Model
 
             return [
                 'bg' => 'badge-info',
-                'label' => 'Pasca IB (Kontrol 90 Hari: ' . max(0, $daysTo30) . ' hr lagi)',
+                'label' => 'Pasca IB (Bulan ke-3 / 90 Hr: ' . max(0, $daysTo30) . ' hr lagi)',
             ];
         }
 
@@ -499,7 +499,7 @@ class PregnancyRecord extends Model
 
             return [
                 'bg' => 'badge-success',
-                'label' => 'Kebuntingan (Kontrol 180 Hari · ' . $this->pregnancy_age_label . ')',
+                'label' => 'Kebuntingan (Bulan ke-6 / 180 Hr · ' . $this->pregnancy_age_label . ')',
             ];
         }
 
@@ -514,7 +514,7 @@ class PregnancyRecord extends Model
 
             return [
                 'bg' => 'badge-teal',
-                'label' => 'Kebuntingan (Kontrol 270 Hari · ' . $this->pregnancy_age_label . ')',
+                'label' => 'Kebuntingan (Bulan ke-9 / 270 Hr · ' . $this->pregnancy_age_label . ')',
             ];
         }
 

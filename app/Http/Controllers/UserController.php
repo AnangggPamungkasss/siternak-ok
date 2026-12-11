@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 /**
  * Controller Manajemen Pengguna & Role
- * SiTernak-OK (Sistem Pemantauan Kehamilan Sapi)
+ * SiTernak-OK (Sistem Pemantauan Kebuntingan Sapi)
  * Mengelola pendaftaran dan hak akses role Pengguna (Administrasi Provinsi, Admin Kabupaten, Operator, Tamu).
  */
 class UserController extends Controller

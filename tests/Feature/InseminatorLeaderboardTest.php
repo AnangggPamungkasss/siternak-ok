@@ -38,6 +38,8 @@ class InseminatorLeaderboardTest extends TestCase
         $this->assertSame('Kota B', $rows[1]->regency_name);
         $this->assertSame('Kota B', $rows[2]->regency_name);
         $response->assertSee('Kabupaten / Kota')
+            ->assertSee('Rekap Inseminator per Kabupaten / Kota')
+            ->assertDontSee('Cari Nama Inseminator')
             ->assertSee('Kabupaten A')
             ->assertSee('Kota B')
             ->assertSee('80,00%')

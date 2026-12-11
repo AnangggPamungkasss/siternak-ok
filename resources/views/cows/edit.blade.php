@@ -71,17 +71,14 @@
             <div>
                 <label for="edit-cow-status" class="form-label">Status Sapi <span class="req">*</span></label>
                 <select id="edit-cow-status" name="current_status" required class="form-select">
-                    <option value="Tidak Bunting" {{ $cow->current_status == 'Tidak Bunting' ? 'selected' : '' }}>Tidak Bunting</option>
-                    <option value="Pasca IB" {{ $cow->current_status == 'Pasca IB' ? 'selected' : '' }}>Pasca IB</option>
-                    <option value="Bunting (PKB 90 Hari)" {{ $cow->current_status == 'Bunting (PKB 90 Hari)' ? 'selected' : '' }}>Bunting (PKB 90 Hari)</option>
-                    <option value="Siap Melahirkan" {{ $cow->current_status == 'Siap Melahirkan' ? 'selected' : '' }}>Siap Melahirkan (245 Hari)</option>
-                    <option value="Mendekati Melahirkan" {{ $cow->current_status == 'Mendekati Melahirkan' ? 'selected' : '' }}>Mendekati Melahirkan</option>
-                    <option value="Pasca Melahirkan" {{ $cow->current_status == 'Pasca Melahirkan' ? 'selected' : '' }}>Pasca Melahirkan</option>
+                    @if(!in_array($cow->current_status, \App\Models\Cow::EXIT_STATUSES, true))
+                        <option value="{{ $cow->current_status }}" selected>{{ $cow->current_status }} (Otomatis dari Siklus IB)</option>
+                    @endif
                     <option value="Dijual" {{ $cow->current_status == 'Dijual' ? 'selected' : '' }}>Dijual — keluar dari pemantauan</option>
                     <option value="Mati" {{ $cow->current_status == 'Mati' ? 'selected' : '' }}>Mati — keluar dari pemantauan</option>
                     <option value="Dipotong" {{ $cow->current_status == 'Dipotong' ? 'selected' : '' }}>Dipotong — keluar dari pemantauan</option>
                 </select>
-                <p class="form-hint">Status keluar menghentikan pemantauan tanpa menghapus sapi, riwayat IB, atau data klaim.</p>
+                <p class="form-hint">Status reproduksi berjalan otomatis dari Input IB &amp; Konfirmasi 3 Tahap (sapi Pasca Melahirkan tidak dapat dibalikkan manual menjadi Bunting). Di sini hanya tersedia Status Keluar untuk menghentikan pemantauan tanpa menghapus histori.</p>
             </div>
 
             <div class="flex-row" style="justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--border);">

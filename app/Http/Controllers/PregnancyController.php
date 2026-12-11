@@ -303,19 +303,37 @@ class PregnancyController extends Controller
             return back()->with('error', 'Akses ditolak: Input Inseminasi Buatan (IB) hanya dapat dilakukan oleh Inseminator atau Admin Dinas.');
         }
 
-        $request->validate([
+        $strawMode = $request->input('straw_mode', 'master');
+
+        $rules = [
             'cow_id' => 'required|exists:cows,id',
             'insemination_date' => 'required|date|before_or_equal:today',
             'straw_mode' => 'nullable|in:master,custom',
             'bull_straw_id' => 'nullable|exists:bull_straws,id',
-            'semen_code' => 'nullable|string|max:100',
+            'semen_code' => 'nullable|string|max:120',
             'straw_rumpun' => 'nullable|string|max:80',
-            'straw_kode_bull' => 'nullable|string|max:80',
-            'straw_kode_batch' => 'nullable|string|max:80',
+            'straw_kode_bull' => 'nullable|string|max:120',
+            'straw_kode_batch' => 'nullable|string|max:120',
             'straw_producer' => 'nullable|string|max:100',
             'operator_id' => 'nullable|integer|exists:users,id',
             'officer_name' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
+        ];
+
+        // B2: Rumpun Pejantan*, Kode Bull*, & Kode Batch* wajib diisi saat IB Lanjutan
+        if ($strawMode === 'master') {
+            $rules['bull_straw_id'] = 'required_without:semen_code|nullable|exists:bull_straws,id';
+        } else {
+            $rules['straw_rumpun'] = 'required|string|max:80';
+            $rules['straw_kode_bull'] = 'required|string|max:120';
+            $rules['straw_kode_batch'] = 'required|string|max:120';
+        }
+
+        $request->validate($rules, [
+            'bull_straw_id.required_without' => 'Pilih Master Straw Pejantan Provinsi atau gunakan mode Straw Custom.',
+            'straw_rumpun.required' => 'Rumpun Pejantan wajib diisi (*).',
+            'straw_kode_bull.required' => 'Kode Bull wajib diisi (*) sesuai kode pada batang straw.',
+            'straw_kode_batch.required' => 'Kode Batch wajib diisi (*).',
         ]);
 
         return DB::transaction(function () use ($request, $user) {

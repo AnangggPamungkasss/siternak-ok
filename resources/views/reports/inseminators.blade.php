@@ -65,15 +65,7 @@
     </div>
 
     <div class="card card-pad">
-        <form method="GET" action="{{ route('reports.inseminators') }}" class="form-grid-5">
-            <div>
-                <label for="ins-search" class="form-label">Cari Nama Inseminator</label>
-                <div class="input-icon-wrap">
-                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                    <input id="ins-search" type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama inseminator..." class="form-control">
-                </div>
-            </div>
-
+        <form method="GET" action="{{ route('reports.inseminators') }}" class="form-grid-4">
             <div>
                 <label for="ins-regency" class="form-label">Kabupaten / Kota</label>
                 <select id="ins-regency" name="regency_id" class="form-select">
@@ -102,6 +94,59 @@
             </div>
         </form>
     </div>
+
+    {{-- D4: Rekap Jumlah Inseminator Berjenjang per Kabupaten/Kota (Klik kabupaten untuk melihat daftar petugas berkode 01, 02, dst.) --}}
+    @if(!empty($regencySummary) && $regencySummary->count() > 0 && (!auth()->check() || !auth()->user()->isAdminKabupaten()))
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i class="fa-solid fa-map-location-dot text-primary" aria-hidden="true"></i>
+                <span>Rekap Inseminator per Kabupaten / Kota</span>
+            </h2>
+            @if(!empty($regencyId))
+                <a href="{{ route('reports.inseminators', array_filter(['start_date' => $startDate, 'end_date' => $endDate])) }}" class="btn btn-secondary btn-sm">
+                    <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Semua Kabupaten/Kota
+                </a>
+            @else
+                <span class="text-xs text-muted">Klik salah satu Kabupaten/Kota untuk melihat daftar petugas wilayah tersebut</span>
+            @endif
+        </div>
+        <div class="table-wrap">
+            <table class="data-table tabular-nums">
+                <thead>
+                    <tr>
+                        <th>Kabupaten / Kota</th>
+                        <th class="text-center">Jumlah Inseminator</th>
+                        <th class="text-center">Total Pelayanan IB</th>
+                        <th class="text-center">Sapi Bunting</th>
+                        <th class="text-center">Pedet Lahir</th>
+                        <th class="text-center">Rata-rata CR %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($regencySummary as $regRow)
+                        <tr style="{{ (string) $regencyId === (string) $regRow->regency_id ? 'background: var(--primary-soft);' : '' }}">
+                            <td class="fw-bold">
+                                @if($regRow->regency_id)
+                                    <a href="{{ route('reports.inseminators', array_filter(['regency_id' => $regRow->regency_id, 'start_date' => $startDate, 'end_date' => $endDate])) }}" class="text-primary">
+                                        {{ $regRow->regency_name }} &rarr;
+                                    </a>
+                                @else
+                                    {{ $regRow->regency_name }}
+                                @endif
+                            </td>
+                            <td class="text-center fw-bold">{{ number_format($regRow->inseminator_count) }} Petugas</td>
+                            <td class="text-center fw-bold text-info">{{ number_format($regRow->total_ib) }}</td>
+                            <td class="text-center fw-bold text-primary">{{ number_format($regRow->total_bunting) }}</td>
+                            <td class="text-center fw-bold text-teal">{{ number_format($regRow->total_melahirkan) }}</td>
+                            <td class="text-center"><span class="badge badge-success">{{ number_format($regRow->avg_cr, 2, ',', '.') }}%</span></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
 
     <div class="card">
         <div class="card-header">
@@ -162,17 +207,18 @@
                 </thead>
                 <tbody>
                     @forelse($inseminatorRecap as $index => $row)
+                    @php $orderCode = str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT); @endphp
                     <tr class="tabular-nums">
                         <td class="text-center fw-bold">
                             @if($index < 3)
-                                <span class="rank-badge rank-{{ $index + 1 }}">{{ $index + 1 }}</span>
+                                <span class="rank-badge rank-{{ $index + 1 }}">{{ $orderCode }}</span>
                             @else
-                                <span class="text-muted">#{{ $index + 1 }}</span>
+                                <span class="text-muted">{{ $orderCode }}</span>
                             @endif
                         </td>
                         <td>
                             <div class="flex-row">
-                                <span class="badge badge-success"><i class="fa-solid fa-user-doctor" aria-hidden="true"></i></span>
+                                <span class="badge badge-success font-mono">{{ $orderCode }}</span>
                                 <div>
                                     <div class="fw-bold">{{ $row->officer_name }}</div>
                                     <div class="text-xs text-muted">{{ $row->regency_name ?: 'Wilayah tidak diketahui' }}</div>

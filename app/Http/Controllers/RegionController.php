@@ -9,7 +9,7 @@ use App\Models\Village;
 
 /**
  * Controller Hirarki Wilayah Dinas Peternakan
- * SiTernak-OK (Sistem Pemantauan Kehamilan Sapi)
+ * SiTernak-OK (Sistem Pemantauan Kebuntingan Sapi)
  * Mengelola Kabupaten/Kota, Kecamatan, dan Desa/Kelurahan.
  */
 class RegionController extends Controller

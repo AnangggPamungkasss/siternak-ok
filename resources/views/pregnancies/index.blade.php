@@ -206,7 +206,8 @@
                 <thead>
                     <tr>
                         <th class="col-action">Aksi</th>
-                        <th>Sapi Betina &amp; IB ke-</th>
+                        <th>NIK / Nama Sapi Indukan</th>
+                        <th>Rumpun Betina</th>
                         <th>Umur Kebuntingan</th>
                         <th>Identitas Pejantan (Straw)</th>
                         <th>Pemilik &amp; Status NIK</th>
@@ -248,6 +249,9 @@
                                 <div class="fw-bold">{{ $cow->name }}</div>
                                 <span class="font-mono text-xs text-primary tabular-nums">{{ $cow->cow_nik }}</span>
                                 <span class="badge badge-neutral" style="margin-left: 4px;">IB ke-{{ $rec->ib_ke ?? 1 }}</span>
+                            </td>
+                            <td>
+                                <span class="badge badge-neutral">{{ $cow->breed ?? '-' }}</span>
                             </td>
                             <td class="tabular-nums nowrap">
                                 <span class="badge badge-success">{{ $rec->pregnancy_age_label }}</span>

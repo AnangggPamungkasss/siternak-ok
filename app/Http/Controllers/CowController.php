@@ -15,6 +15,7 @@ use App\Models\BullStraw;
 use App\Services\CattleNikGenerator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -207,7 +208,23 @@ class CowController extends Controller
             $rules['farmer_id'] = ['required', 'exists:farmers,id'];
         }
 
-        $request->validate($rules);
+        // B2: Rumpun Pejantan*, Kode Bull*, & Kode Batch* wajib diisi saat input IB
+        if ($request->filled('insemination_date')) {
+            if ($strawMode === 'master') {
+                $rules['bull_straw_id'] = ['required_without:semen_code', 'nullable', 'exists:bull_straws,id'];
+            } else {
+                $rules['straw_rumpun'] = ['required', 'string', 'max:80'];
+                $rules['straw_kode_bull'] = ['required', 'string', 'max:120'];
+                $rules['straw_kode_batch'] = ['required', 'string', 'max:120'];
+            }
+        }
+
+        $request->validate($rules, [
+            'bull_straw_id.required_without' => 'Pilih Master Straw Pejantan Provinsi atau gunakan mode Straw Custom.',
+            'straw_rumpun.required' => 'Rumpun Pejantan wajib diisi (*).',
+            'straw_kode_bull.required' => 'Kode Bull wajib diisi (*) sesuai kode pada batang straw.',
+            'straw_kode_batch.required' => 'Kode Batch wajib diisi (*).',
+        ]);
 
         $village = Village::with('district.regency')->findOrFail($request->village_id);
         $regencyId = $village->district->regency_id ?? null;
@@ -428,9 +445,8 @@ class CowController extends Controller
             return redirect()->route('cows.index')->with('error', 'Akses ditolak. Sapi ini berada di luar wilayah Kabupaten/Kota Anda.');
         }
 
-        $operatorHasLocalScope = $user && $user->isOperator() && !$user->isAdmin()
-            && $cow->regency_id == $user->regency_id;
-        if (!$operatorHasLocalScope) {
+        $operatorCanAssistIb = $user && $user->isOperator() && !$user->isAdmin() && $user->regency_id !== null;
+        if (!$operatorCanAssistIb) {
             $assignmentDenial = $this->denyUnassignedCow($cow, $user);
             if ($assignmentDenial) {
                 return $assignmentDenial;
@@ -482,13 +498,17 @@ class CowController extends Controller
 
         Gate::authorize('update', $cow);
 
+        $allowedStatuses = array_values(array_unique(array_merge([$cow->current_status], Cow::EXIT_STATUSES)));
+
         $request->validate([
             'name' => ['nullable', 'string', 'max:100'],
             'breed' => ['required', 'string', 'max:100'],
             'birth_date' => ['nullable', 'date'],
             'farmer_id' => ['required', 'exists:farmers,id'],
             'village_id' => ['required', 'exists:villages,id'],
-            'current_status' => ['required', 'in:Tidak Bunting,Pasca IB,Bunting,Bunting (PKB 90 Hari),Siap Melahirkan,Siap Melahirkan (245 Hari),Mendekati Melahirkan,Pasca Melahirkan,Dijual,Mati,Dipotong'],
+            'current_status' => ['required', Rule::in($allowedStatuses)],
+        ], [
+            'current_status.in' => 'Status reproduksi sapi mengikuti siklus IB & Konfirmasi 3 Tahap, sehingga tidak dapat dibalikkan secara manual (hanya dapat dipertahankan atau diubah ke Status Keluar: Dijual / Mati / Dipotong).',
         ]);
 
         $village = Village::with('district.regency')->findOrFail($request->village_id);

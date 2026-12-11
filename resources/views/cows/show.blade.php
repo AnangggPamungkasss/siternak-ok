@@ -289,12 +289,21 @@
                 </div>
 
                 <div x-show="strawMode === 'custom'" x-cloak class="stack-xs">
-                    <select name="straw_rumpun" class="form-select">
-                        <option value="">-- Pilih Rumpun Pejantan --</option>
-                        @foreach($breeds ?? [] as $b)<option value="{{ $b }}">{{ $b }}</option>@endforeach
-                    </select>
-                    <input type="text" name="straw_kode_bull" placeholder="Kode Bull (mis: LIM-8890)" class="form-control font-mono">
-                    <input type="text" name="straw_kode_batch" placeholder="Kode Batch (mis: B26-014)" class="form-control font-mono">
+                    <div>
+                        <label class="form-label">Rumpun Pejantan <span class="req">*</span></label>
+                        <select name="straw_rumpun" class="form-select" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
+                            <option value="">-- Pilih Rumpun Pejantan --</option>
+                            @foreach($breeds ?? [] as $b)<option value="{{ $b }}">{{ $b }}</option>@endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label">Kode Bull <span class="req">*</span></label>
+                        <input type="text" name="straw_kode_bull" placeholder="Kode asli batang straw (mis: LIM-8890)" class="form-control font-mono" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
+                    </div>
+                    <div>
+                        <label class="form-label">Kode Batch <span class="req">*</span></label>
+                        <input type="text" name="straw_kode_batch" placeholder="Kode Batch (mis: B26-014)" class="form-control font-mono" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
+                    </div>
                 </div>
 
                 <div>

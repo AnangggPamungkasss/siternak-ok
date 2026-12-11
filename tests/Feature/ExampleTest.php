@@ -302,6 +302,20 @@ class ExampleTest extends TestCase
         $this->actingAs($adminProv)->delete("/cows/{$cow->id}")->assertRedirect("/cows/{$cow->id}");
         $this->assertDatabaseHas('cows', ['id' => $cow->id, 'current_status' => 'Dijual']);
         $this->assertDatabaseHas('pregnancy_records', ['id' => $record->id, 'cow_id' => $cow->id]);
+
+        // Status reproduksi (misal Pasca Melahirkan) tidak boleh dibalikkan manual ke Bunting lewat Edit Sapi
+        $deliveredCow = Cow::where('current_status', 'Pasca Melahirkan')->first();
+        if ($deliveredCow) {
+            $this->actingAs($adminProv)->from("/cows/{$deliveredCow->id}/edit")->put("/cows/{$deliveredCow->id}", [
+                'name' => $deliveredCow->name,
+                'breed' => $deliveredCow->breed,
+                'farmer_id' => $deliveredCow->farmer_id,
+                'village_id' => $deliveredCow->village_id,
+                'current_status' => 'Bunting (PKB 90 Hari)',
+            ])->assertRedirect("/cows/{$deliveredCow->id}/edit")->assertSessionHasErrors('current_status');
+
+            $this->assertSame('Pasca Melahirkan', $deliveredCow->fresh()->current_status);
+        }
     }
 
     public function test_all_updated_blade_views_render_successfully_across_roles(): void
@@ -403,7 +417,7 @@ class ExampleTest extends TestCase
 
         $cow = Cow::where('farmer_id', $farmer->id)->first();
         $this->assertNotNull($cow);
-        $this->assertEquals('Pak Anton Sapi 1', $cow->name);
+        $this->assertEquals('Pak Anton Sapi 01', $cow->name);
 
         $ib1 = $cow->pregnancyRecords()->first();
         $this->assertNotNull($ib1);
@@ -457,6 +471,25 @@ class ExampleTest extends TestCase
         // 4. Filter Tanpa NIK berfungsi pada Daftar Pemilik
         $this->flushSession();
         $this->actingAs($adminKab)->get('/farmers?nik_status=without_nik')->assertStatus(200);
+
+        // 5. B2: Custom straw tanpa Rumpun/Kode Bull/Kode Batch wajib ditolak validasi
+        $this->flushSession();
+        $this->actingAs($inseminator)->from('/cows-create')->post('/cows', [
+            'farmer_mode' => 'existing',
+            'farmer_id' => $farmer->id,
+            'village_id' => $village->id,
+            'breed' => 'Bali',
+            'insemination_date' => Carbon::today()->format('Y-m-d'),
+            'straw_mode' => 'custom',
+            'straw_rumpun' => '',
+            'straw_kode_bull' => '',
+            'straw_kode_batch' => '',
+        ])->assertRedirect('/cows-create')->assertSessionHasErrors(['straw_rumpun', 'straw_kode_bull', 'straw_kode_batch']);
+
+        // 6. D3: Halaman & PDF Kebuntingan memisahkan kolom NIK/Nama Sapi Indukan dengan Rumpun Betina
+        $this->get('/pregnancies')->assertOk()->assertSee('Rumpun Betina');
+        $this->get('/pregnancies/pdf')->assertOk()->assertSee('Rumpun Betina');
+        $this->get('/reports/pdf')->assertOk()->assertSee('Rumpun Betina');
     }
 
     public function test_straw_stock_is_consumed_one_unit_at_a_time_and_can_be_restocked(): void
@@ -504,6 +537,9 @@ class ExampleTest extends TestCase
         $this->assertSame(0, $straw->fresh()->stock);
 
         $ib['straw_mode'] = 'custom';
+        $ib['straw_rumpun'] = 'Simental';
+        $ib['straw_kode_bull'] = 'SIM-CUSTOM-01';
+        $ib['straw_kode_batch'] = 'B26-CUST';
         $this->post(route('cows.store'), $ib + ['custom_farmer_name' => 'Pemilik Straw Custom'])
             ->assertRedirect(route('dashboard'))->assertSessionHasNoErrors();
         $this->assertSame(2, PregnancyRecord::where('bull_straw_id', $straw->id)->count());

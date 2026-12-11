@@ -19,8 +19,7 @@ class CowPolicy
     public function recordInsemination(User $user, Cow $cow): bool
     {
         return $this->update($user, $cow)
-            || ($user->isOperator() && !$user->isAdmin() && $user->regency_id !== null
-                && (int) $user->regency_id === (int) $cow->regency_id);
+            || ($user->isOperator() && !$user->isAdmin() && $user->regency_id !== null);
     }
 
     public function delete(User $user, Cow $cow): bool

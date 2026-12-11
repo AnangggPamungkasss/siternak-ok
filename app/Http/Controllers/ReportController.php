@@ -295,8 +295,31 @@ class ReportController extends Controller
         $avgCr = $totalIbAll > 0 ? round(($totalBuntingAll / $totalIbAll) * 100, 2) : 0;
         $avgCvr = $totalBuntingAll > 0 ? round(($totalMelahirkanAll / $totalBuntingAll) * 100, 2) : 0;
 
+        // D4: Rekap jumlah inseminator per Kabupaten/Kota (berjenjang: klik kabupaten untuk lihat daftar nama berkode 01, 02, dst.)
+        $regencySummary = $inseminatorRecap
+            ->groupBy(fn ($row) => $row->regency_id ? (string) $row->regency_id : 'unknown')
+            ->map(function ($group) {
+                $first = $group->first();
+                $ibSum = (int) $group->sum('total_ib');
+                $buntingSum = (int) $group->sum('total_bunting');
+                $lahirSum = (int) $group->sum('total_melahirkan');
+
+                return (object) [
+                    'regency_id' => $first->regency_id,
+                    'regency_name' => $first->regency_name ?: 'Wilayah tidak diketahui',
+                    'inseminator_count' => $group->count(),
+                    'total_ib' => $ibSum,
+                    'total_bunting' => $buntingSum,
+                    'total_melahirkan' => $lahirSum,
+                    'avg_cr' => $ibSum > 0 ? round(($buntingSum / $ibSum) * 100, 2) : 0,
+                ];
+            })
+            ->sortByDesc('inseminator_count')
+            ->values();
+
         return compact(
             'inseminatorRecap',
+            'regencySummary',
             'totalIbAll',
             'totalBuntingAll',
             'totalMelahirkanAll',

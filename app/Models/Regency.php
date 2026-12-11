@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Model Regency (Kabupaten / Kota)
- * SiTernak-OK (Sistem Pemantauan Kehamilan Sapi)
+ * SiTernak-OK (Sistem Pemantauan Kebuntingan Sapi)
  */
 class Regency extends Model
 {
