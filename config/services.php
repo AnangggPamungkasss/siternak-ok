@@ -35,13 +35,16 @@ return [
         ],
     ],
 
-    // Disiapkan untuk integrasi lanjutan. Tidak mengirim pesan selama enabled=false.
+    // Gatewa API untuk pengingat tahap kebuntingan.
     'whatsapp' => [
         'enabled' => (bool) env('WHATSAPP_NOTIFICATIONS_ENABLED', false),
         'provider' => env('WHATSAPP_PROVIDER'),
         'endpoint' => env('WHATSAPP_API_ENDPOINT'),
         'token' => env('WHATSAPP_API_TOKEN'),
-        'sender' => env('WHATSAPP_SENDER_ID'),
+        'webhook_token' => env('GATEWA_WEBHOOK_TOKEN'),
+        'gowa_endpoint' => env('GOWA_ENDPOINT'),
+        'gowa_device' => env('GOWA_DEVICE'),
+        'gowa_token' => env('GOWA_TOKEN'),
     ],
 
 ];

@@ -32,6 +32,11 @@ class NotificationController extends Controller
         $isPureOperator = $user && $user->isOperator() && !$user->isAdmin();
         $isAdminKabupaten = $user && $user->isAdminKabupaten();
 
+        $recordId = $request->integer('record');
+        if ($recordId && !$user) {
+            return redirect()->guest(route('login'));
+        }
+
         $search      = $request->query('search');
         $stage       = $request->query('stage'); // '1', '2', '3'
         $regencyId   = $request->query('regency_id');
@@ -57,6 +62,10 @@ class NotificationController extends Controller
             $baseQuery->whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id));
         } elseif ($regencyId) {
             $baseQuery->whereHas('cow', fn($q) => $q->where('regency_id', $regencyId));
+        }
+
+        if ($recordId) {
+            $baseQuery->whereKey($recordId);
         }
 
         if ($officerName && !$isPureOperator) {
@@ -220,7 +229,7 @@ class NotificationController extends Controller
 
             $notificationEventId = null;
             if ($isDue && $rec->operator_id) {
-                app(PregnancyStageNotificationOutbox::class)->queueBrowser($rec);
+                app(PregnancyStageNotificationOutbox::class)->queueReminders($rec);
 
                 if ((int) $rec->operator_id === (int) $user->id) {
                     $notificationEventId = DB::table('pregnancy_notification_deliveries')

@@ -2,6 +2,41 @@
 
 Rancangan ini mengikuti perjalanan satu sapi betina dari pendataan peternak, inseminasi buatan (IB), dan pemantauan kebuntingan hingga kelahiran pedet. Satu peternak bisa memiliki banyak sapi. Setiap sapi memakai satu identitas ternak sepanjang hidupnya, termasuk saat berpindah pemilik.
 
+## Master Peternak — sapi, IB, dan keturunan
+
+Buka satu peternak untuk melihat daftar sapi dan riwayatnya. Tiap sapi menampilkan **status keberadaan** dan **status IB/kebuntingan** secara terpisah. Sapi serta pedet yang sudah dijual tetap tampil di riwayat dengan penanda **Dijual**.
+
+| Contoh | Ringkasan di daftar sapi | Aksi berikutnya |
+|---|---|---|
+| **Sapi A** | Masih dipelihara · Belum pernah IB | Catat IB ke-1 pada profil sapi ini. |
+| **Sapi B** | IB ke-1 tercatat · hasil menunggu pemeriksaan, gagal, atau bunting terkonfirmasi | Buka riwayat IB ke-1 untuk melihat hasil dan kelanjutan pemantauan. |
+
+```mermaid
+flowchart TD
+    P["Master Peternak"] --> A["Sapi A · Belum pernah IB"]
+    P --> B["Sapi B · IB ke-1 tercatat"]
+    A --> A1["Catat IB ke-1 pada NIK sapi yang sama"]
+    B --> H{"Hasil pemeriksaan IB ke-1"}
+    H -->|Belum diperiksa| W["Menunggu hasil pemeriksaan"]
+    H -->|Gagal atau tidak bunting| F["Simpan hasil dan catat IB berikutnya jika sapi siap"]
+    H -->|Bunting terkonfirmasi| S{"Keberadaan induk"}
+    S -->|Dijual| J["Catat penjualan induk dan simpan riwayat IB"]
+    S -->|Masih dipelihara| M["Pantau hingga jadwal kelahiran"]
+    M --> K{"Hasil konfirmasi kelahiran"}
+    K -->|Belum ada laporan| C["Tetap menunggu konfirmasi"]
+    K -->|Kelahiran dikonfirmasi| D["Buat data pedet dari IB yang menghasilkan kelahiran"]
+    K -->|Kelahiran gagal| G["Catat hasil dan tutup pemantauan"]
+    D --> E{"Keberadaan pedet"}
+    E -->|Masih dipelihara| N["Tampilkan status pedet dan silsilah"]
+    E -->|Dijual| R["Catat penjualan pedet dan pertahankan silsilah"]
+```
+
+**Detail pedet.** Tampilkan NIK pedet, tanggal lahir aktual, jenis kelamin, kondisi, dan status keberadaan. Silsilah dimulai dari **induk** (nama dan NIK sapi), **IB yang menghasilkan kelahiran** (nomor dan tanggal IB), serta **identitas pejantan** (kode bull dan kode batch straw yang tercatat). Jika data pejantan kosong, tampilkan **Belum tercatat**.
+
+**Penjualan.** Tanggal dan status penjualan induk dicatat pada data induk. Penjualan pedet dicatat pada data pedet. Jika induk dijual saat bunting dan kelahiran belum diketahui, riwayat IB tetap memuat hasil pemeriksaan terakhir dan status kelahiran ditampilkan sebagai **Belum diketahui**. Kelanjutan pemantauan mengikuti cakupan pemilik baru sebagaimana dirinci pada bagian status sapi.
+
+**Kondisi aplikasi saat ini.** Hubungan peternak–sapi, riwayat IB, penanda sapi keluar, dan hubungan pedet dengan induk serta rekam IB sudah tersedia. Tampilan terpadu dari Master Peternak, aksi IB pertama pada sapi terdaftar, dan status penjualan pedet masih perlu dikembangkan.
+
 ## Alur utama
 
 ```mermaid

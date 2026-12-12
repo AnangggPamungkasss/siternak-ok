@@ -54,6 +54,16 @@ class User extends Authenticatable
         ];
     }
 
+    public static function normalizeWhatsappPhone(?string $phone): ?string
+    {
+        $digits = preg_replace('/[\s().+-]/', '', $phone ?? '');
+        if (str_starts_with($digits, '08')) {
+            $digits = '62' . substr($digits, 1);
+        }
+
+        return preg_match('/^628[0-9]{7,12}$/D', $digits) ? $digits : null;
+    }
+
     public function regency()
     {
         return $this->belongsTo(Regency::class);

@@ -107,8 +107,14 @@ class UserController extends Controller
         }
 
         DB::transaction(function () use ($targetUser, $data, $request, $regencyId) {
-            $targetUser->update($data);
-            $targetUser->syncRoles([$this->spatieRole($request->role, $regencyId)]);
+            $locked = User::query()->lockForUpdate()->findOrFail($targetUser->id);
+            $role = $this->spatieRole($request->role, $regencyId);
+            if ($role !== 'inseminator' || User::normalizeWhatsappPhone($locked->phone) !== User::normalizeWhatsappPhone($data['phone'])) {
+                $data['whatsapp_notifications_enabled'] = false;
+                $data['whatsapp_opt_in_at'] = null;
+            }
+            $locked->update($data);
+            $locked->syncRoles([$role]);
         });
         return back()->with('success', 'Data pengguna berhasil diperbarui.');
     }

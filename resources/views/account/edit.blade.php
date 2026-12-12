@@ -51,5 +51,32 @@
             </div>
         </form>
     </div>
+
+    @if($user->isOperator())
+        <section class="card card-pad stack-sm" aria-labelledby="account-whatsapp-title">
+            <h2 id="account-whatsapp-title" class="card-title">Pengingat WhatsApp</h2>
+            @unless(config('services.whatsapp.enabled') && config('services.whatsapp.provider') === 'gatewa')
+                <p class="text-sm text-muted">Pengiriman masih menunggu aktivasi Gatewa oleh pengelola.</p>
+            @endunless
+            <form action="{{ route('account.whatsapp.update') }}" method="POST" class="stack-sm">
+                @csrf @method('PUT')
+                <div>
+                    <label for="account-whatsapp-phone" class="form-label">Nomor WhatsApp</label>
+                    <input id="account-whatsapp-phone" name="phone" type="tel" autocomplete="tel" maxlength="32"
+                           value="{{ $errors->whatsapp->any() ? old('phone') : $user->phone }}" class="form-control"
+                           @if($errors->whatsapp->has('phone')) aria-invalid="true" aria-describedby="account-whatsapp-phone-error" @endif>
+                    @error('phone', 'whatsapp')
+                        <p id="account-whatsapp-phone-error" class="text-danger text-sm" role="alert">{{ $message }}</p>
+                    @enderror
+                </div>
+                <input type="hidden" name="enabled" value="0">
+                <label class="flex-row gap-2">
+                    <input type="checkbox" name="enabled" value="1" @checked($errors->whatsapp->any() ? old('enabled') : $user->whatsapp_notifications_enabled)>
+                    <span>Saya setuju menerima pengingat jadwal kebuntingan melalui WhatsApp.</span>
+                </label>
+                <button type="submit" class="btn btn-primary">Simpan Pengaturan WhatsApp</button>
+            </form>
+        </section>
+    @endif
 </div>
 @endsection

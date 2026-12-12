@@ -35,6 +35,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::middleware('auth')->group(function () {
     Route::get('/account', [AccountController::class, 'edit'])->name('account.edit');
     Route::put('/account', [AccountController::class, 'update'])->name('account.update');
+    Route::put('/account/whatsapp', [AccountController::class, 'updateWhatsapp'])->name('account.whatsapp.update');
 });
 
 // Public Read-Only Access Routes

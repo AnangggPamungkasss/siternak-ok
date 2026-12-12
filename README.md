@@ -122,6 +122,21 @@ Seluruh laporan PDF (format resmi ber-Kop Dinas Peternakan & Perkebunan Provinsi
 
 ---
 
+### Pengingat WhatsApp melalui Gatewa
+
+Untuk REST GOWA langsung, isi `WHATSAPP_PROVIDER=gowa`, `GOWA_ENDPOINT=https://api.gatewa.my.id`, `GOWA_DEVICE` sesuai nama instance dan `GOWA_TOKEN` dengan kredensial Basic `username:password` atau nilai token Bearer tanpa awalan. Jalankan `php artisan ternak:send-whatsapp --check=628xxxxxxxxxx` untuk memanggil `/user/check` tanpa mengirim pesan. Pengiriman memakai `/send/message` dan header `X-Device-Id`. Jika konfirmasi tidak diterima, periksa status di Gatewa sebelum mengirim ulang. Aktifkan `WHATSAPP_NOTIFICATIONS_ENABLED=true` hanya setelah pengujian berhasil.
+
+Untuk integrasi melalui server perantara, gunakan konfigurasi Gatewa berikut.
+
+Pengingat tahap 90, 180, dan 270 hari memakai antrean yang sama dengan notifikasi peramban. Inseminator mengaktifkan pengingat dan mengisi nomor WhatsApp dari menu **Kelola Akun**. Tautan pada pesan membuka rekam IB yang bersangkutan setelah petugas masuk.
+
+| Lokasi | Pengaturan |
+|---|---|
+| Gatewa | Jalankan migrasi dan isi `SITERNAK_NOTIFICATION_TOKEN` serta `SITERNAK_WHATSAPP_DEVICE` dengan ID perangkat GOWA yang telah terhubung. |
+| SiTernak | Isi `WHATSAPP_PROVIDER=gatewa`, `WHATSAPP_API_ENDPOINT` dengan URL lengkap `POST /api/integrations/siternak/messages`, dan `WHATSAPP_API_TOKEN` dengan nilai token yang sama. Aktifkan `WHATSAPP_NOTIFICATIONS_ENABLED=true` setelah konfigurasi siap. |
+
+Laravel Scheduler menjalankan `ternak:send-whatsapp` setiap hari pukul 08.00 WITA. Jalankan migrasi `2026_12_12_010000_create_whatsapp_daily_limits_table.php` sebelum mengaktifkan pengiriman. Setiap nomor mendapat maksimal satu percobaan otomatis per hari kalender WITA, termasuk jika terjadi timeout. Pengingat lain menunggu hari berikutnya dan diperiksa kembali kelayakannya. Untuk menguji satu nomor tanpa mengirim antrean, gunakan `php artisan ternak:send-whatsapp --test=628xxxxxxxxxx`. Setiap pemanggilan `--test` mengirim satu pesan uji tanpa batas harian, termasuk saat pengiriman otomatis dinonaktifkan. Pengujian tidak mengurangi kuota pengingat otomatis. Tiap tahap mempunyai satu identitas pengiriman per petugas. Status `sent` berarti Gatewa sudah menerima konfirmasi sukses dari GOWA. Jika hasil pengiriman tidak bisa dipastikan, antrean menandai `unknown` agar pesan tidak terkirim ulang dengan identitas baru.
+
 ## 🔒 Privasi & Keamanan Data
 
 - **Sensor NIK Publik:** Pada mode publik (tanpa login), NIK KTP peternak otomatis disensor menjadi format `750201******0001` baik di tampilan web maupun di ekspor PDF/Excel.
@@ -308,3 +323,12 @@ Cakupan pengujian (`tests/Feature/ExampleTest.php`):
 ---
 
 *Dikembangkan untuk **Dinas Peternakan dan Perkebunan Provinsi Gorontalo** — SiTernak-OK.*
+
+### Webhook masuk Gatewa
+
+1. Pada server SiTernak, isi `APP_URL` dengan alamat HTTPS publik SiTernak. Isi `GATEWA_WEBHOOK_TOKEN` dengan token acak khusus, terpisah dari `WHATSAPP_API_TOKEN`. Untuk membuat token, jalankan `php -r "echo bin2hex(random_bytes(32));"`.
+2. Jalankan `php artisan migrate --path=database/migrations/2026_12_12_000000_create_gatewa_events_table.php`. Bila konfigurasi di-cache, perbarui dengan `php artisan config:cache`.
+3. Jalankan `php artisan gatewa:webhook-url`. Salin seluruh URL termasuk `?token=...` ke kolom Webhook URL pada perangkat Gatewa. Batasi akses ke log yang memuat URL dan isi pesan.
+4. Kirim WhatsApp dari nomor lain ke perangkat tersebut. Periksa respons HTTP 200 dan baris terbaru di tabel `gatewa_events`. Kolom `payload` menyimpan JSON termasuk `datetime_wib` jika tersedia.
+
+Endpoint `POST /api/webhooks/gatewa` menerima JSON untuk `messages.upsert`, `message`, `message.sent`, `message.failed`, dan `message.ack`. Status hanya tercatat jika diteruskan oleh Gatewa. Setiap tingkat ACK disimpan sekali per perangkat, JID, dan ID pesan. Pesan dari perangkat sendiri diabaikan. Penerimaan webhook tetap aktif ketika pengingat keluar dinonaktifkan.

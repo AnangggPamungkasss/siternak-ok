@@ -67,11 +67,11 @@ class OperatorSessionCron extends Command
 
         // 3. Jalankan pengecekan milestone kebuntingan 3 tahap (Hari 90, 180, 270) & auto-lanjut 7 hari
         $today = Carbon::today();
-        $dueRecords = PregnancyRecord::with('cow')->dueForReminder($today)->get();
+        $dueRecords = PregnancyRecord::with(['cow', 'operator.roles'])->dueForReminder($today)->get();
         $reminderReadyCount = $dueRecords->count();
         $outbox = app(PregnancyStageNotificationOutbox::class);
         foreach ($dueRecords as $record) {
-            $outbox->queueBrowser($record);
+            $outbox->queueReminders($record);
         }
 
         $activeRecords = PregnancyRecord::with('cow')
