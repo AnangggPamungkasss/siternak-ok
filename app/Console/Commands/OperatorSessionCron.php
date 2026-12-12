@@ -65,15 +65,8 @@ class OperatorSessionCron extends Command
             }
         }
 
-        // 3. Jalankan pengecekan milestone kebuntingan 3 tahap (Hari 90, 180, 270) & auto-lanjut 7 hari
+        // 3. Jalankan auto-lanjut 7 hari terlebih dahulu agar notifikasi selalu memakai tahap terbaru
         $today = Carbon::today();
-        $dueRecords = PregnancyRecord::with(['cow', 'operator.roles'])->dueForReminder($today)->get();
-        $reminderReadyCount = $dueRecords->count();
-        $outbox = app(PregnancyStageNotificationOutbox::class);
-        foreach ($dueRecords as $record) {
-            $outbox->queueReminders($record);
-        }
-
         $activeRecords = PregnancyRecord::with('cow')
             ->whereNotIn('status', ['Melahirkan (Selesai)', 'Gagal/Keguguran'])
             ->get();
@@ -84,6 +77,14 @@ class OperatorSessionCron extends Command
             if ($record->checkAndAutoAdvance()) {
                 $autoAdvancedCount++;
             }
+        }
+
+        // 4. Siapkan antrean notifikasi untuk sapi yang masuk jendela kontrol 3 tahap (Hari 90, 180, 270)
+        $dueRecords = PregnancyRecord::with(['cow', 'operator.roles'])->dueForReminder($today)->get();
+        $reminderReadyCount = $dueRecords->count();
+        $outbox = app(PregnancyStageNotificationOutbox::class);
+        foreach ($dueRecords as $record) {
+            $outbox->queueReminders($record);
         }
 
         $this->info(

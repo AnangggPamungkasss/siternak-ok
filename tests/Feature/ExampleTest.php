@@ -412,13 +412,14 @@ class ExampleTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $publicRoutes = [
-            '/', '/login', '/dashboard', '/confirmations', '/cows', '/pregnancies',
+            '/', '/login', '/dashboard', '/cows', '/pregnancies',
             '/pregnancies/pdf', '/calves', '/calves/pdf', '/farmers', '/reports', '/reports/pdf',
             '/inseminators', '/inseminators/pdf',
         ];
         foreach ($publicRoutes as $uri) {
             $this->get($uri)->assertStatus(200);
         }
+        $this->get('/confirmations')->assertRedirect('/login');
 
         // Verifikasi ekspor Excel (.xlsx) valid untuk Rekap & Data Kebuntingan
         $this->get('/reports/excel')
@@ -447,6 +448,7 @@ class ExampleTest extends TestCase
         $operator = User::role('inseminator')->first();
         $this->assertNotNull($operator);
         $this->actingAs($operator)->get('/dashboard')->assertStatus(200);
+        $this->actingAs($operator)->get('/confirmations')->assertStatus(200);
         $this->actingAs($operator)->get('/cows-create')->assertStatus(200);
         $this->actingAs($operator)->get('/pregnancies')->assertStatus(200);
         $this->actingAs($operator)->get('/straws')->assertStatus(200);

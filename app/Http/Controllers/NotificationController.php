@@ -42,6 +42,19 @@ class NotificationController extends Controller
         $regencyId   = $request->query('regency_id');
         $officerName = $request->query('officer_name');
         $today = Carbon::today();
+        $graceCutoff = $today->copy()->subDays(7)->toDateString();
+
+        // Sinkronkan sapi yang sudah melewati masa tenggang 7 hari agar tidak tertinggal jika scheduler belum jalan
+        PregnancyRecord::with('cow')
+            ->whereNotIn('status', ['Melahirkan (Selesai)', 'Gagal/Keguguran', 'Fase Melahirkan'])
+            ->whereHas('cow', fn($q) => $q->whereNotIn('current_status', Cow::EXIT_STATUSES))
+            ->where(function ($q) use ($graceCutoff) {
+                $q->where(fn($s) => $s->whereIn('status', ['Pasca IB', 'Estimasi 30 Hari'])->whereDate('day90_date', '<=', $graceCutoff))
+                    ->orWhere(fn($s) => $s->where('status', 'Bunting (PKB 90 Hari)')->whereDate('day180_date', '<=', $graceCutoff))
+                    ->orWhere(fn($s) => $s->where('status', 'Siap Melahirkan (245 Hari)')->whereDate('day270_date', '<=', $graceCutoff));
+            })
+            ->get()
+            ->each->checkAndAutoAdvance();
 
         if ($isAdminKabupaten) {
             $regencyId = $user->regency_id;

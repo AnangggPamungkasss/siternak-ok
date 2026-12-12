@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
@@ -15,17 +16,22 @@ return new class extends Migration
                 DB::table('pregnancy_records')
                     ->where('id', $record->id)
                     ->update([
-                        'estimated_birth_date' => 
-                            \Illuminate\Support\Carbon::parse($record->day270_date)->addDay()->toDateString(),
+                        'estimated_birth_date' => Carbon::parse($record->day270_date)->addDay()->toDateString(),
                     ]);
             });
 
-        DB::statement(<<<'SQL'
-            UPDATE pregnancy_records
-            SET estimated_birth_date = DATE_ADD(insemination_date, INTERVAL 271 DAY)
-            WHERE day270_date IS NULL
-              AND insemination_date IS NOT NULL
-        SQL);
+        DB::table('pregnancy_records')
+            ->whereNull('day270_date')
+            ->whereNotNull('insemination_date')
+            ->orderBy('id')
+            ->get(['id', 'insemination_date'])
+            ->each(function ($record): void {
+                DB::table('pregnancy_records')
+                    ->where('id', $record->id)
+                    ->update([
+                        'estimated_birth_date' => Carbon::parse($record->insemination_date)->addDays(271)->toDateString(),
+                    ]);
+            });
     }
 
     public function down(): void

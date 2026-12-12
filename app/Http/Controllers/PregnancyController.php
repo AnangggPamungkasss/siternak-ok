@@ -423,7 +423,7 @@ class PregnancyController extends Controller
         }
 
         $request->validate([
-            'action' => 'required|in:confirm_yes,confirm_no,birth_yes,birth_no,direct_update',
+            'action' => 'required|in:confirm_yes,confirm_no,birth_yes,birth_no',
             'actual_birth_date' => ['required_if:action,birth_yes', 'nullable', 'date', 'before_or_equal:today',
                 'after_or_equal:' . $record->insemination_date->toDateString()],
             'calf_name' => 'nullable|string|max:100',
@@ -499,6 +499,10 @@ class PregnancyController extends Controller
 
         // 2. KONFIRMASI TIDAK / GAGAL (Keluar dari hitungan kebuntingan aktif & siap masuk IB ke-2)
         if ($request->action === 'confirm_no' || $request->action === 'birth_no') {
+            if (in_array($record->status, ['Melahirkan (Selesai)', 'Gagal/Keguguran'], true)) {
+                return back()->with('error', 'Rekam kebuntingan yang sudah final (Melahirkan / Gagal) tidak dapat diubah kembali.');
+            }
+
             $oldNotes = $record->notes ?? '';
             $newNotes = $request->notes
                 ? trim($oldNotes . "\n[Konfirmasi TIDAK/Gagal oleh {$user->name}]: " . $request->notes)
@@ -579,7 +583,7 @@ class PregnancyController extends Controller
 
         return back()->with(
             'success',
-            'Sinkronisasi otomatis 3 tahap kebuntingan & batas 3 hari selesai dijalankan. ' .
+            'Sinkronisasi otomatis 3 tahap kebuntingan & batas tenggang 7 hari selesai dijalankan. ' .
             $output . ($sessionCronOutput ? ' | ' . $sessionCronOutput : '')
         );
     }

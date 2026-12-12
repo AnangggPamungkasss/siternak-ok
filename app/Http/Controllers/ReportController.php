@@ -190,6 +190,7 @@ class ReportController extends Controller
         $rows[] = [
             '',
             'TOTAL / RATA-RATA KESELURUHAN',
+            '',
             (int) $leaderboard['totalIbAll'],
             (int) $leaderboard['totalBuntingAll'],
             (int) $leaderboard['totalMelahirkanAll'],

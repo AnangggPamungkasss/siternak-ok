@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use App\Models\BullStraw;
 use App\Models\Cow;
+use App\Models\PregnancyRecord;
 
 /**
  * Controller Master Data Identitas Pejantan (Straw) IB
@@ -184,6 +185,13 @@ class BullStrawController extends Controller
 
         $straw = BullStraw::findOrFail($id);
         $code = $straw->effective_kode_bull;
+
+        if (PregnancyRecord::where('bull_straw_id', $straw->id)->exists()) {
+            $straw->update(['is_active' => false]);
+
+            return back()->with('info', "Master Straw {$code} sudah dipakai pada riwayat IB, sehingga dinonaktifkan (diarsipkan) alih-alih dihapus permanen.");
+        }
+
         $straw->delete();
 
         return back()->with('success', "Master Straw Pejantan {$code} berhasil dihapus.");
