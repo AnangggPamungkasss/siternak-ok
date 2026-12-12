@@ -64,6 +64,19 @@ class PregnancyRecord extends Model
         'is_auto_advanced' => 'boolean',
     ];
 
+    public function getEstimatedBirthDateAttribute($value): ?Carbon
+    {
+        if ($this->day270_date) {
+            return $this->day270_date->copy()->addDay();
+        }
+
+        if ($this->insemination_date) {
+            return $this->insemination_date->copy()->addDays(271);
+        }
+
+        return $value ? Carbon::parse($value) : null;
+    }
+
     /*
     |--------------------------------------------------------------------------
     | RELATIONSHIPS

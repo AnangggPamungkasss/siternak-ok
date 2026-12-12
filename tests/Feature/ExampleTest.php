@@ -105,7 +105,15 @@ class ExampleTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->get('/confirmations')
+        $this->get('/confirmations')->assertRedirect('/login');
+
+        $this->get('/dashboard')
+            ->assertOk()
+            ->assertDontSee('Konfirmasi 3 Tahap')
+            ->assertDontSee('Buka Menu Konfirmasi');
+
+        $operator = User::role('inseminator')->firstOrFail();
+        $this->actingAs($operator)->get('/confirmations')
             ->assertOk()
             ->assertSee('Pasca IB')
             ->assertSee('Kebuntingan')

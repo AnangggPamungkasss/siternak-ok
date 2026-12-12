@@ -222,7 +222,7 @@ class BoalemoInseminationSeeder extends Seeder
                 'day30_date'            => (clone $ibDate)->addDays(30)->format('Y-m-d'),
                 'day90_date'            => (clone $ibDate)->addDays(90)->format('Y-m-d'),
                 'day245_date'           => (clone $ibDate)->addDays(245)->format('Y-m-d'),
-                'estimated_birth_date'  => (clone $ibDate)->addDays(283)->format('Y-m-d'),
+                'estimated_birth_date'  => (clone $ibDate)->addDays(271)->format('Y-m-d'),
                 'birth_window_end_date' => (clone $ibDate)->addDays(333)->format('Y-m-d'),
                 'status'                => $status,
                 'notes'                 => 'Pelayanan Inseminasi Buatan (IB) Ke-1 - Boalemo (' . $row['rumpun_bull'] . ')',

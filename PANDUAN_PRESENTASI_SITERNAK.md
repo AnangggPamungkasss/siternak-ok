@@ -36,7 +36,7 @@ Bagian ini khusus dibuat supaya **siapa pun yang mengoding atau menganalisis kod
 | **Straw / Identitas Pejantan** | **Sedotan kecil berisi bibit sperma beku** dari sapi jantan unggul (misal Limosin/Simental/Bali). Tiap straw punya **3 identitas**: **Rumpun/Ras** (`breed`/`straw_rumpun`), **Kode Bull** (kode pejantan), dan **Kode Batch** (kode produksi). Bisa pilih dari master atau ketik manual (*custom*). | Tabel `bull_straws` + kolom `straw_*` di `pregnancy_records` |
 | **Bunting** | **Hamil**. Lama hamil sapi normalnya sekitar **9 bulan (± 270–283 hari)** sejak tanggal suntik IB. | `pregnancy_records.status` |
 | **PKB (Pemeriksaan Kebuntingan)** | **Cek kehamilan pasti** oleh petugas lapangan di sekitar umur **90 hari (3 bulan)** pasca IB untuk memastikan sapinya benar-benar bunting atau kosong. | Tahap 2 (`day90_date`) |
-| **HPL** | **Hari Perkiraan Lahir** sapi (± 280 hari dari tanggal IB). | `pregnancy_records.estimated_birth_date` |
+| **HPL** | **Hari Perkiraan Lahir** sapi (hari ke-270 ditambah 1 hari / ± 271 hari dari tanggal IB). | `pregnancy_records.estimated_birth_date` |
 | **Pedet** | **Anak sapi** yang baru lahir. Kalau pedetnya **Betina**, nanti bisa diklik **"Tarik ke Sapi Siap IB"** agar otomatis masuk tabel `cows` sebagai calon indukan baru! | Tabel `calves` |
 | **CR (Conception Rate %)** | **Persentase keberhasilan bunting**: `(Jumlah Bunting Terkonfirmasi ÷ Total Suntik IB) × 100%`. Makin tinggi CR%, makin jago inseminatornya. | Dihitung di `ReportController` |
 | **CvR (Calving Rate %)** | **Persentase keberhasilan melahirkan**: `(Jumlah Melahirkan ÷ Jumlah Bunting Terkonfirmasi) × 100%`. | Dihitung di `ReportController` |
@@ -56,7 +56,7 @@ Bayangkan ada warga bernama **Pak Ahmad** yang punya sapi betina bernama **Si Mu
         • day30_date            = Tanggal IB + 30 hari   (Tahap 1: Cek Awal)
         • day90_date            = Tanggal IB + 90 hari   (Tahap 2: Cek Hamil / PKB)
         • day270_date           = Tanggal IB + 270 hari  (Tahap 3: Masuk Bulan ke-9)
-        • estimated_birth_date  = Tanggal IB + 280 hari  (HPL / Perkiraan Lahir)
+        • estimated_birth_date  = Tanggal IB + 271 hari  (Tahap 270 Hari + 1 Hari)
         • birth_window_end_date = Tanggal IB + 330 hari  (Batas akhir jendela lahir)
   └─► Jika petugas input TANGGAL MUNDUR (backdate, misal IB dilakukan 4 bulan lalu):
         `checkAndAutoAdvance()` langsung jalan & otomatis meloncatkan status ke tahap yang sesuai umurnya!

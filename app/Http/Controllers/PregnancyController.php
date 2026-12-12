@@ -378,7 +378,7 @@ class PregnancyController extends Controller
                 'day180_date' => $ibDate->copy()->addDays(180)->format('Y-m-d'),
                 'day245_date' => $ibDate->copy()->addDays(245)->format('Y-m-d'),
                 'day270_date' => $ibDate->copy()->addDays(270)->format('Y-m-d'),
-                'estimated_birth_date' => $ibDate->copy()->addDays(280)->format('Y-m-d'),
+                'estimated_birth_date' => $ibDate->copy()->addDays(271)->format('Y-m-d'),
                 'birth_window_end_date' => $ibDate->copy()->addDays(330)->format('Y-m-d'),
                 'status' => 'Pasca IB',
                 'officer_name' => $officerName,

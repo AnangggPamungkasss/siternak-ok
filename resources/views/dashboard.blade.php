@@ -99,7 +99,7 @@
         </section>
     @endif
 
-    @if(isset($confirmationReminders) && $confirmationReminders->count() > 0)
+    @if(auth()->check() && auth()->user()->canOperate() && isset($confirmationReminders) && $confirmationReminders->count() > 0)
     <section id="reminder-section" class="alert alert-warning">
         <div class="alert-body">
             <i class="fa-solid fa-bell" style="margin-top: 2px; font-size: 16px;" aria-hidden="true"></i>
@@ -399,7 +399,7 @@
                         <span class="text-muted" style="display:block;">{{ $rec->officer_name ?? '-' }}</span>
                     </div>
                     <div>
-                        <span class="text-muted" style="display:block;">Estimasi HPL (283 Hr)</span>
+                        <span class="text-muted" style="display:block;">Estimasi HPL (271 Hr)</span>
                         <strong class="text-warning">{{ $rec->estimated_birth_date ? $rec->estimated_birth_date->format('d/m/Y') : '-' }}</strong>
                         @if($rec->actual_birth_date)
                             <span class="text-teal fw-bold" style="display:block;">Lahir: {{ $rec->actual_birth_date->format('d/m/Y') }}</span>

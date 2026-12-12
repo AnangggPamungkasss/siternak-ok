@@ -23,7 +23,7 @@ return new class extends Migration
             $table->date('day30_date');             // Tanggal Estimasi 30 Hari pasca IB
             $table->date('day90_date');             // Tanggal Konfirmasi PKB 90 Hari
             $table->date('day245_date');            // Tanggal Reminder Siap Melahirkan (245 Hari)
-            $table->date('estimated_birth_date');   // HPL = Inseminasi + 283 Hari
+            $table->date('estimated_birth_date');   // HPL = Tahap 270 hari + 1 hari (inseminasi + 271 hari)
             $table->date('birth_window_end_date');  // Jendela Melahirkan (HPL + 50 Hari / 333 Hari pasca IB)
 
             $table->date('actual_birth_date')->nullable(); // Realisasi Tanggal Melahirkan

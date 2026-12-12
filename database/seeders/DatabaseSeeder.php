@@ -247,7 +247,7 @@ class DatabaseSeeder extends Seeder
                 'day90_date' => (clone $ibDate)->addDays(90)->format('Y-m-d'),
                 'day245_date' => (clone $ibDate)->addDays(245)->format('Y-m-d'),
                 'day270_date' => (clone $ibDate)->addDays(270)->format('Y-m-d'),
-                'estimated_birth_date' => (clone $ibDate)->addDays(280)->format('Y-m-d'),
+                'estimated_birth_date' => (clone $ibDate)->addDays(271)->format('Y-m-d'),
                 'birth_window_end_date' => (clone $ibDate)->addDays(330)->format('Y-m-d'),
                 'status' => $data['status'],
                 'notes' => 'Seeding data simulasi kebuntingan sapi ' . $data['name'] . ' di Gorontalo',

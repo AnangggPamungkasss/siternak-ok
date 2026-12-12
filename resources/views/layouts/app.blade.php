@@ -35,7 +35,8 @@
 
     <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
 
-    {{-- Toast Notifikasi Peramban (Universal: Chrome, Firefox, Opera, Edge, Safari, HP & Laptop) --}}
+    {{-- Toast notifikasi konfirmasi hanya untuk petugas. --}}
+    @if(auth()->check() && auth()->user()->canOperate())
     <div id="mobile-push-toast" role="status" aria-live="polite" class="toast-float hidden">
         <div class="flex-row" style="align-items: flex-start; gap: 12px;">
             <div class="brand-mark" style="flex-shrink: 0;">
@@ -69,9 +70,11 @@
             </div>
         </div>
     </div>
+    @endif
 
     @php
         $isPureInseminator = auth()->check() && auth()->user()->isOperator() && !auth()->user()->isAdmin();
+        $canAccessConfirmations = auth()->check() && auth()->user()->canOperate();
     @endphp
 
     <div class="app-shell">
@@ -104,15 +107,17 @@
                             <span>Input &amp; Riwayat IB</span>
                         </span>
                     </a>
-                    <a href="{{ route('confirmations.index') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('confirmations.*') ? 'is-active' : '' }}">
-                        <span class="sidebar-link-main">
-                            <i class="fa-solid fa-bell" aria-hidden="true"></i>
-                            <span>Konfirmasi 3 Tahap</span>
-                        </span>
-                        @if(($navConfirmationCount ?? 0) > 0)
-                            <span class="sidebar-count">{{ $navConfirmationCount }}</span>
-                        @endif
-                    </a>
+                    @if($canAccessConfirmations)
+                        <a href="{{ route('confirmations.index') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('confirmations.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main">
+                                <i class="fa-solid fa-bell" aria-hidden="true"></i>
+                                <span>Konfirmasi 3 Tahap</span>
+                            </span>
+                            @if(($navConfirmationCount ?? 0) > 0)
+                                <span class="sidebar-count">{{ $navConfirmationCount }}</span>
+                            @endif
+                        </a>
+                    @endif
                     <a href="{{ route('pregnancies.index') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('pregnancies.*') ? 'is-active' : '' }}">
                         <span class="sidebar-link-main">
                             <i class="fa-solid fa-heart-pulse" aria-hidden="true"></i>
@@ -145,15 +150,17 @@
                             <span>Dashboard</span>
                         </span>
                     </a>
-                    <a href="{{ route('confirmations.index') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('confirmations.*') ? 'is-active' : '' }}">
-                        <span class="sidebar-link-main">
-                            <i class="fa-solid fa-bell" aria-hidden="true"></i>
-                            <span>Konfirmasi</span>
-                        </span>
-                        @if(($navConfirmationCount ?? 0) > 0)
-                            <span class="sidebar-count">{{ $navConfirmationCount }}</span>
-                        @endif
-                    </a>
+                    @if($canAccessConfirmations)
+                        <a href="{{ route('confirmations.index') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('confirmations.*') ? 'is-active' : '' }}">
+                            <span class="sidebar-link-main">
+                                <i class="fa-solid fa-bell" aria-hidden="true"></i>
+                                <span>Konfirmasi</span>
+                            </span>
+                            @if(($navConfirmationCount ?? 0) > 0)
+                                <span class="sidebar-count">{{ $navConfirmationCount }}</span>
+                            @endif
+                        </a>
+                    @endif
                     <a href="{{ route('cows.index') }}" @click="sidebarOpen = false" class="sidebar-link {{ request()->routeIs('cows.*') ? 'is-active' : '' }}">
                         <span class="sidebar-link-main">
                             <i class="fa-solid fa-cow" aria-hidden="true"></i>

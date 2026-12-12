@@ -76,7 +76,7 @@ Seluruh perhitungan tahap mengacu pada **`insemination_date`** (Tanggal Suntik I
    │                                                               (tampil di UI: "Bunting Terkonfirmasi")
    │      • Konfirmasi TIDAK / Kosong                          ──► status: 'Gagal/Keguguran' (Siap IB Ulang)
    │
-   └──► [Tahap 3 · Bulan ke-9]  Hari ke-270 s/d HPL (~Hari ke-280, jendela s/d Hari ke-330)
+   └──► [Tahap 3 · Bulan ke-9]  Hari ke-270, lalu HPL pada Hari ke-271 (jendela s/d Hari ke-330)
           • Otomatis masuk status: 'Fase Melahirkan'
           • Konfirmasi MELAHIRKAN ──► status: 'Melahirkan (Selesai)' + otomatis buat data di tabel `calves`
           • Konfirmasi GAGAL      ──► status: 'Gagal/Keguguran' (Siap IB Ulang)

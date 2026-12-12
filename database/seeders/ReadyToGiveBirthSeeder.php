@@ -156,7 +156,7 @@ class ReadyToGiveBirthSeeder extends Seeder
             */
 
             $inseminationDate = Carbon::now()
-                ->subDays(283);
+                ->subDays(271);
 
             $day30 = $inseminationDate
                 ->copy()
@@ -172,7 +172,7 @@ class ReadyToGiveBirthSeeder extends Seeder
 
             $estimatedBirth = $inseminationDate
                 ->copy()
-                ->addDays(283);
+                ->addDays(271);
 
             $birthWindowEnd = $estimatedBirth
                 ->copy()

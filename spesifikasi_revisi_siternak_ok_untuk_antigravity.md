@@ -70,7 +70,7 @@ Sederhanakan manajemen akun menjadi **3 role utama** (dengan **2 jenis admin saj
 Arahkan notifikasi pengecekan status ke dashboard **Admin Kabupaten/Kota** pada 3 titik waktu (dihitung dari `tanggal_inseminasi`):
 1. **Tahap 1 — Hari ke-30:** Filter awal (konfirmasi apakah gagal/minta kawin ulang atau lanjut).
 2. **Tahap 2 — Hari ke-90 (3 Bulan):** Pemeriksaan Kebuntingan (PKB) pasti (konfirmasi Bunting / Tidak Bunting).
-3. **Tahap 3 — Bulan ke-9 (~270–280 Hari):** Konfirmasi Kelahiran (jika Ya -> otomatis masuk ke data Pedet & Kelahiran).
+3. **Tahap 3 — Bulan ke-9 (~270–271 Hari):** Konfirmasi Kelahiran (HPL = Hari ke-270 + 1 hari; jika Ya -> otomatis masuk ke data Pedet & Kelahiran).
 
 - **Aturan Auto-Lanjut:** Jika notifikasi pengecekan tidak direspons oleh Admin Kabupaten/Kota dalam batas waktu **3 hari**, sistem otomatis mengasumsikan status kebuntingan **terus berlanjut** ke tahap berikutnya.
 - **Aturan Gagal:** Jika dikonfirmasi **Tidak Bunting / Gagal**, status sapi keluar dari hitungan kebuntingan aktif dan siap masuk ke alur IB ke-2.
