@@ -49,6 +49,7 @@
         @endif
     </div>
 
+    <div data-region-search></div>
     <div class="stack">
         @foreach($regencies as $reg)
         @php
@@ -56,13 +57,13 @@
             $regCodeLabel = $isCity ? 'KODE KOTA' : 'KODE KAB';
             $unitLabel = $isCity ? 'Kelurahan' : 'Desa';
         @endphp
-        <div class="card card-pad stack-sm">
+        <div class="card card-pad stack-sm" data-area="{{ $reg->name }} {{ $reg->code }}">
             <div class="flex-between" style="border-bottom: 1px solid var(--border); padding-bottom: 10px;">
                 <div class="flex-row flex-wrap">
                     <span class="badge badge-teal font-mono tabular-nums">{{ $regCodeLabel }}: {{ $reg->code }}</span>
                     <h2 class="fw-bold" style="font-size: 16px;">{{ $reg->name }}</h2>
                     @if(auth()->check() && auth()->user()->isAdminProvinsi())
-                        <button type="button" @click="openEditReg({{ json_encode($reg) }})" aria-label="Edit {{ $reg->name }}" class="btn btn-secondary btn-sm" title="Edit Nama / Kode {{ $reg->name }}">
+                        <button type="button" @click="openEditReg(@js($reg->only(['id','code','name'])))" aria-label="Edit {{ $reg->name }}" class="btn btn-secondary btn-sm" title="Edit Nama / Kode {{ $reg->name }}">
                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                         </button>
                     @endif
@@ -72,14 +73,14 @@
 
             <div class="grid-3">
                 @forelse($reg->districts as $d)
-                <div class="sub-box stack-xs">
+                <div class="sub-box stack-xs" data-district="{{ $d->name }} {{ $d->code }}">
                     <div class="flex-between" style="border-bottom: 1px solid var(--border); padding-bottom: 6px;">
                         <div class="min-w-0 flex-1">
                             <span class="font-mono text-xs fw-bold text-primary tabular-nums">KEC: {{ $d->code }}</span>
                             <div class="flex-row" style="gap: 6px;">
                                 <h3 class="fw-bold text-sm" style="truncate">{{ $d->name }}</h3>
                                 @if(auth()->check() && auth()->user()->isAdmin())
-                                <button type="button" @click="openEditDist({{ json_encode($d) }})" aria-label="Edit Kecamatan {{ $d->name }}" class="text-muted" style="border:0; background:transparent;" title="Edit Kecamatan {{ $d->name }}">
+                                <button type="button" @click="openEditDist(@js($d->only(['id','code','name']) + ['regency' => ['name' => $reg->name]]))" aria-label="Edit Kecamatan {{ $d->name }}" class="text-muted" style="border:0; background:transparent;" title="Edit Kecamatan {{ $d->name }}">
                                     <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
                                 </button>
                                 @endif

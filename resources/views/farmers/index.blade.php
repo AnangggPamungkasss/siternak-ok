@@ -58,7 +58,7 @@
 
     {{-- Bar Pencarian & Filter --}}
     <div class="card card-pad">
-        <form action="{{ route('farmers.index') }}" method="GET" class="form-grid">
+        <form data-workspace-filters action="{{ route('farmers.index') }}" method="GET" class="form-grid">
             <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama pemilik, NIK, atau HP..." class="form-control">
 
             @if(!auth()->check() || !auth()->user()->isAdminKabupaten())

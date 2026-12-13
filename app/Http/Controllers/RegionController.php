@@ -20,10 +20,10 @@ class RegionController extends Controller
 
         if ($user && $user->isAdminKabupaten()) {
             $regencies = Regency::where('id', $user->regency_id)->with('districts.villages')->orderBy('code')->get();
-            $districts = District::where('regency_id', $user->regency_id)->with('villages', 'regency')->orderBy('code')->get();
+            $districts = District::where('regency_id', $user->regency_id)->with('regency')->orderBy('code')->get();
         } else {
             $regencies = Regency::with('districts.villages')->orderBy('code')->get();
-            $districts = District::with('villages', 'regency')->orderBy('code')->get();
+            $districts = District::with('regency')->orderBy('code')->get();
         }
 
         return view('regions.index', compact('regencies', 'districts'));

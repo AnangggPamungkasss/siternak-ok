@@ -65,7 +65,7 @@
     </div>
 
     <div class="card card-pad">
-        <form method="GET" action="{{ route('reports.inseminators') }}" class="form-grid-4">
+        <form data-workspace-filters method="GET" action="{{ route('reports.inseminators') }}" class="form-grid-4">
             <div>
                 <label for="ins-regency" class="form-label">Kabupaten / Kota</label>
                 <select id="ins-regency" name="regency_id" class="form-select">

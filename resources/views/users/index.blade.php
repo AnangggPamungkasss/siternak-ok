@@ -34,6 +34,18 @@
         </div>
     </div>
 
+    <div class="card card-pad">
+        <form data-workspace-filters method="GET" action="{{ route('users.index') }}" class="form-grid">
+            <input class="form-control" name="search" type="search" value="{{ $search }}" maxlength="150" placeholder="Cari nama atau email…">
+            <select class="form-select" name="role" aria-label="Peran pengguna">
+                <option value="">Semua peran</option>
+                @foreach(['admin_provinsi' => 'Admin provinsi', 'admin_kabupaten_kota' => 'Admin kabupaten/kota', 'inseminator' => 'Inseminator'] as $key => $label)
+                    <option value="{{ $key }}" @selected(request('role') === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <button class="btn btn-primary" type="submit">Terapkan filter</button>
+        </form>
+    </div>
     <div class="card">
         {{-- Tampilan Mobile --}}
         <div class="mobile-list">
@@ -193,6 +205,7 @@
         </div>
     </div>
 
+    {{ $users->links() }}
     {{-- Modal Tambah User --}}
     @can('manage-users')
     <div x-show="openAddUserModal" x-cloak class="modal-overlay" role="dialog" aria-modal="true">

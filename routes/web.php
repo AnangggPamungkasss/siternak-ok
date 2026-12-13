@@ -39,7 +39,8 @@ Route::middleware('auth')->group(function () {
 });
 
 // Public Read-Only Access Routes
-Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware(\Inertia\Middleware::class)->name('dashboard');
 
 // Data Sapi Betina (Akseptor IB)
 Route::get('/cows', [CowController::class, 'index'])->name('cows.index');

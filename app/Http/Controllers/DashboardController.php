@@ -21,6 +21,11 @@ class DashboardController extends Controller
         $isPureOperator = $user && $user->isOperator() && !$user->isAdmin();
         $isAdminKabupaten = $user && $user->isAdminKabupaten();
 
+        // Keep public views and existing report/filter links on Blade.
+        if ($user?->canOperate() && !$request->except(['tab', 'q', 'p', 'area'])) {
+            return app(WorkspaceController::class)($request);
+        }
+
         // 2. MODE RINGAN KHUSUS INSEMINATOR (Mobile-First: Langsung Form Input IB + Riwayat Pribadi)
         if ($isPureOperator) {
             $search = $request->query('search');

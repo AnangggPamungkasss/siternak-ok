@@ -69,7 +69,7 @@
 
     {{-- Filter Lengkap --}}
     <div class="card card-pad">
-        <form method="GET" action="{{ route('reports.index') }}" class="form-grid">
+        <form data-workspace-filters method="GET" action="{{ route('reports.index') }}" class="form-grid">
             @if(!auth()->check() || !auth()->user()->isAdminKabupaten())
                 <div>
                     <label for="rep-regency" class="form-label">Kabupaten/Kota</label>

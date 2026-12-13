@@ -269,8 +269,9 @@
                 </div>
             </div>
 
-            <form action="{{ route('cows.store') }}" method="POST" class="stack">
+            <form action="{{ route('cows.store') }}" method="POST" class="stack" data-ib-form>
                 @csrf
+                <div data-ib-steps data-expanded="{{ $errors->any() ? 1 : 0 }}"></div>
                 <input type="hidden" name="farmer_mode" :value="farmerMode">
                 <input type="hidden" name="straw_mode" :value="strawMode">
 

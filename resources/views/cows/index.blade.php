@@ -31,7 +31,7 @@
     </div>
 
     <div class="card card-pad">
-        <form method="GET" action="{{ route('cows.index') }}" class="form-grid-5">
+        <form data-workspace-filters method="GET" action="{{ route('cows.index') }}" class="form-grid-5">
             <input type="text" name="search" value="{{ $search }}" placeholder="Cari NIK Sapi, Nama Sapi, Pemilik..." class="form-control">
 
             @if(!auth()->check() || !auth()->user()->isAdminKabupaten())

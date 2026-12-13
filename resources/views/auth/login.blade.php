@@ -12,19 +12,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#157347">
     <title>Masuk Aplikasi - SiTernak-OK (Sistem Pemantauan Kebuntingan Sapi)</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=3">
     <script>
         if (localStorage.getItem('theme') === 'dark') {
             document.documentElement.classList.add('dark');
         }
     </script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    @vite('resources/js/login.js')
 </head>
-<body class="auth-page">
+<body class="auth-page" style="--login-image: url('{{ asset('images/landing-peternakan-gorontalo.webp') }}')">
 
     <main id="main-content" class="auth-container stack">
 
@@ -89,6 +85,7 @@
              }">
 
             {{-- 3 Tempat Pilihan Login Role --}}
+            <h2>Masuk ke SiTernak</h2>
             <div class="stack-xs">
                 <div class="auth-role-tabs" role="tablist" aria-label="Pilih Pintu Login Role">
                     <button type="button"

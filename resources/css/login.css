@@ -1,0 +1,139 @@
+.auth-page {
+    --primary: #006b52;
+    --radius: 14px;
+    --radius-lg: 24px;
+    --radius-sm: 10px;
+    font:
+        15px/1.5 'Segoe UI',
+        sans-serif;
+}
+html:not(.dark) .auth-page {
+    --bg-page: #f4f7f6;
+    --border: #dae7e1;
+    --text: #123631;
+    --bg-subtle: #f4f8f6;
+}
+.auth-container {
+    max-width: 1040px;
+    display: grid;
+    grid-template-columns: 1fr minmax(460px, 1.1fr);
+    align-items: stretch;
+    background: var(--bg-surface);
+    border-radius: 30px;
+    overflow: hidden;
+    box-shadow: 0 16px 52px #14382812;
+}
+.auth-container > .card {
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+    padding: 32px;
+}
+.auth-container .auth-header {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: end;
+    text-align: left;
+    padding: 40px;
+    background:
+        linear-gradient(0deg, #042f27fa, #13423177 40%, transparent 75%),
+        var(--login-image) 55% center/cover;
+}
+.auth-header .auth-logo {
+    background: #c4f4d9;
+    color: #00583e;
+    margin: 0 0 12px;
+    border-radius: 18px;
+}
+.auth-header .auth-title {
+    font-size: 35px;
+    color: white;
+    letter-spacing: -1px;
+}
+.auth-header .auth-title span {
+    color: #a7edcd;
+}
+.auth-header p.text-muted,
+.auth-header p.text-primary {
+    color: white !important;
+    font-size: 14px;
+}
+.auth-container :is(.btn, .form-control) {
+    min-height: 48px;
+    font-size: 15px;
+}
+.auth-container .auth-role-tab {
+    border-radius: 14px;
+}
+.auth-container .auth-role-tab-title {
+    font-size: 14px;
+}
+.auth-container h2 {
+    font-size: 25px;
+    letter-spacing: -0.7px;
+}
+@media (max-width: 850px) {
+    .auth-page {
+        padding: 12px;
+    }
+    .auth-container {
+        display: block;
+        max-width: 560px;
+    }
+    .auth-container .auth-header {
+        padding: 20px;
+        background-position:
+            center,
+            center 44%;
+    }
+    .auth-header .auth-logo {
+        display: none;
+    }
+    .auth-header .auth-title {
+        font-size: 27px;
+    }
+    .auth-header p.text-muted {
+        display: none;
+    }
+    .auth-header p.text-primary {
+        font-size: 12px;
+    }
+    .auth-container > .card {
+        padding: 18px 14px;
+    }
+    .auth-container .auth-role-tab {
+        padding: 9px 7px;
+        min-height: 62px;
+    }
+    .auth-container .auth-role-tab-title {
+        font-size: 12px;
+    }
+    .auth-container .auth-role-tab-sub {
+        display: none;
+    }
+    .auth-container .form-control {
+        font-size: 16px;
+    }
+}
+.auth-container .auth-role-tab {
+    line-height: 1.35;
+}
+.auth-container .dev-quick-header h2 {
+    font-size: 14px;
+    letter-spacing: 0;
+}
+@media (max-width: 600px) {
+    .auth-container .auth-role-tabs {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+    }
+    .auth-container .auth-role-tab {
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+    .auth-container .auth-role-tab-kicker {
+        font-size: 10px;
+    }
+}

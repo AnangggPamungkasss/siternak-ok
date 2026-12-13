@@ -69,7 +69,7 @@
 
     {{-- Filter Lengkap --}}
     <div class="card card-pad">
-        <form method="GET" action="{{ route('calves.index') }}" class="form-grid">
+        <form data-workspace-filters method="GET" action="{{ route('calves.index') }}" class="form-grid">
             <input type="text" name="search" value="{{ $search }}" placeholder="Cari NIK pedet, nama, induk, pemilik..." class="form-control">
 
             @if(!auth()->check() || !auth()->user()->isAdminKabupaten())

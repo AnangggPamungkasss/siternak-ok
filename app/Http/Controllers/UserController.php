@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
  */
 class UserController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         abort_unless(auth()->user()?->hasRole('admin_provinsi'), 403);
 
@@ -29,13 +29,24 @@ class UserController extends Controller
             $query->where('regency_id', $user->regency_id);
         }
 
-        $users = $query->get();
+        $search = trim($request->validate([
+            'search' => 'nullable|string|max:150',
+            'role' => 'nullable|in:admin_provinsi,admin_kabupaten_kota,inseminator,guest',
+        ])['search'] ?? '');
+        if ($search !== '') {
+            $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
+                ->orWhere('email', 'like', "%{$search}%"));
+        }
+        if ($request->filled('role')) {
+            $query->whereHas('roles', fn ($roles) => $roles->where('name', $request->input('role')));
+        }
+        $users = $query->paginate(20)->withQueryString();
 
         $regencies = ($user && $user->isAdminKabupaten())
             ? Regency::where('id', $user->regency_id)->get()
             : Regency::all();
 
-        return view('users.index', compact('users', 'regencies'));
+        return view('users.index', compact('users', 'regencies', 'search'));
     }
 
     public function store(Request $request)

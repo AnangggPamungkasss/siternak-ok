@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SiTernak-OK · Pratinjau Quasar</title>
+<link rel="stylesheet" href="lib/quasar.css">
+<link rel="stylesheet" href="app.css">
+<div id="app" v-cloak>
+<header>
+ <div class="brand"><glyph k="cow"></glyph>SiTernak<span>-OK</span></div>
+ <small>Data simulasi</small>
+ <q-btn flat no-caps rounded class="switcher" id="switch" @click="flip"><glyph k="swap"></glyph>{{admin?'Mode petugas':'Mode admin'}}</q-btn>
+</header>
+<div class="workspace">
+<nav aria-label="Menu utama">
+ <div class="profile"><b>{{admin?'AP':'RM'}}</b><div>{{admin?'Admin provinsi':'Rizal Musa'}}<small>{{admin?'Gorontalo':'Inseminator'}}</small></div></div>
+ <q-btn v-for="(name,k) in menu" :key="k" :id="'nav-'+k" flat no-caps :class="{active:page===k}" :aria-current="page===k?'page':null" @click="go(k)"><glyph :k="k"></glyph>{{name}}</q-btn>
+</nav>
+<main v-if="!admin">
+ <div v-if="page==='home'" class="hero">
+  <p>Minggu, 13 Desember 2026</p>
+  <h1>Halo, Rizal!</h1>
+  <div><glyph k="pin"></glyph>Limboto, Kab. Gorontalo</div>
+  <p class="summary"><b>{{pending.length}}</b> tugas tersisa <span>·</span> {{history.length}} selesai</p>
+ </div>
+ <div v-if="page==='home'" class="shortcuts box">
+  <q-btn v-for="(label,k) in actions" :key="k" :id="'quick-'+k" flat no-caps @click="shortcut(k)"><i :class="k"><glyph :k="k"></glyph></i>{{label}}</q-btn>
+ </div>
+ <div class="content">
+  <div class="line"><component :is="page==='home'?'h2':'h1'">{{page==='home'?'Agenda lapangan':menu[page]}}</component>
+  <q-btn v-if="page==='home'" flat no-caps color="primary" @click="go('list')">Lihat semua<glyph k="next"></glyph></q-btn></div>
+  <label v-if="page!=='home'" class="search"><glyph k="find"></glyph><input aria-label="Cari sapi atau peternak" type="search" placeholder="Cari sapi, NIK sapi, atau peternak…" v-model="search"></label>
+  <div class="pills" v-if="page==='home'||page==='list'">
+   <q-btn v-for="(name,k) in filters" :key="k" flat no-caps rounded :class="{picked:filter===k}" :aria-pressed="filter===k" @click="filter=k">{{name}} {{pending.filter(t=>k==='all'||k===t.kind).length}}</q-btn>
+  </div>
+  <div class="box entries">
+   <button v-for="t in shown" :key="t.id" class="entry" :data-task="t.id" @click="open(t)">
+    <span class="date" :class="t.kind"><b>{{t.day}}</b>Des</span>
+    <span class="info"><strong>{{t.name}} <small>· {{t.owner}}</small></strong><small>{{t.place}} · {{page==='cow'?t.id:t.result?'Selesai':t.action}}</small></span>
+    <glyph k="next"></glyph>
+   </button>
+   <p v-if="!shown.length" class="empty">{{page==='history'&&!search?'Catatan yang disimpan akan muncul di sini.':'Tidak ada data yang cocok.'}}</p>
+  </div>
+  <p class="note">Data contoh · Perubahan hilang saat halaman dimuat ulang.</p>
+ </div>
+</main>
+<main v-else class="admin">
+ <div class="line heading"><div><p>Provinsi Gorontalo · 13 Desember 2026</p><h1>{{page==='home'?'Ringkasan ternak':menu[page]}}</h1></div>
+ <select v-model.number="region" aria-label="Wilayah" id="region"><option :value="-1">Seluruh provinsi</option><option v-for="(r,i) in regions" :value="i">{{r[0]}}</option></select></div>
+ <div class="overview" v-if="page==='home'">
+  <div class="box metrics">
+   <div v-for="(name,i) in ['Sapi pernah di-IB','Bunting aktif','Pedet lahir']"><span>{{name}}</span><strong>{{fmt(totals[i+1])}}</strong></div>
+  </div>
+  <q-btn class="priority" no-caps flat @click="go('schedule')"><glyph k="schedule"></glyph><span><b>{{totals[4]}} konfirmasi</b>Dalam 3 hari ke depan</span><glyph k="next"></glyph></q-btn>
+ </div>
+ <div v-if="page==='home'" class="graphs">
+  <div class="box pad"><h2>Perbandingan wilayah</h2><p>Persentase sapi bunting aktif dari sapi yang pernah di-IB</p>
+   <button v-for="r in ranked" class="barrow" @click="showRegion(r)">
+    <span>{{r[0]}}</span><q-linear-progress rounded size="12px" :value="r[2]/r[1]" color="primary" track-color="teal-2"></q-linear-progress><b>{{percent(r)}}%</b>
+   </button>
+  </div>
+  <div class="box pad"><h2>Tahap kebuntingan</h2><p>{{totals[0]}}</p>
+   <div class="ring"><b>{{fmt(totals[2])}}</b><small>Bunting aktif</small></div>
+   <div v-for="(s,i) in stages" class="legend"><i></i>{{s}}<b>{{fmt(Math.round(totals[2]*[.7,.2,.1][i]))}}</b></div>
+  </div>
+ </div>
+ <div class="box pad">
+  <div class="line"><h2>{{page==='region'?'Data kabupaten/kota':'Prioritas konfirmasi'}}</h2><q-btn v-if="page==='home'" no-caps flat color="primary" @click="go('schedule')">Semua jadwal<glyph k="next"></glyph></q-btn></div>
+  <div class="grid caption"><span>Wilayah</span><template v-if="page==='region'"><span>Pernah IB</span><span>Bunting</span><span>Pedet</span></template><template v-else><span>13 Des</span><span>14 Des</span><span>15 Des</span></template><span>Perlu konfirmasi</span></div>
+  <button class="grid" v-for="r in rows" @click="showRegion(r)"><span>{{r[0]}}</span><span v-for="n in page==='region'?r.slice(1,4):dates(r)">{{fmt(n)}}</span><span><q-badge rounded color="orange-2" text-color="brown-10">{{r[4]}}</q-badge></span></button>
+ </div>
+</main>
+</div>
+<q-dialog v-model="dialog" :position="$q.screen.lt.sm?'bottom':'standard'">
+ <q-card class="sheet" v-if="item">
+  <div class="line"><h2>{{item.name||item[0]}}</h2><q-btn flat round aria-label="Tutup" v-close-popup><glyph k="close"></glyph></q-btn></div>
+  <template v-if="admin">
+   <p>{{fmt(item[2])}} sapi bunting aktif dari {{fmt(item[1])}} sapi yang pernah di-IB.</p>
+   <h3>Konfirmasi 3 hari</h3>
+   <div class="line day" v-for="(n,i) in dates(item)">{{13+i}} Desember 2026<b>{{n}} sapi</b></div>
+   <q-btn class="submit" unelevated color="primary" no-caps @click="focusRegion">Lihat ringkasan wilayah</q-btn>
+  </template>
+  <template v-else>
+   <p>{{item.owner}} · {{item.place}}</p><code>{{item.id}}</code>
+   <h3>{{item.action}} · {{item.day}} Des 2026</h3>
+   <p v-if="item.result">{{item.result}}</p>
+   <form v-else @submit.prevent="save">
+    <label v-if="item.kind==='ib'">Tanggal IB<input type="date" required v-model="date" max="2026-12-13"></label>
+    <label>{{item.kind==='ib'?'Rumpun dan kode straw':'Hasil pemeriksaan'}}
+     <select required v-model="result" id="result"><option value="" disabled>Pilih…</option><option v-for="v in choices">{{v}}</option></select>
+    </label>
+    <q-btn type="submit" color="primary" no-caps unelevated class="submit">Simpan simulasi</q-btn>
+    <small>Catatan hanya tersimpan selama sesi pratinjau ini.</small>
+   </form>
+  </template>
+ </q-card>
+</q-dialog>
+</div>
+<script src="lib/vue.js"></script>
+<script src="lib/quasar.js"></script>
+<script src="app.js"></script>
+</html>
+

@@ -68,7 +68,7 @@
 
     {{-- Filter Antrean Konfirmasi --}}
     <div class="card card-pad">
-        <form method="GET" action="{{ route('confirmations.index') }}" class="form-grid">
+        <form data-workspace-filters method="GET" action="{{ route('confirmations.index') }}" class="form-grid">
             @if($stage)
                 <input type="hidden" name="stage" value="{{ $stage }}">
             @endif

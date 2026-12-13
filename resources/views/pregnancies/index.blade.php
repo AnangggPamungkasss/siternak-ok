@@ -82,7 +82,7 @@
 
     {{-- Filter Data Kebuntingan --}}
     <div class="card card-pad">
-        <form action="{{ route('pregnancies.index') }}" method="GET" class="form-grid">
+        <form data-workspace-filters action="{{ route('pregnancies.index') }}" method="GET" class="form-grid">
             <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama sapi, NIK, kode bull, pemilik..." class="form-control">
 
             @if(!auth()->check() || !auth()->user()->isAdminKabupaten())

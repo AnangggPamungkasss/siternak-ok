@@ -1,0 +1,392 @@
+@import 'quasar/dist/quasar.css' layer(quasar);
+
+html body.st-module {
+    --bg-page: var(--st-bg);
+    --bg-surface: var(--st-paper);
+    --text: var(--st-ink);
+    --text-muted: var(--st-muted);
+    --border: var(--st-line);
+    --primary: #006b52;
+    --primary-soft: var(--st-active);
+    --primary-text: var(--st-primary);
+    --radius-sm: 10px;
+    --radius: 13px;
+    --radius-lg: 20px;
+    --shadow-sm: 0 2px 6px #17342a04;
+    background: var(--bg-page);
+    color: var(--text);
+    font:
+        15px/1.5 'Segoe UI',
+        sans-serif;
+}
+html:not(.dark) body.st-module {
+    --bg-muted: #eff5f2;
+    --bg-subtle: #f6faf8;
+    --text-secondary: #314942;
+    --border-strong: #cbd9d3;
+}
+
+.st-module :is(h1, h2, h3, h4, p) {
+    letter-spacing: normal;
+    line-height: 1.4;
+}
+.st-module .app-content {
+    max-width: 1480px;
+    padding: 28px 3%;
+}
+.st-module .page-header {
+    border: none;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    gap: 16px;
+}
+.st-module .page-header-title {
+    font-size: clamp(22px, 2.5vw, 30px);
+    font-weight: 650;
+    letter-spacing: -0.7px;
+    flex-wrap: wrap;
+}
+.st-module .page-header-title > i:first-child {
+    display: none;
+}
+.st-module .page-header-sub {
+    font-size: 14px;
+    max-width: 76ch;
+    color: var(--st-muted);
+}
+.st-module .stack > * + * {
+    margin-top: 18px;
+}
+.st-module .page-header-actions {
+    gap: 8px;
+}
+.st-module .card-header {
+    background: transparent;
+    padding: 18px 20px;
+}
+.st-module .card-title {
+    font-size: 17px;
+    font-weight: 650;
+}
+.st-module .stat-label {
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+    font-weight: 500;
+}
+.st-module .stat-value {
+    font-size: 27px;
+    font-weight: 650;
+}
+.st-module .stat-icon {
+    border-radius: 14px;
+}
+.st-module .stat-card {
+    padding: 18px;
+    border-radius: 18px;
+}
+.st-module .btn,
+.st-module .action-trigger {
+    min-height: 44px;
+    border-radius: 13px;
+    box-shadow: none;
+    font-size: 14px;
+    font-weight: 600;
+}
+.st-module .btn-primary {
+    background: #006b52;
+    border-color: #006b52;
+    color: white;
+}
+.st-module .btn-primary:hover {
+    background: #00523e;
+}
+.st-module .btn-secondary {
+    background: var(--st-soft);
+    border-color: transparent;
+    color: var(--st-primary);
+}
+.st-module .btn-secondary:hover {
+    background: var(--st-active);
+}
+.st-module .badge {
+    padding: 4px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 20px;
+}
+.st-module :is(.form-control, .form-select, .form-textarea) {
+    font-size: 15px;
+    min-height: 46px;
+    border-radius: 12px;
+    background-color: var(--st-paper);
+    color: var(--st-ink);
+    border-color: var(--border-strong);
+}
+.st-module .form-label {
+    font-size: 14px;
+    font-weight: 600;
+}
+.st-module :is(.form-section, .form-section-highlight) {
+    border-radius: 16px;
+    padding: 18px;
+}
+.st-module .table-wrap {
+    border-radius: 0 0 19px 19px;
+}
+.st-module .data-table thead th {
+    font-size: 13px;
+    text-transform: none;
+    letter-spacing: 0;
+    background: var(--st-soft);
+    color: var(--st-muted);
+    padding: 15px 14px;
+}
+.st-module .data-table tbody td {
+    padding: 16px 14px;
+    font-size: 14px;
+}
+.st-module .data-table tbody tr:hover {
+    background: var(--st-soft);
+}
+.st-module .data-table .col-action {
+    padding-inline: 6px;
+}
+.st-module .action-trigger {
+    background: var(--st-soft);
+    color: var(--st-primary);
+    min-width: 38px;
+}
+.st-module .action-item {
+    min-height: 44px;
+}
+.st-module .modal-box {
+    border-radius: 24px;
+}
+.st-module .modal-header {
+    background-color: var(--st-paper);
+    padding: 20px;
+}
+.st-module .modal-title {
+    font-size: 19px;
+}
+.st-module .modal-body {
+    padding: 20px;
+}
+.st-module .app-footer-inner {
+    padding: 16px 3%;
+    max-width: 1480px;
+}
+.st-module form.st-collapsed {
+    display: none;
+}
+.st-filters {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.st-filters label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 200px;
+    background: var(--st-bg);
+    border-radius: 24px;
+    padding: 0 16px;
+}
+.st-filters svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+}
+.st-filters input {
+    font: inherit;
+    font-size: 16px;
+    min-height: 48px;
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: 0;
+    color: inherit;
+}
+.st-filters .q-btn {
+    min-height: 44px;
+}
+.st-filters .q-btn__content {
+    gap: 8px;
+}
+.st-filters a {
+    padding: 10px;
+    color: var(--st-primary);
+}
+.st-module form[data-workspace-filters]:not(.st-collapsed) {
+    border-top: 1px solid var(--st-line);
+    padding-top: 16px;
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 12px;
+    align-items: end;
+}
+.st-module .card:has(.st-filters) {
+    padding: 12px 16px;
+}
+@media (max-width: 767px) {
+    .st-module .app-content {
+        padding: 20px 14px;
+    }
+    .st-module .page-header-actions {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+    .st-module .page-header-actions .btn {
+        flex: auto;
+    }
+    .st-module .stack > * + * {
+        margin-top: 14px;
+    }
+    .st-module .page-header-sub {
+        font-size: 13px;
+    }
+    .st-module .card-header,
+    .st-module .card-pad {
+        padding: 14px;
+    }
+    .st-module .grid-4,
+    .st-module .grid-5 {
+        gap: 9px;
+    }
+    .st-module .stat-card {
+        padding: 12px;
+        gap: 6px;
+    }
+    .st-module .stat-value {
+        font-size: 23px;
+    }
+    .st-module .stat-icon {
+        width: 32px;
+        height: 32px;
+        flex: none;
+    }
+    .st-module .mobile-row {
+        padding: 16px 12px;
+    }
+    .st-module .mobile-row-top {
+        flex-wrap: wrap;
+    }
+    .st-module .mobile-row-left {
+        min-width: 180px;
+    }
+    .st-module .mobile-row .action-trigger {
+        min-width: 38px;
+    }
+    .st-module .form-control,
+    .st-module .form-select {
+        font-size: 16px;
+    }
+    .st-filters label {
+        flex-basis: 100%;
+    }
+    .st-filters {
+        gap: 4px;
+    }
+    .st-module .modal-box {
+        max-height: 91dvh;
+    }
+    .st-module .app-footer-inner {
+        flex-wrap: wrap;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .st-module * {
+        transition-duration: 0s !important;
+    }
+}
+.st-module [hidden] {
+    display: none !important;
+}
+.st-step-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+.st-step-head .q-btn {
+    min-height: 44px;
+    font-size: 14px;
+}
+.st-module [data-ib-form] .form-section h2 {
+    font-size: 15px !important;
+    letter-spacing: 0;
+    text-transform: none !important;
+}
+.st-module [data-ib-form] .segmented-btn {
+    min-height: 42px;
+}
+@layer quasar {
+    .st-module .text-info {
+        color: var(--info-text) !important;
+    }
+    .st-module .text-warning {
+        color: var(--warning-text) !important;
+    }
+    .st-module .text-teal {
+        color: var(--teal-text) !important;
+    }
+    .st-module .text-primary {
+        color: var(--st-primary) !important;
+    }
+}
+.st-module .st-filters > .st-toggle {
+    display: flex;
+    align-items: center;
+}
+.st-module .st-filters > .st-toggle:only-child {
+    width: 100%;
+}
+.st-module .st-filters .q-btn__content svg {
+    display: inline-block;
+}
+.st-module .st-filters input::placeholder {
+    color: var(--st-muted);
+}
+.st-module .st-filters .q-btn {
+    font-weight: 600;
+}
+.st-module .st-filters .q-btn.text-primary {
+    color: var(--st-primary) !important;
+}
+.st-module .st-filters:has(label) .q-btn {
+    flex: 0 1 auto;
+}
+@media (max-width: 767px) {
+    .st-module .st-filters:has(label) .q-btn {
+        flex: 1;
+    }
+    .st-module .grid-5 > .stat-card:last-child:nth-child(odd) {
+        grid-column: 1/-1;
+    }
+    .st-module .st-step-head .q-btn {
+        padding: 6px 12px;
+    }
+}
+
+#st-navigation {
+    position: sticky;
+    top: 0;
+    z-index: 35;
+}
+.st-module .st-top {
+    position: static;
+}
+.st-module .data-table tbody td {
+    vertical-align: middle;
+}
+.st-module .st-filters input:focus-visible {
+    outline-offset: 0;
+}

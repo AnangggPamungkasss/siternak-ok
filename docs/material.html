@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SiTernak-OK · Ruang kerja</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#eef3ef;--ink:#172b25;--primary:#006b50;--active:#b1efd3;--paper:white;--muted:#50635c;--line:#d9e4de;--warn:#ffeed2;--brown:#814802;--hover:#e5f5ed}
+@media(prefers-color-scheme:dark){
+:root{color-scheme:dark;--bg:#101813;--ink:#f0faf4;--primary:#89dfbc;--active:#135239;--paper:#1c2721;--muted:#bbccc4;--line:#35463e;--warn:#47341e;--brown:#ffdaab;--hover:#284037}
+}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,nav,button,.brand,.line,.search,.pair,.save{display:flex;align-items:center;gap:12px}
+header{height:80px;padding:0 28px}
+.brand{font-size:23px;letter-spacing:-1px;font-weight:650;margin-right:auto}
+svg{width:23px;height:23px;flex:none}
+.brand svg{color:var(--primary);width:36px;height:36px}
+input,select,button,a{color:inherit;font:inherit;background:transparent;border:0;min-height:48px;min-width:0}
+a,button,select{cursor:pointer;touch-action:manipulation;text-decoration:none;font-weight:500}
+select,form input{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--paper)}
+header select{border-radius:30px}
+button:hover,a:hover,select:hover{background:var(--hover)}
+:focus-visible,.search:focus-within{outline:3px solid var(--primary);outline-offset:2px}
+.shell{display:grid;grid-template-columns:100px 1fr;gap:12px;padding:0 20px 20px 0}
+nav{flex-direction:column;gap:18px;padding-top:20px}
+nav a{font-size:13px;text-align:center;border-radius:18px;padding:6px;width:96px}
+nav span{display:grid;place-items:center;width:64px;height:34px;border-radius:30px;margin:0 auto 4px}
+[aria-current] span,.selected{background:var(--active)}
+[aria-current]{font-weight:700}
+main{display:grid;grid-template-columns:minmax(310px,32%) 1fr;gap:16px;min-width:0}
+aside,section{background:var(--paper);border-radius:28px;padding:24px;min-width:0;overflow:auto;height:calc(100dvh - 100px)}
+aside{padding:22px 14px}
+h1,h2,h3,p{margin:0;font-weight:400}
+h1,h2{font-size:28px;letter-spacing:-.8px}
+h3{font-weight:550;font-size:19px}
+aside h1,aside>p{padding:0 12px}
+p,small{color:var(--muted);font-size:14px}
+.search{background:var(--bg);border-radius:40px;padding:2px 18px;margin:18px 6px 12px}
+.search input{flex:1;outline:none}
+.search input::placeholder{color:var(--muted)}
+.entry{width:100%;border-radius:18px;padding:15px 12px;text-align:left}
+.entry>span:nth-child(2){flex:1}
+.entry small,.entry b{display:block}
+.entry b{font-weight:600}
+.avatar{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--bg);color:var(--primary);flex:none}
+.selected .avatar,.save,.save:hover{background:#006b50;color:white}
+.count{font-size:14px;background:var(--warn);color:var(--brown);border-radius:24px;min-width:30px;text-align:center;padding:4px 7px}
+aside footer{font-size:13px;margin:12px;color:var(--muted)}
+.line{justify-content:space-between}
+.banner{border-radius:20px;overflow:hidden;position:relative;min-height:170px;display:flex;flex-direction:column;justify-content:end;padding:24px;color:white;background:#114536}
+.banner img,.banner:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 47%}
+.banner:after{content:"";background:linear-gradient(85deg,#051e1aed 0%,#0a211971 50%,transparent)}
+.banner>*:not(img){position:relative;z-index:1}
+.banner h2{font-size:34px;font-weight:550}
+.banner p{color:white}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:26px 0}
+.stats strong{display:block;font-size:32px;font-weight:500;letter-spacing:-1px}
+.stats div+div{border-left:1px solid var(--line);padding-left:12%}
+.call{display:flex;gap:12px;align-items:center;width:100%;color:var(--brown);background:var(--warn);border-radius:18px;padding:18px;text-align:left}
+.call:hover{background:var(--warn);box-shadow:inset 0 0 0 1px}
+.call span{flex:1}
+.chart{margin:28px 0 0}
+.bars{display:flex;gap:4px;height:22px;margin:16px 0}
+.bars i{border-radius:6px}
+.bar{width:12px;height:12px;display:inline-block;border-radius:4px;margin-right:10px}
+.legend{padding:12px 0;border-bottom:1px solid var(--line)}
+.back{display:none}
+.wide{grid-column:1/-1}
+.compare{width:100%;display:grid;grid-template-columns:1.5fr repeat(3,1fr);text-align:right;padding:18px 8px;border-bottom:1px solid var(--line)}
+.compare span:first-child{text-align:left}
+form{max-width:640px;margin:16px auto}
+form label{display:block;margin-top:24px}
+form input,form select{display:block;width:100%;margin-top:8px}
+.save{border-radius:32px;justify-content:center;padding:14px 24px;margin:26px 0 12px;width:100%}
+.save:hover{background:#004835}
+form h2{margin:20px 0 4px}
+form .call{margin-top:22px}
+#status{color:var(--primary);margin:8px 0}
+@media(max-width:1050px){
+.shell{grid-template-columns:1fr;padding:0 12px 92px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--bg);z-index:3;flex-direction:row;justify-content:space-evenly;padding:4px 0 calc(6px + env(safe-area-inset-bottom));gap:0}
+aside,section{height:calc(100dvh - 174px)}
+}
+@media(max-width:800px){
+main{display:block}
+aside,section{height:auto;overflow:visible;padding:18px 12px}
+main.detail aside,main:not(.detail) section:not(.wide){display:none}
+.back{display:flex;border-radius:40px;margin-bottom:8px;color:var(--primary)}
+header{height:70px;padding:0 14px;gap:4px}
+header small{display:none}
+header select{font-size:14px;max-width:48%}
+.brand{font-size:19px;gap:5px}
+.brand svg{width:29px;height:29px}
+.entry{padding:15px 8px;gap:9px}
+.stats strong{font-size:25px}
+.stats small{display:block;min-height:42px}
+.stats{gap:5px}
+.banner{padding:15px}
+.banner h2{font-size:26px}
+.legend{font-size:14px}
+.compare{font-size:13px;gap:4px;padding-inline:0}
+.shell{padding-bottom:calc(94px + env(safe-area-inset-bottom))}
+}
+</style>
+<header><div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" aria-hidden="true"><path d="M9 9Q3 9 3 3Q1 12 8 13M23 9Q29 9 29 3Q31 12 24 13M8 13Q8 7 16 7T24 13L22 24Q21 28 16 28T10 24Z"/><rect x="10" y="19" width="12" height="9" rx="4"/><path d="M12 13v3m8-3v3m-6 6v2m4-2v2"/></svg>SiTernak-OK</div>
+<small>Prototipe · Data contoh</small>
+<select id="role" aria-label="Ganti peran"><option value="wilayah">Admin provinsi</option><option value="tugas">Inseminator</option></select></header>
+<div class="shell"><nav aria-label="Menu utama"></nav><main></main></div>
+<script>
+const $=s=>document.querySelector(s)
+const regions=[
+ ['Kab. Gorontalo',3470,1620,880,18],
+ ['Pohuwato',2500,1290,655,12],
+ ['Boalemo',2160,1010,537,9],
+ ['Bone Bolango',1840,920,491,7],
+ ['Gorontalo Utara',1610,760,385,5],
+ ['Kota Gorontalo',900,400,221,3]
+]
+const fmt=n=>n.toLocaleString('id-ID')
+const stages=['Bunting · PKB 90 hari','Siap melahirkan · 245 hari','Fase melahirkan']
+
+const tasks=[
+ ['Melati','Rahman Daud','Limboto','0016','Konfirmasi kelahiran','HPL 13 Des 2026'],
+ ['Bunga','Hasna Yusuf','Telaga','0051','Konfirmasi kelahiran','HPL 15 Des 2026'],
+ ['Sari','Ahmad Ali','Limboto','0073','IB ulang','IB ke-2'],
+ ['Bintang','Nur Musa','Tibawa','0092','IB ulang','IB ke-3']
+]
+const code=r=>'75.01.01.2001-SAPI-'+r[3]
+
+const icons={
+ wilayah:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15',
+ banding:'M4 19V9h3v10zM11 19V4h3v15zM18 19v-7h3v7z',
+ jadwal:'M4 5h16v16H4zM8 3v5m8-5v5M4 11h16M9 16l2 2 4-4',
+ tugas:'M8 4H4v17h16V4h-4M8 3h8v4H8zM8 14l3 3 5-6',
+ ib:'M12 5v14M5 12h14',
+ riwayat:'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l4 2',
+ cari:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM16 16l6 6',
+ lanjut:'M9 5l7 7-7 7',kembali:'M21 12H3m8-8-8 8 8 8',
+ pin:'M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM15 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0'
+}
+const icon=k=>`<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="${icons[k]}"/></svg>`
+const menus=[{wilayah:'Wilayah',banding:'Bandingkan',jadwal:'Jadwal'},{tugas:'Tugas',ib:'IB ulang',riwayat:'Riwayat'}]
+const province=['Provinsi Gorontalo',...[1,2,3,4].map(i=>regions.reduce((v,r)=>v+r[i],0))]
+const areas=[province,...regions]
+const compact=matchMedia('(max-width:800px)')
+let page,operator,selected,message='',query=''
+function go(route){location.hash=route}
+$('#role').onchange=e=>go(e.target.value)
+function render(){
+ const [key,id]=location.hash.slice(1).split('/')
+ operator=Object.hasOwn(menus[1],key)
+ const menu=menus[+operator]
+ const next=Object.hasOwn(menu,key)?key:'wilayah'
+ if(next!==page)query=''
+ page=next
+ selected=id===undefined?null:Number(id)
+ $('#role').value=operator?'tugas':'wilayah'
+ $('nav').innerHTML=Object.entries(menu).map(([k,v])=>`<a href="#${k}" ${page===k?'aria-current="page"':''}><span>${icon(k)}</span>${v}</a>`).join('')
+ const main=$('main')
+ main.className=''
+ if(page==='banding'){
+ main.innerHTML=`<section class="wide"><h1>Perbandingan wilayah</h1><p>13 Desember 2026 · Data contoh</p>
+ <div class="compare"><span>Wilayah</span><span>Pernah IB</span><span>Bunting</span><span>Pedet</span></div>
+ ${areas.map((r,i)=>`<a class="compare" href="#wilayah/${i}"><span>${r[0]}</span>${r.slice(1,4).map(n=>'<span>'+fmt(n)+'</span>').join('')}</a>`).join('')}</section>`
+ return
+ }
+ const title={wilayah:'Pemantauan wilayah',jadwal:'Jadwal konfirmasi',tugas:'Tugas lapangan',ib:'Catat IB ulang',riwayat:'Riwayat saya'}[page]
+ const placeholder=operator?'Cari sapi, NIK, atau peternak…':'Cari wilayah…'
+ main.innerHTML=`<aside><h1>${title}</h1><p>Minggu, 13 Des 2026 · Data contoh</p>
+ <label class="search">${icon('cari')}<input type="search" name="q" autocomplete="off" aria-label="${placeholder}" placeholder="${placeholder}"></label>
+ <p role="status" id="status">${message}</p><div id="entries"></div>
+ <footer>${operator?'Simulasi tersimpan sampai halaman dimuat ulang.':'Angka jingga menunjukkan jumlah sapi yang perlu dikonfirmasi dalam 3 hari.'}</footer></aside>
+ <section tabindex="-1"></section>`
+ message=''
+ $('.search input').value=query
+ $('.search input').oninput=e=>{query=e.target.value;selected=null;history.replaceState(null,'','#'+page);list()}
+ list()
+ if(compact.matches){window.scrollTo(0,0);if(main.className)$('section').focus()}
+}
+function list(){
+ const data=operator?tasks:areas
+ const ids=data.map((r,i)=>i).filter(i=>{
+ const r=data[i]
+ if(operator&&(page==='riwayat'?r[4]!=='Selesai':page==='ib'?r[4]!=='IB ulang':r[4]==='Selesai'))return false
+ return (operator?[r[0],r[1],r[2],code(r)].join(' '):r[0]).toLowerCase().includes(query.trim().toLowerCase())
+ })
+ const chosen=ids.includes(selected)?selected:compact.matches?null:ids[0]
+ $('main').classList.toggle('detail',ids.includes(selected))
+ $('#entries').innerHTML=ids.map(i=>{
+ const r=data[i]
+ const sub=operator?r[1]+' · '+r[2]:fmt(r[2])+' bunting aktif'
+ return `<button data-id="${i}" class="entry ${chosen===i?'selected':''}" aria-pressed="${chosen===i}">
+ <span class="avatar">${icon(operator?(r[4]==='IB ulang'?'ib':page==='riwayat'?'riwayat':'jadwal'):i?'pin':'wilayah')}</span>
+ <span><b>${r[0]}</b><small>${sub}</small>${operator?'<small>'+r[5]+'</small>':''}</span>
+ ${operator?icon('lanjut'):'<span class="count">'+r[4]+'</span>'}</button>`
+ }).join('')||'<p>Daftar kosong. Coba menu lain atau ubah pencarian.</p>'
+ document.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>go(page+'/'+b.dataset.id))
+ const detail=$('section')
+ if(chosen==null){detail.innerHTML='<p>Pilih entri untuk melihat detail.</p>';return}
+ detail.innerHTML=`<a href="#${page}" class="back">${icon('kembali')} Kembali ke daftar</a>`+(operator?taskDetail(data[chosen]):regionDetail(data[chosen],chosen))
+ if($('form'))$('form').onsubmit=e=>save(e,data[chosen])
+}
+function regionDetail(r,i){
+ const schedule=page==='jadwal'
+ const values=schedule?[Math.ceil(r[4]/2),Math.floor(r[4]/3)]:[Math.round(r[2]*.7),Math.round(r[2]*.2)]
+ values.push((schedule?r[4]:r[2])-values[0]-values[1])
+ if(schedule&&!i)values.splice(0,3,...[0,1,2].map(j=>regions.reduce((sum,row)=>{
+ const a=Math.ceil(row[4]/2),b=Math.floor(row[4]/3)
+ return sum+[a,b,row[4]-a-b][j]},0)))
+ const colors=['#008568','#68c7a7','#ecae43']
+ const labels=schedule?['Hari ini · 13 Des','Besok · 14 Des','Selasa · 15 Des']:stages
+ return `<div class="banner"><img src="../public/images/landing-peternakan-gorontalo.webp" width="1448" height="1086" alt=""><p>${i?'Provinsi Gorontalo':'6 kabupaten/kota'}</p><h2>${r[0]}</h2></div>
+ <div class="stats">${(schedule?['Perlu konfirmasi','Hari ini','Dua hari berikutnya']:['Pernah di-IB','Bunting aktif','Pedet lahir']).map((label,j)=>`<div><small>${label}</small><strong>${fmt(schedule?[r[4],values[0],r[4]-values[0]][j]:r[j+1])}</strong></div>`).join('')}</div>
+ <a class="call" href="#${schedule?'wilayah':'jadwal'}/${i}">${icon(schedule?'wilayah':'jadwal')}<span>${schedule?'Lihat ringkasan wilayah':r[4]+' sapi perlu konfirmasi dalam 3 hari'}</span>${icon('lanjut')}</a>
+ <div class="chart"><h3>${schedule?'Konfirmasi per hari':'Tahap kebuntingan'}</h3>
+ <div class="bars">${values.map((v,j)=>`<i style="flex:${v};background:${colors[j]}"></i>`).join('')}</div>
+ ${labels.map((l,j)=>`<div class="line legend"><span><i class="bar" style="background:${colors[j]}"></i>${l}</span><b>${fmt(values[j])}</b></div>`).join('')}</div>`
+}
+function taskDetail(r){
+ const summary=`<h2>${r[0]}</h2><p>${r[1]} · ${r[2]}</p><code>${code(r)}</code><div class="call">${icon('jadwal')}${r[5]}</div>`
+ if(page==='riwayat')return `<article>${summary}<h3>Hasil pencatatan</h3><p>${r[6]}</p></article>`
+ return `<form><h3>${r[4]}</h3>${summary}
+ ${r[4]==='IB ulang'?`<label>Tanggal IB<input name="date" type="date" required max="2026-12-13" value="2026-12-13"></label>
+ <label>Rumpun dan kode straw<select name="result" required><option value="">Pilih straw…</option><option>Limousin · LIM-9901</option><option>Bali · BAL-2102</option></select></label>`:
+ `<label>Hasil pemeriksaan<select name="result" required><option value="">Pilih hasil…</option><option>Belum melahirkan</option><option>Sudah melahirkan</option></select></label>`}
+ <button class="save">Simpan simulasi</button><p>Data contoh akan direset saat halaman dimuat ulang.</p></form>`
+}
+function save(e,r){
+ e.preventDefault()
+ const f=new FormData(e.target)
+ r[6]=r[4]+' · '+f.get('result')+(f.has('date')?' · '+new Date(f.get('date')+'T12:00').toLocaleDateString('id-ID'):'')
+ r[4]='Selesai'
+ message=r[0]+' tersimpan di Riwayat.'
+ query=''
+ if(location.hash==='#'+page||!location.hash)render()
+ else go(page)
+}
+compact.onchange=render
+window.onhashchange=render
+render()
+</script></html>
