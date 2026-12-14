@@ -14,6 +14,7 @@ use App\Http\Controllers\BullStrawController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\LandingPageSettingController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AttendanceController;
 
 /*
 |--------------------------------------------------------------------------
@@ -23,6 +24,10 @@ use App\Http\Controllers\AccountController;
 
 // Public Home Landing Page & Authentication Routes
 Route::get('/', [AuthController::class, 'showHome'])->name('home');
+Route::get('/kehadiran', [AttendanceController::class, 'create'])->name('kehadiran.create');
+Route::post('/kehadiran', [AttendanceController::class, 'store'])->middleware('throttle:60,1')->name('kehadiran.store');
+Route::get('/kehadiran/rekap', [AttendanceController::class, 'index'])
+    ->middleware(['auth', 'role:admin_provinsi'])->name('kehadiran.index');
 Route::get('/landing/banner/{filename}', [LandingPageSettingController::class, 'banner'])
     ->where('filename', '[A-Za-z0-9]+\.(?:jpe?g|png|webp)')->name('landing.banner');
 Route::get('/guest-access', [AuthController::class, 'guestAccess'])->name('guest.access');

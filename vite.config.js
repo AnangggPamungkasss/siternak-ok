@@ -6,7 +6,7 @@ export default defineConfig({
     plugins: [
         vue(),
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/dashboard.js', 'resources/js/modules.js', 'resources/js/login.js'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/dashboard.js', 'resources/js/modules.js', 'resources/js/login.js', 'resources/js/attendance.js'],
             refresh: true,
         }),
     ],
