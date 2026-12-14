@@ -23,12 +23,15 @@ class AttendanceController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
+            'nama_kegiatan' => ['required', 'string', 'max:150'],
             'nama' => ['required', 'string', 'max:150'],
             'kabupaten' => ['required', 'string', 'max:100'],
             'nip' => ['required', 'string', 'regex:/^[0-9]{18}$/'],
             'tanda_tangan' => ['required', 'string', 'max:100000'],
         ], [
             'required' => 'Kolom :attribute wajib diisi.',
+            'nama_kegiatan.required' => 'Nama kegiatan wajib diisi.',
+            'nama_kegiatan.max' => 'Nama kegiatan maksimal 150 karakter.',
             'nip.regex' => 'NIP harus terdiri dari 18 angka.',
             'tanda_tangan.max' => 'Tanda tangan terlalu panjang. Hapus dan ulangi.',
         ]);
@@ -39,6 +42,7 @@ class AttendanceController extends Controller
         }
 
         $now = now();
+        $data['nama_kegiatan'] = str($data['nama_kegiatan'])->squish()->toString();
         $data['tanda_tangan'] = Crypt::encryptString(json_encode($strokes));
         try {
             DB::table('attendances')->insert($data + [
@@ -47,7 +51,7 @@ class AttendanceController extends Controller
                 'updated_at' => $now,
             ]);
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['nip' => 'NIP ini sudah mengisi kehadiran hari ini.']);
+            throw ValidationException::withMessages(['nip' => 'NIP ini sudah terdaftar untuk kegiatan ini hari ini.']);
         }
 
         return response()->json(['tanggal' => $now->toDateString()], 201);
@@ -85,7 +89,7 @@ class AttendanceController extends Controller
         $validated = $request->validate(['tanggal' => ['sometimes', 'date_format:Y-m-d']]);
         $tanggal = $validated['tanggal'] ?? today()->toDateString();
         $rows = DB::table('attendances')->where('tanggal', $tanggal)->orderBy('id')
-            ->get(['id', 'nama', 'kabupaten', 'nip', 'tanda_tangan']);
+            ->get(['id', 'nama_kegiatan', 'nama', 'kabupaten', 'nip', 'tanda_tangan']);
         foreach ($rows as $row) {
             $row->strokes = json_decode(Crypt::decryptString($row->tanda_tangan));
             unset($row->tanda_tangan);

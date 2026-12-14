@@ -5,7 +5,18 @@ import axios from 'axios'
 const props = defineProps({ tanggal: String, action: String, regions: Array, rows: Array })
 const date = ref(props.tanggal)
 const dateLabel = computed(() => new Date(date.value + 'T12:00:00').toLocaleDateString('id-ID', { dateStyle: 'full' }))
-const form = reactive({ nama: '', kabupaten: '', nip: '' })
+const activity = new URLSearchParams(window.location.search).get('kegiatan')?.trim() || ''
+const form = reactive({ nama_kegiatan: activity, nama: '', kabupaten: '', nip: '' })
+const activities = computed(() => [...new Set(props.rows.map(row => row.nama_kegiatan))])
+const selected = ref('')
+const participants = computed(() => selected.value
+    ? props.rows.filter(row => row.nama_kegiatan === selected.value)
+    : props.rows)
+const shareUrl = computed(() => {
+    const url = new URL(props.action, window.location.origin)
+    url.searchParams.set('kegiatan', form.nama_kegiatan)
+    return url.href
+})
 const canvas = ref(null)
 const busy = ref(false)
 const success = ref(false)
@@ -88,21 +99,28 @@ function printReport() {
     <main :class="{ report: rows }">
         <header><img :src="'/icon-siternak.png'" alt="" width="36" height="36"> SiTernak-OK</header>
         <section>
-            <h1>{{ rows ? 'Rekap kehadiran' : 'Daftar hadir kegiatan' }}</h1>
+            <h1>{{ rows ? selected || 'Rekap kehadiran' : activity || 'Daftar hadir kegiatan' }}</h1>
             <p class="date">{{ dateLabel }} · WITA</p>
             <template v-if="rows">
-                <form class="filters">
-                    <input type="date" name="tanggal" aria-label="Tanggal rekap" :value="tanggal" required>
-                    <button>Tampilkan</button>
+                <div class="filters">
+                    <form class="filters">
+                        <input type="date" name="tanggal" aria-label="Tanggal rekap" :value="tanggal" required>
+                        <button>Tampilkan tanggal</button>
+                    </form>
+                    <select v-model="selected" aria-label="Filter kegiatan">
+                        <option value="">Semua kegiatan</option>
+                        <option v-for="name in activities" :key="name">{{ name }}</option>
+                    </select>
                     <button type="button" class="secondary" @click="printReport">Cetak / PDF</button>
-                </form>
-                <p>{{ rows.length }} peserta</p>
-                <div class="scroll" v-if="rows.length">
+                </div>
+                <p>{{ participants.length }} kehadiran</p>
+                <div class="scroll" v-if="participants.length">
                     <table>
-                        <thead><tr><th>No.</th><th>Nama</th><th>Kabupaten/Kota</th><th>NIP</th><th>Tanda tangan</th></tr></thead>
+                        <thead><tr><th>No.</th><th v-if="!selected">Kegiatan</th><th>Nama</th><th>Kabupaten/Kota</th><th>NIP</th><th>Tanda tangan</th></tr></thead>
                         <tbody>
-                            <tr v-for="(row, index) in rows" :key="row.id">
-                                <td>{{ index + 1 }}</td><td>{{ row.nama }}</td><td>{{ row.kabupaten }}</td><td>{{ row.nip }}</td>
+                            <tr v-for="(row, index) in participants" :key="row.id">
+                                <td>{{ index + 1 }}</td><td v-if="!selected">{{ row.nama_kegiatan }}</td>
+                                <td>{{ row.nama }}</td><td>{{ row.kabupaten }}</td><td class="nip">{{ row.nip }}</td>
                                 <td>
                                     <svg viewBox="0 0 900 360" fill="none" stroke="#152842" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
                                         <polyline v-for="(line, i) in row.strokes" :key="i" :points="line.flat().join(' ')" />
@@ -119,6 +137,16 @@ function printReport() {
             </div>
             <form v-else @submit.prevent="submit" autocomplete="off">
                 <fieldset :disabled="busy">
+                    <template v-if="!activity">
+                        <label>Nama kegiatan
+                            <input v-model.trim="form.nama_kegiatan" required maxlength="150" placeholder="Contoh: Rapat koordinasi">
+                        </label>
+                        <details v-if="form.nama_kegiatan">
+                            <summary>Bagikan tautan kegiatan</summary>
+                            <small>Salin tautan ini agar peserta tidak perlu mengetik nama kegiatan.</small>
+                            <input readonly aria-label="Tautan kegiatan" :value="shareUrl" @click="$event.target.select()">
+                        </details>
+                    </template>
                     <label>Nama lengkap
                         <input v-model.trim="form.nama" required maxlength="150" placeholder="Nama sesuai identitas">
                     </label>
@@ -152,7 +180,11 @@ h1 { margin: 0; font-size: 1.55rem; letter-spacing: -.03em }
 .date { margin: 4px 0 20px; color: #047857; font-weight: 600 }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
 label { display: block; font-weight: 600; margin-bottom: 14px }
-input, button { font: inherit; border-radius: 8px; padding: 10px 12px; min-height: 46px }
+h1 { overflow-wrap: anywhere }
+details { margin-bottom: 16px }
+summary { cursor: pointer; text-decoration: underline }
+details input { width: 100%; margin-top: 8px }
+input, button, select { font: inherit; border-radius: 8px; padding: 10px 12px; min-height: 46px; max-width: 100% }
 input { border: 1px solid #94a3b8; background: white; color: #0f172a; font-weight: 400 }
 label input { display: block; width: 100%; margin-top: 5px }
 button { cursor: pointer; background: #047857; color: white; border: none; font-weight: 700 }
@@ -167,7 +199,7 @@ small { display: block; color: #475569; margin-top: 8px }
 .scroll { overflow-x: auto }
 table { border-collapse: collapse; width: 100%; font-size: .9rem }
 td, th { text-align: left; padding: 8px; border: 1px solid #cbd5e1; overflow-wrap: anywhere }
-td:nth-child(4) { white-space: nowrap }
+.nip { white-space: nowrap }
 svg { display: block; width: 145px; background: white }
 @media (prefers-color-scheme: dark) {
     :global(body) { background: #020617; color: #f8fafc }

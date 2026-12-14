@@ -12,6 +12,7 @@ class AttendanceTest extends TestCase
     use RefreshDatabase;
 
     private const ENTRY = [
+        'nama_kegiatan' => 'Rapat koordinasi',
         'nama' => 'Peserta Uji',
         'nip' => '199001012015011001',
         'kabupaten' => 'Bone Bolango',
@@ -27,10 +28,13 @@ class AttendanceTest extends TestCase
         $this->assertDatabaseHas('attendances', ['tanggal' => today()->toDateString(), 'nip' => self::ENTRY['nip']]);
         $this->assertNotSame(self::ENTRY['tanda_tangan'], DB::table('attendances')->value('tanda_tangan'));
         $this->postJson('/kehadiran', self::ENTRY)->assertJsonValidationErrors('nip');
+        $this->postJson('/kehadiran', ['nama_kegiatan' => 'Rapat  koordinasi'] + self::ENTRY)->assertJsonValidationErrors('nip');
+        $this->postJson('/kehadiran', ['nama_kegiatan' => 'Pelatihan'] + self::ENTRY)->assertCreated();
         $this->get('/kehadiran')->assertDontSee(self::ENTRY['nip']);
         $this->get('/kehadiran/rekap')->assertRedirect(route('login'));
         $this->actingAs(User::factory()->create()->assignRole('admin_provinsi'))
-            ->get('/kehadiran/rekap')->assertOk()->assertSee(self::ENTRY['nip'])->assertSee(self::ENTRY['tanda_tangan']);
+            ->get('/kehadiran/rekap')->assertOk()->assertSee(self::ENTRY['nip'])->assertSee(self::ENTRY['tanda_tangan'])
+            ->assertSee('Rapat koordinasi')->assertSee('Pelatihan');
         $this->travel(1)->day();
         $this->get('/kehadiran/rekap')->assertDontSee(self::ENTRY['nip']);
         $this->postJson('/kehadiran', self::ENTRY)->assertCreated();
@@ -43,6 +47,7 @@ class AttendanceTest extends TestCase
                 ->assertJsonValidationErrors('tanda_tangan');
         }
         $this->postJson('/kehadiran', ['nip' => '123'] + self::ENTRY)->assertJsonValidationErrors('nip');
+        $this->postJson('/kehadiran', ['nama_kegiatan' => ''] + self::ENTRY)->assertJsonValidationErrors('nama_kegiatan');
         $this->assertDatabaseCount('attendances', 0);
     }
 }
