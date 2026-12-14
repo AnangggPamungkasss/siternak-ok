@@ -1,6 +1,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import axios from 'axios'
+import AttendanceTable from './AttendanceTable.vue'
 
 const props = defineProps({ tanggal: String, action: String, regions: Array, rows: Array, activity: String, location: String, token: String, open: Boolean })
 const signedDate = ref('')
@@ -109,23 +110,7 @@ function printReport() {
                     <button type="button" class="secondary" @click="printReport">Cetak / PDF</button>
                 </div>
                 <p>{{ participants.length }} kehadiran</p>
-                <div class="scroll" v-if="participants.length">
-                    <table>
-                        <thead><tr><th>No.</th><th v-if="!selected">Kegiatan</th><th>Nama</th><th>Kabupaten/Kota</th><th>NIP</th><th>Tanda tangan</th></tr></thead>
-                        <tbody>
-                            <tr v-for="(row, index) in participants" :key="row.id">
-                                <td>{{ index + 1 }}</td><td v-if="!selected">{{ row.nama_kegiatan }}</td>
-                                <td>{{ row.nama }}</td><td>{{ row.kabupaten }}</td><td class="nip">{{ row.nip }}</td>
-                                <td>
-                                    <svg viewBox="0 0 900 360" fill="none" stroke="#152842" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
-                                        <polyline v-for="(line, i) in row.strokes" :key="i" :points="line.flat().join(' ')" />
-                                    </svg>
-                                    <small>{{ row.created_at }} WITA</small>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <AttendanceTable v-if="participants.length" :participants="participants" :show-activity="!selected" />
             </template>
             <p v-else-if="!open" role="status">Daftar hadir ditutup. Hubungi panitia untuk informasi lebih lanjut.</p>
             <div v-else-if="success" role="status">
@@ -181,11 +166,6 @@ small { display: block; color: #475569; margin-top: 8px }
 .save { margin-top: 20px; width: 100% }
 [role=alert] { color: #be123c }
 .report { max-width: 1100px }
-.scroll { overflow-x: auto }
-table { border-collapse: collapse; width: 100%; font-size: .9rem }
-td, th { text-align: left; padding: 8px; border: 1px solid #cbd5e1; overflow-wrap: anywhere }
-.nip { white-space: nowrap }
-svg { display: block; width: 145px; background: white }
 @media (prefers-color-scheme: dark) {
     :global(body) { background: #020617; color: #f8fafc }
     section, input { background: #0f172a; color: #f8fafc; color-scheme: dark }
@@ -197,9 +177,5 @@ svg { display: block; width: 145px; background: white }
     .filters { display: none }
     :global(body), section, header, .date { background: white; color: black }
     section, main { padding: 0; border: none }
-    .scroll { overflow: visible }
-    tr { break-inside: avoid }
-    table { font-size: 10pt }
-    svg { width: 32mm }
 }
 </style>

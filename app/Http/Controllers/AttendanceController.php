@@ -121,6 +121,10 @@ class AttendanceController extends Controller
             unset($row->tanda_tangan);
         }
 
+        if ($request->expectsJson()) {
+            return response()->json(['rows' => $rows])->header('Cache-Control', 'private, no-store');
+        }
+
         return response()->view('kehadiran', ['props' => compact('tanggal', 'rows', 'activity')])
             ->header('Cache-Control', 'private, no-store');
     }

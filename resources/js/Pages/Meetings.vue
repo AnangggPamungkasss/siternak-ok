@@ -1,6 +1,7 @@
 <script setup>
 import { ref, nextTick } from 'vue'
 import axios from 'axios'
+import AttendanceTable from './AttendanceTable.vue'
 
 const props = defineProps({ meetings: Array, today: String, action: String, recap: String })
 const draft = ref(null)
@@ -9,6 +10,48 @@ const busy = ref(false)
 const error = ref('')
 const copied = ref(null)
 const manual = ref(null)
+const item = ref(null)
+const participants = ref([])
+const loading = ref(false)
+const loadError = ref('')
+let pending
+
+async function loadAttendance() {
+    pending?.abort()
+    participants.value = []
+    loadError.value = ''
+    loading.value = Boolean(item.value)
+    if (!item.value) return
+
+    const controller = new AbortController()
+    pending = controller
+    try {
+        const { data } = await axios.get(item.value.rekap, {
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
+        })
+        if (!Array.isArray(data.rows)) throw new Error()
+        if (controller.signal.aborted) return
+        participants.value = data.rows
+        item.value.jumlah = data.rows.length
+    } catch {
+        if (!controller.signal.aborted) loadError.value = 'Daftar kehadiran gagal dimuat. Muat ulang atau masuk kembali.'
+    } finally {
+        if (!controller.signal.aborted) loading.value = false
+    }
+}
+
+function selectMeeting() {
+    const url = new URL(window.location.href)
+    if (item.value) url.searchParams.set('id', item.value.id)
+    else url.searchParams.delete('id')
+    window.history.replaceState(null, '', url)
+    loadAttendance()
+}
+
+const initialId = new URLSearchParams(window.location.search).get('id')
+item.value = props.meetings.find(meeting => String(meeting.id) === initialId) ?? null
+if (item.value) loadAttendance()
 const formatDate = date => new Date(date + 'T12:00:00').toLocaleDateString('id-ID', { dateStyle: 'long' })
 
 async function edit(item) {
@@ -58,7 +101,7 @@ async function copy(item) {
         <div class="bar">
             <div>
                 <h1>Rapat</h1>
-                <p>Kelola kegiatan dan bagikan daftar hadir kepada peserta.</p>
+                <p>Pilih rapat untuk melihat daftar kehadiran dan tanda tangan peserta.</p>
             </div>
             <div class="actions">
                 <a class="btn btn-outline" :href="recap">Rekap harian</a>
@@ -90,7 +133,16 @@ async function copy(item) {
                 </div>
             </fieldset>
         </form>
-        <article v-for="item in meetings" :key="item.id">
+        <label v-if="meetings.length">Pilih rapat
+            <select class="form-control" v-model="item" :disabled="Boolean(draft)" @change="selectMeeting">
+                <option :value="null">Pilih nama kegiatan</option>
+                <option v-for="meeting in meetings" :key="meeting.id" :value="meeting">
+                    {{ meeting.nama_kegiatan }} · {{ formatDate(meeting.tanggal) }}
+                </option>
+            </select>
+        </label>
+        <p v-else>Belum ada rapat. Pilih Buat rapat untuk menambahkan kegiatan.</p>
+        <article v-if="item" :key="item.id">
             <div class="actions">
                 <strong v-if="item.utama">Kegiatan utama</strong>
                 <span :class="{ active: item.dibuka }">{{ item.dibuka ? 'Terbuka' : 'Ditutup' }}</span>
@@ -101,11 +153,19 @@ async function copy(item) {
             <div class="actions">
                 <button class="btn btn-primary" @click="copy(item)">{{ copied === item.id ? 'Tautan disalin' : 'Salin tautan' }}</button>
                 <a class="btn btn-outline" :href="item.link" target="_blank" rel="noopener">Lihat formulir</a>
-                <a class="btn btn-outline" :href="item.rekap">Rekap &amp; cetak</a>
+                <a class="btn btn-outline" :href="item.rekap" target="_blank" rel="noopener">Cetak / PDF</a>
                 <button class="btn btn-outline" :disabled="busy" @click="edit(item)">Pengaturan</button>
             </div>
             <input v-if="manual === item.id" class="form-control" aria-label="Salin tautan secara manual"
                 readonly :value="item.link" @click="$event.target.select()">
+            <div class="bar">
+                <h2>Daftar kehadiran</h2>
+                <button class="btn btn-outline" :disabled="loading" @click="loadAttendance">Muat ulang</button>
+            </div>
+            <p v-if="loading" role="status">Memuat daftar kehadiran…</p>
+            <p v-else-if="loadError" role="alert">{{ loadError }}</p>
+            <p v-else-if="!participants.length" role="status">Belum ada peserta yang mengisi daftar hadir.</p>
+            <AttendanceTable v-else :participants="participants" />
         </article>
     </div>
 </template>
@@ -120,6 +180,7 @@ fieldset { padding: 0; margin: 0; border: none }
 .fields label { flex: 1 1 225px; min-width: 0 }
 label { font-weight: 600 }
 .form-control { display: block; margin-top: 5px; width: 100% }
+.meetings > label, select { min-width: 0; max-width: 100% }
 input[type=checkbox] { width: 18px; height: 18px; vertical-align: middle; accent-color: var(--primary) }
 h1, h2, p { margin: 0; overflow-wrap: anywhere }
 h1 { font-size: 26px }

@@ -70,8 +70,10 @@ class AttendanceTest extends TestCase
         $original = DB::table('meetings')->sole();
         $this->postJson('/kehadiran', ['rapat' => $original->token] + self::ENTRY)->assertCreated();
         $this->get('/rapat')->assertRedirect(route('login'));
+        $this->getJson('/kehadiran/rekap')->assertUnauthorized();
         $operator = User::factory()->create()->assignRole('inseminator');
         $this->actingAs($operator)->postJson('/rapat', self::MEETING)->assertForbidden();
+        $this->getJson('/kehadiran/rekap')->assertForbidden();
         $this->assertArrayNotHasKey('Rapat', WorkspaceNavigation::forUser($operator)['links']);
         $admin = User::factory()->create()->assignRole('admin_provinsi');
         $this->actingAs($admin)->get('/rapat')->assertOk()->assertSee('Rapat');
@@ -82,8 +84,15 @@ class AttendanceTest extends TestCase
         $this->get('/kehadiran')->assertSee('Rapat koordinasi')->assertSee('Aula');
         $this->get('/kehadiran?rapat='.$original->token)->assertSee($original->nama_kegiatan);
         $this->get('/kehadiran?kegiatan=Rapat+koordinasi')->assertSee($meeting->token);
-        $entry = ['rapat' => $meeting->token] + self::ENTRY;
+        $url = route('kehadiran.index', ['tanggal' => $meeting->tanggal, 'rapat' => $meeting->token]);
+        $this->getJson($url)->assertOk()->assertExactJson(['rows' => []]);
+        $entry = ['rapat' => $meeting->token, 'nama' => 'Peserta kedua'] + self::ENTRY;
         $this->postJson('/kehadiran', $entry)->assertCreated();
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'rows')
+            ->assertJsonPath('rows.0.nama', 'Peserta kedua')
+            ->assertJsonPath('rows.0.strokes', json_decode(self::ENTRY['tanda_tangan']))
+            ->assertJsonMissingPath('rows.0.tanda_tangan')
+            ->assertDontSee(self::ENTRY['nama']);
         $this->get('/kehadiran/rekap?tanggal=2026-12-14&rapat='.$meeting->token)
             ->assertSee('Rapat koordinasi')->assertDontSee($original->nama_kegiatan);
         $this->putJson('/rapat/'.$meeting->id, ['dibuka' => false] + self::MEETING)->assertNoContent();
