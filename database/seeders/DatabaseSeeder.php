@@ -69,6 +69,7 @@ class DatabaseSeeder extends Seeder
         $this->command->info('   -> Berhasil memuat ' . count($regencyMap) . ' Kab/Kota, ' . count($districtMap) . ' Kecamatan, ' . count($villageList) . ' Desa/Kelurahan.');
 
         $this->call(RolePermissionSeeder::class);
+        $this->call(MeetingSeeder::class);
 
         // 2. Buat User Hak Akses (Admin Provinsi Gorontalo, Admin Tiap Kabupaten/Kota, Operator/Inseminator)
         $this->command->info('2. Membuat data pengguna & hak akses Gorontalo...');

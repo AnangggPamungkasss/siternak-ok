@@ -1,5 +1,6 @@
 <?php
 
+use Database\Seeders\MeetingSeeder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -22,12 +23,8 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        (new MeetingSeeder)->run();
         $now = now();
-        $default = ['tanggal' => '2026-12-14', 'nama_kegiatan' => 'SOSIALISASI APLIKASI SITERNAK'];
-        DB::table('meetings')->insert($default + [
-            'token' => Str::uuid(), 'utama' => true, 'dibuka' => true,
-            'created_at' => $now, 'updated_at' => $now,
-        ]);
         foreach (DB::table('attendances')->distinct()->get(['tanggal', 'nama_kegiatan']) as $event) {
             DB::table('meetings')->insertOrIgnore((array) $event + [
                 'token' => Str::uuid(), 'created_at' => $now, 'updated_at' => $now,

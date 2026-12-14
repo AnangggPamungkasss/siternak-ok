@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Support\WorkspaceNavigation;
+use Database\Seeders\MeetingSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -26,6 +27,20 @@ class AttendanceTest extends TestCase
         'dibuka' => true,
         'utama' => true,
     ];
+
+    public function test_reseeding_preserves_the_link_and_admin_settings(): void
+    {
+        $original = DB::table('meetings')->sole();
+        DB::table('meetings')->where('id', $original->id)->update(['dibuka' => false, 'lokasi' => 'Aula']);
+        $this->seed(MeetingSeeder::class);
+        $this->assertDatabaseCount('meetings', 1);
+        $this->assertDatabaseHas('meetings', ['token' => $original->token, 'dibuka' => false, 'lokasi' => 'Aula']);
+
+        DB::table('meetings')->where('id', $original->id)->update(['nama_kegiatan' => 'Rapat lain']);
+        $this->seed(MeetingSeeder::class);
+        $this->assertDatabaseHas('meetings', ['nama_kegiatan' => 'Rapat lain', 'utama' => true]);
+        $this->assertDatabaseHas('meetings', ['nama_kegiatan' => $original->nama_kegiatan, 'utama' => null, 'dibuka' => false]);
+    }
 
     public function test_default_meeting_and_late_signature_keep_the_original_event_date(): void
     {
