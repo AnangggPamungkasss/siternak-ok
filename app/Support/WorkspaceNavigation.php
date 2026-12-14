@@ -16,6 +16,7 @@ final class WorkspaceNavigation
             'Laporan' => 'reports.index', 'Kinerja petugas' => 'reports.inseminators',
         ];
         if ($user?->isAdminProvinsi()) {
+            $links['Rapat'] = 'rapat.index';
             if ($user->can('manage-regions')) {
                 $links['Wilayah'] = 'regions.index';
             }

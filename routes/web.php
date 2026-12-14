@@ -15,6 +15,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\LandingPageSettingController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\MeetingController;
 
 /*
 |--------------------------------------------------------------------------
@@ -28,6 +29,11 @@ Route::get('/kehadiran', [AttendanceController::class, 'create'])->name('kehadir
 Route::post('/kehadiran', [AttendanceController::class, 'store'])->middleware('throttle:60,1')->name('kehadiran.store');
 Route::get('/kehadiran/rekap', [AttendanceController::class, 'index'])
     ->middleware(['auth', 'role:admin_provinsi'])->name('kehadiran.index');
+Route::middleware(['auth', 'role:admin_provinsi'])->group(function () {
+    Route::get('/rapat', [MeetingController::class, 'index'])->name('rapat.index');
+    Route::post('/rapat', [MeetingController::class, 'save'])->name('rapat.store');
+    Route::put('/rapat/{id}', [MeetingController::class, 'save'])->whereNumber('id')->name('rapat.update');
+});
 Route::get('/landing/banner/{filename}', [LandingPageSettingController::class, 'banner'])
     ->where('filename', '[A-Za-z0-9]+\.(?:jpe?g|png|webp)')->name('landing.banner');
 Route::get('/guest-access', [AuthController::class, 'guestAccess'])->name('guest.access');

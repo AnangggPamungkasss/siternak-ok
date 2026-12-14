@@ -2,21 +2,16 @@
 import { computed, reactive, ref } from 'vue'
 import axios from 'axios'
 
-const props = defineProps({ tanggal: String, action: String, regions: Array, rows: Array })
+const props = defineProps({ tanggal: String, action: String, regions: Array, rows: Array, activity: String, location: String, token: String, open: Boolean })
+const signedDate = ref('')
 const date = ref(props.tanggal)
 const dateLabel = computed(() => new Date(date.value + 'T12:00:00').toLocaleDateString('id-ID', { dateStyle: 'full' }))
-const activity = new URLSearchParams(window.location.search).get('kegiatan')?.trim() || ''
-const form = reactive({ nama_kegiatan: activity, nama: '', kabupaten: '', nip: '' })
+const form = reactive({ rapat: props.token, nama: '', kabupaten: '', nip: '' })
 const activities = computed(() => [...new Set(props.rows.map(row => row.nama_kegiatan))])
-const selected = ref('')
+const selected = ref(props.activity || '')
 const participants = computed(() => selected.value
     ? props.rows.filter(row => row.nama_kegiatan === selected.value)
     : props.rows)
-const shareUrl = computed(() => {
-    const url = new URL(props.action, window.location.origin)
-    url.searchParams.set('kegiatan', form.nama_kegiatan)
-    return url.href
-})
 const canvas = ref(null)
 const busy = ref(false)
 const success = ref(false)
@@ -76,7 +71,7 @@ async function submit() {
         const result = await axios.post(props.action, { ...form, tanda_tangan: JSON.stringify(strokes) },
             { headers: { Accept: 'application/json' } })
         if (result.status !== 201) throw new Error()
-        date.value = result.data.tanggal
+        signedDate.value = result.data.tanggal
         clearPad()
         Object.assign(form, { nama: '', kabupaten: '', nip: '' })
         success.value = true
@@ -100,14 +95,14 @@ function printReport() {
         <header><img :src="'/icon-siternak.png'" alt="" width="36" height="36"> SiTernak-OK</header>
         <section>
             <h1>{{ rows ? selected || 'Rekap kehadiran' : activity || 'Daftar hadir kegiatan' }}</h1>
-            <p class="date">{{ dateLabel }} · WITA</p>
+            <p class="date">{{ dateLabel }} · WITA<span v-if="location"> · {{ location }}</span></p>
             <template v-if="rows">
                 <div class="filters">
                     <form class="filters">
                         <input type="date" name="tanggal" aria-label="Tanggal rekap" :value="tanggal" required>
                         <button>Tampilkan tanggal</button>
                     </form>
-                    <select v-model="selected" aria-label="Filter kegiatan">
+                    <select v-if="!activity" v-model="selected" aria-label="Filter kegiatan">
                         <option value="">Semua kegiatan</option>
                         <option v-for="name in activities" :key="name">{{ name }}</option>
                     </select>
@@ -125,28 +120,21 @@ function printReport() {
                                     <svg viewBox="0 0 900 360" fill="none" stroke="#152842" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
                                         <polyline v-for="(line, i) in row.strokes" :key="i" :points="line.flat().join(' ')" />
                                     </svg>
+                                    <small>{{ row.created_at }} WITA</small>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </template>
+            <p v-else-if="!open" role="status">Daftar hadir ditutup. Hubungi panitia untuk informasi lebih lanjut.</p>
             <div v-else-if="success" role="status">
                 <h2>Kehadiran berhasil disimpan.</h2>
+                <p>Ditandatangani pada {{ signedDate }} (WITA).</p>
                 <button @click="success = false">Isi untuk peserta berikutnya</button>
             </div>
             <form v-else @submit.prevent="submit" autocomplete="off">
                 <fieldset :disabled="busy">
-                    <template v-if="!activity">
-                        <label>Nama kegiatan
-                            <input v-model.trim="form.nama_kegiatan" required maxlength="150" placeholder="Contoh: Rapat koordinasi">
-                        </label>
-                        <details v-if="form.nama_kegiatan">
-                            <summary>Bagikan tautan kegiatan</summary>
-                            <small>Salin tautan ini agar peserta tidak perlu mengetik nama kegiatan.</small>
-                            <input readonly aria-label="Tautan kegiatan" :value="shareUrl" @click="$event.target.select()">
-                        </details>
-                    </template>
                     <label>Nama lengkap
                         <input v-model.trim="form.nama" required maxlength="150" placeholder="Nama sesuai identitas">
                     </label>
@@ -181,9 +169,6 @@ h1 { margin: 0; font-size: 1.55rem; letter-spacing: -.03em }
 fieldset { border: 0; padding: 0; margin: 0; min-width: 0 }
 label { display: block; font-weight: 600; margin-bottom: 14px }
 h1 { overflow-wrap: anywhere }
-details { margin-bottom: 16px }
-summary { cursor: pointer; text-decoration: underline }
-details input { width: 100%; margin-top: 8px }
 input, button, select { font: inherit; border-radius: 8px; padding: 10px 12px; min-height: 46px; max-width: 100% }
 input { border: 1px solid #94a3b8; background: white; color: #0f172a; font-weight: 400 }
 label input { display: block; width: 100%; margin-top: 5px }

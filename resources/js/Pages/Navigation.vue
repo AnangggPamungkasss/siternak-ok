@@ -32,6 +32,7 @@ const icons = {
     Pedet: 'calf',
     Peternak: 'person',
     Straw: 'straw',
+    Rapat: 'schedule',
     Laporan: 'report',
     'Kinerja petugas': 'chart',
     Wilayah: 'region',
@@ -61,7 +62,7 @@ const groups = computed(() => {
     }))
     const groups = [{ name: 'Utama', items }]
     for (const [name, keys] of Object.entries({
-        Layanan: ['Input IB baru', 'Konfirmasi', 'Data sapi', 'Kebuntingan', 'Pedet', 'Peternak', 'Straw'],
+        Layanan: ['Input IB baru', 'Konfirmasi', 'Data sapi', 'Kebuntingan', 'Pedet', 'Peternak', 'Straw', 'Rapat'],
         Laporan: ['Laporan', 'Kinerja petugas'],
         Pengaturan: [
             'Wilayah',

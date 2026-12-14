@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\WorkspaceNavigation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -12,42 +13,79 @@ class AttendanceTest extends TestCase
     use RefreshDatabase;
 
     private const ENTRY = [
-        'nama_kegiatan' => 'Rapat koordinasi',
         'nama' => 'Peserta Uji',
         'nip' => '199001012015011001',
         'kabupaten' => 'Bone Bolango',
         'tanda_tangan' => '[[[10,20],[30,40]]]',
     ];
 
-    public function test_daily_attendance_and_private_recap(): void
+    private const MEETING = [
+        'nama_kegiatan' => 'Rapat koordinasi',
+        'tanggal' => '2026-12-14',
+        'lokasi' => 'Aula',
+        'dibuka' => true,
+        'utama' => true,
+    ];
+
+    public function test_default_meeting_and_late_signature_keep_the_original_event_date(): void
     {
         $this->withoutVite();
-        $this->get('/kehadiran')->assertOk()->assertSee('attendance');
-        $this->postJson('/kehadiran', self::ENTRY + ['tanggal' => '2000-01-01'])
-            ->assertCreated()->assertJson(['tanggal' => today()->toDateString()]);
-        $this->assertDatabaseHas('attendances', ['tanggal' => today()->toDateString(), 'nip' => self::ENTRY['nip']]);
+        $this->travelTo(now()->parse('2026-12-15 09:00'));
+        $event = DB::table('meetings')->sole();
+        $this->get('/kehadiran')->assertOk()->assertSee('SOSIALISASI APLIKASI SITERNAK');
+        $entry = ['rapat' => $event->token] + self::ENTRY;
+        $this->postJson('/kehadiran', $entry + ['tanggal' => '2000-01-01', 'nama_kegiatan' => 'Ubah'])
+            ->assertCreated()->assertJson(['tanggal' => '2026-12-15']);
+        $this->assertDatabaseHas('attendances', [
+            'tanggal' => '2026-12-14', 'nama_kegiatan' => $event->nama_kegiatan,
+            'nip' => self::ENTRY['nip'], 'created_at' => '2026-12-15 09:00:00',
+        ]);
         $this->assertNotSame(self::ENTRY['tanda_tangan'], DB::table('attendances')->value('tanda_tangan'));
-        $this->postJson('/kehadiran', self::ENTRY)->assertJsonValidationErrors('nip');
-        $this->postJson('/kehadiran', ['nama_kegiatan' => 'Rapat  koordinasi'] + self::ENTRY)->assertJsonValidationErrors('nip');
-        $this->postJson('/kehadiran', ['nama_kegiatan' => 'Pelatihan'] + self::ENTRY)->assertCreated();
+        $this->postJson('/kehadiran', $entry)->assertJsonValidationErrors('nip');
         $this->get('/kehadiran')->assertDontSee(self::ENTRY['nip']);
         $this->get('/kehadiran/rekap')->assertRedirect(route('login'));
         $this->actingAs(User::factory()->create()->assignRole('admin_provinsi'))
-            ->get('/kehadiran/rekap')->assertOk()->assertSee(self::ENTRY['nip'])->assertSee(self::ENTRY['tanda_tangan'])
-            ->assertSee('Rapat koordinasi')->assertSee('Pelatihan');
-        $this->travel(1)->day();
-        $this->get('/kehadiran/rekap')->assertDontSee(self::ENTRY['nip']);
-        $this->postJson('/kehadiran', self::ENTRY)->assertCreated();
+            ->get('/kehadiran/rekap?tanggal=2026-12-14')->assertOk()->assertSee(self::ENTRY['nip'])->assertSee(self::ENTRY['tanda_tangan']);
+        $this->putJson('/rapat/'.$event->id, self::MEETING)->assertJsonValidationErrors('nama_kegiatan');
+    }
+
+    public function test_admin_can_change_default_share_filter_and_close_a_meeting(): void
+    {
+        $this->withoutVite();
+        $original = DB::table('meetings')->sole();
+        $this->postJson('/kehadiran', ['rapat' => $original->token] + self::ENTRY)->assertCreated();
+        $this->get('/rapat')->assertRedirect(route('login'));
+        $operator = User::factory()->create()->assignRole('inseminator');
+        $this->actingAs($operator)->postJson('/rapat', self::MEETING)->assertForbidden();
+        $this->assertArrayNotHasKey('Rapat', WorkspaceNavigation::forUser($operator)['links']);
+        $admin = User::factory()->create()->assignRole('admin_provinsi');
+        $this->actingAs($admin)->get('/rapat')->assertOk()->assertSee('Rapat');
+        $this->assertSame(route('rapat.index'), WorkspaceNavigation::forUser($admin)['links']['Rapat']);
+        $this->postJson('/rapat', self::MEETING)->assertNoContent();
+        $this->postJson('/rapat', self::MEETING)->assertJsonValidationErrors('nama_kegiatan');
+        $meeting = DB::table('meetings')->where('utama', true)->sole();
+        $this->get('/kehadiran')->assertSee('Rapat koordinasi')->assertSee('Aula');
+        $this->get('/kehadiran?rapat='.$original->token)->assertSee($original->nama_kegiatan);
+        $this->get('/kehadiran?kegiatan=Rapat+koordinasi')->assertSee($meeting->token);
+        $entry = ['rapat' => $meeting->token] + self::ENTRY;
+        $this->postJson('/kehadiran', $entry)->assertCreated();
+        $this->get('/kehadiran/rekap?tanggal=2026-12-14&rapat='.$meeting->token)
+            ->assertSee('Rapat koordinasi')->assertDontSee($original->nama_kegiatan);
+        $this->putJson('/rapat/'.$meeting->id, ['dibuka' => false] + self::MEETING)->assertNoContent();
+        $this->get('/kehadiran')->assertViewHas('props', fn ($props) => $props['open'] === false);
+        $this->postJson('/kehadiran', $entry)->assertJsonValidationErrors('rapat');
+        $this->assertDatabaseCount('attendances', 2);
     }
 
     public function test_invalid_signatures_and_nip_are_rejected(): void
     {
+        $entry = ['rapat' => DB::table('meetings')->value('token')] + self::ENTRY;
         foreach (['[]', '[[[1,1],[1,1]]]', '[[[1,1],[901,2]]]', 'invalid'] as $signature) {
-            $this->postJson('/kehadiran', ['tanda_tangan' => $signature] + self::ENTRY)
+            $this->postJson('/kehadiran', ['tanda_tangan' => $signature] + $entry)
                 ->assertJsonValidationErrors('tanda_tangan');
         }
-        $this->postJson('/kehadiran', ['nip' => '123'] + self::ENTRY)->assertJsonValidationErrors('nip');
-        $this->postJson('/kehadiran', ['nama_kegiatan' => ''] + self::ENTRY)->assertJsonValidationErrors('nama_kegiatan');
+        $this->postJson('/kehadiran', ['nip' => '123'] + $entry)->assertJsonValidationErrors('nip');
+        $this->postJson('/kehadiran', self::ENTRY)->assertJsonValidationErrors('rapat');
         $this->assertDatabaseCount('attendances', 0);
     }
 }

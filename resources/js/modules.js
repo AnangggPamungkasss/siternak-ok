@@ -37,3 +37,10 @@ if (steps) {
 }
 const directory = document.querySelector('[data-region-search]')
 if (directory) createApp(RegionSearch).mount(directory)
+
+const meetings = document.getElementById('meetings')
+if (meetings) {
+    import('./Pages/Meetings.vue').then(({ default: Meetings }) => {
+        createApp(Meetings, JSON.parse(meetings.dataset.props)).mount(meetings)
+    })
+}

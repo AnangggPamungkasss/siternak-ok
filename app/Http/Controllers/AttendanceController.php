@@ -11,10 +11,24 @@ use Illuminate\Validation\ValidationException;
 
 class AttendanceController extends Controller
 {
-    public function create()
+    public function create(Request $request)
     {
+        $query = DB::table('meetings');
+        if ($request->has('rapat')) {
+            $query->where('token', $request->string('rapat')->toString());
+        } elseif ($request->filled('kegiatan')) {
+            $query->where('nama_kegiatan', $request->string('kegiatan')->squish()->toString())->orderByDesc('tanggal');
+        } else {
+            $query->where('utama', true);
+        }
+        $meeting = $query->firstOrFail();
+
         return response()->view('kehadiran', ['props' => [
-            'tanggal' => today()->toDateString(),
+            'tanggal' => $meeting->tanggal,
+            'activity' => $meeting->nama_kegiatan,
+            'location' => $meeting->lokasi,
+            'token' => $meeting->token,
+            'open' => (bool) $meeting->dibuka,
             'action' => route('kehadiran.store', [], false),
             'regions' => Regency::orderBy('name')->pluck('name'),
         ]])->header('Cache-Control', 'private, no-store');
@@ -23,15 +37,13 @@ class AttendanceController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'nama_kegiatan' => ['required', 'string', 'max:150'],
+            'rapat' => ['required', 'uuid'],
             'nama' => ['required', 'string', 'max:150'],
             'kabupaten' => ['required', 'string', 'max:100'],
             'nip' => ['required', 'string', 'regex:/^[0-9]{18}$/'],
             'tanda_tangan' => ['required', 'string', 'max:100000'],
         ], [
             'required' => 'Kolom :attribute wajib diisi.',
-            'nama_kegiatan.required' => 'Nama kegiatan wajib diisi.',
-            'nama_kegiatan.max' => 'Nama kegiatan maksimal 150 karakter.',
             'nip.regex' => 'NIP harus terdiri dari 18 angka.',
             'tanda_tangan.max' => 'Tanda tangan terlalu panjang. Hapus dan ulangi.',
         ]);
@@ -42,16 +54,23 @@ class AttendanceController extends Controller
         }
 
         $now = now();
-        $data['nama_kegiatan'] = str($data['nama_kegiatan'])->squish()->toString();
         $data['tanda_tangan'] = Crypt::encryptString(json_encode($strokes));
         try {
-            DB::table('attendances')->insert($data + [
-                'tanggal' => $now->toDateString(),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+            DB::transaction(function () use ($data, $now) {
+                $meeting = DB::table('meetings')->where('token', $data['rapat'])->lockForUpdate()->first();
+                if (! $meeting || ! $meeting->dibuka) {
+                    throw ValidationException::withMessages(['rapat' => 'Daftar hadir tidak tersedia atau sudah ditutup.']);
+                }
+                unset($data['rapat']);
+                DB::table('attendances')->insert($data + [
+                    'tanggal' => $meeting->tanggal,
+                    'nama_kegiatan' => $meeting->nama_kegiatan,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            });
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['nip' => 'NIP ini sudah terdaftar untuk kegiatan ini hari ini.']);
+            throw ValidationException::withMessages(['nip' => 'NIP ini sudah terdaftar untuk kegiatan ini.']);
         }
 
         return response()->json(['tanggal' => $now->toDateString()], 201);
@@ -88,14 +107,21 @@ class AttendanceController extends Controller
     {
         $validated = $request->validate(['tanggal' => ['sometimes', 'date_format:Y-m-d']]);
         $tanggal = $validated['tanggal'] ?? today()->toDateString();
-        $rows = DB::table('attendances')->where('tanggal', $tanggal)->orderBy('id')
-            ->get(['id', 'nama_kegiatan', 'nama', 'kabupaten', 'nip', 'tanda_tangan']);
+        $query = DB::table('attendances')->where('tanggal', $tanggal);
+        $activity = null;
+        if ($request->filled('rapat')) {
+            $meeting = DB::table('meetings')->where('tanggal', $tanggal)
+                ->where('token', $request->string('rapat')->toString())->firstOrFail();
+            $activity = $meeting->nama_kegiatan;
+            $query->where('nama_kegiatan', $activity);
+        }
+        $rows = $query->orderBy('id')->get(['id', 'nama_kegiatan', 'nama', 'kabupaten', 'nip', 'tanda_tangan', 'created_at']);
         foreach ($rows as $row) {
             $row->strokes = json_decode(Crypt::decryptString($row->tanda_tangan));
             unset($row->tanda_tangan);
         }
 
-        return response()->view('kehadiran', ['props' => compact('tanggal', 'rows')])
+        return response()->view('kehadiran', ['props' => compact('tanggal', 'rows', 'activity')])
             ->header('Cache-Control', 'private, no-store');
     }
 }
