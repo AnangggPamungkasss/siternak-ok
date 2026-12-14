@@ -86,6 +86,7 @@ class AttendanceTest extends TestCase
         $this->get('/kehadiran?kegiatan=Rapat+koordinasi')->assertSee($meeting->token);
         $url = route('kehadiran.index', ['tanggal' => $meeting->tanggal, 'rapat' => $meeting->token]);
         $this->getJson($url)->assertOk()->assertExactJson(['rows' => []]);
+        $this->get($url)->assertOk()->assertViewIs('reports.attendance')->assertSee('Belum ada peserta');
         $entry = ['rapat' => $meeting->token, 'nama' => 'Peserta kedua'] + self::ENTRY;
         $this->postJson('/kehadiran', $entry)->assertCreated();
         $this->getJson($url)->assertOk()->assertJsonCount(1, 'rows')
@@ -93,12 +94,51 @@ class AttendanceTest extends TestCase
             ->assertJsonPath('rows.0.strokes', json_decode(self::ENTRY['tanda_tangan']))
             ->assertJsonMissingPath('rows.0.tanda_tangan')
             ->assertDontSee(self::ENTRY['nama']);
-        $this->get('/kehadiran/rekap?tanggal=2026-12-14&rapat='.$meeting->token)
-            ->assertSee('Rapat koordinasi')->assertDontSee($original->nama_kegiatan);
+        $this->get($url)->assertOk()->assertViewIs('reports.attendance')
+            ->assertSee('Lampiran Laporan Pertanggungjawaban')->assertSee('Rapat koordinasi')
+            ->assertSee('Senin, 14 Desember 2026')->assertSee('Aula')->assertSee('1 orang')
+            ->assertSee('Peserta kedua')->assertSee(self::ENTRY['nip'])->assertSee('Bone Bolango')
+            ->assertSee('points="10,20 30,40"', false)->assertSee('Penanggung Jawab')
+            ->assertDontSee($original->nama_kegiatan)->assertDontSee(self::ENTRY['nama']);
         $this->putJson('/rapat/'.$meeting->id, ['dibuka' => false] + self::MEETING)->assertNoContent();
         $this->get('/kehadiran')->assertViewHas('props', fn ($props) => $props['open'] === false);
         $this->postJson('/kehadiran', $entry)->assertJsonValidationErrors('rapat');
         $this->assertDatabaseCount('attendances', 2);
+    }
+
+    public function test_signature_date_and_time_can_be_toggled_independently_per_meeting(): void
+    {
+        $this->withoutVite();
+        $this->travelTo(now()->parse('2026-12-15 09:34:00'));
+        $original = DB::table('meetings')->sole();
+        $this->postJson('/kehadiran', ['rapat' => $original->token] + self::ENTRY)->assertCreated();
+        $this->actingAs(User::factory()->create()->assignRole('admin_provinsi'));
+        $this->postJson('/rapat', self::MEETING)->assertNoContent();
+        $meeting = DB::table('meetings')->where('utama', true)->sole();
+        $this->postJson('/kehadiran', ['rapat' => $meeting->token] + self::ENTRY)->assertCreated();
+        $daily = '/kehadiran/rekap?tanggal=2026-12-14';
+        $report = $daily.'&rapat='.$meeting->token;
+        foreach ([
+            [false, false, ''],
+            [true, false, '15/12/2026'],
+            [false, true, '09:34 WITA'],
+            [true, true, '15/12/2026 09:34 WITA'],
+        ] as [$date, $time, $label]) {
+            $this->putJson('/rapat/'.$meeting->id, self::MEETING + [
+                'tampilkan_tanggal_ttd' => $date,
+                'tampilkan_jam_ttd' => $time,
+            ])->assertNoContent();
+            $this->getJson($daily)->assertJsonPath('rows.0.waktu_ttd', '15/12/2026 09:34 WITA')
+                ->assertJsonPath('rows.1.waktu_ttd', $label)->assertJsonMissingPath('rows.1.created_at');
+            $this->getJson($report)->assertJsonPath('rows.0.waktu_ttd', $label);
+            $print = $this->get($report)->assertOk()->assertSee('Senin, 14 Desember 2026')
+                ->assertSee('points="10,20 30,40"', false);
+            if ($label === '') {
+                $print->assertDontSee('<time>', false);
+            } else {
+                $print->assertSee('<time>'.$label.'</time>', false);
+            }
+        }
     }
 
     public function test_invalid_signatures_and_nip_are_rejected(): void

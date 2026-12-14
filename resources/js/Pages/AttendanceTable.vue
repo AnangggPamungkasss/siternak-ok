@@ -14,7 +14,7 @@ defineProps({ participants: Array, showActivity: Boolean })
                         <svg viewBox="0 0 900 360" fill="none" stroke="#152842" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
                             <polyline v-for="(line, i) in row.strokes" :key="i" :points="line.flat().join(' ')" />
                         </svg>
-                        <small>{{ row.created_at }} WITA</small>
+                        <small v-if="row.waktu_ttd">{{ row.waktu_ttd }}</small>
                     </td>
                 </tr>
             </tbody>

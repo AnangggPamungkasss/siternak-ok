@@ -37,6 +37,8 @@ class MeetingController extends Controller
             'lokasi' => ['nullable', 'string', 'max:255'],
             'dibuka' => ['required', 'boolean'],
             'utama' => ['required', 'boolean'],
+            'tampilkan_tanggal_ttd' => ['sometimes', 'boolean'],
+            'tampilkan_jam_ttd' => ['sometimes', 'boolean'],
         ]);
         $data['nama_kegiatan'] = Str::squish($data['nama_kegiatan']);
         $data['updated_at'] = now();

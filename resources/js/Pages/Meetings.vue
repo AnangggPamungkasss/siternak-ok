@@ -59,6 +59,8 @@ async function edit(item) {
     draft.value = {
         id: item?.id, nama_kegiatan: item?.nama_kegiatan ?? '', tanggal: item?.tanggal ?? props.today,
         lokasi: item?.lokasi ?? '', dibuka: item ? Boolean(item.dibuka) : true,
+        tampilkan_tanggal_ttd: Boolean(item?.tampilkan_tanggal_ttd ?? true),
+        tampilkan_jam_ttd: Boolean(item?.tampilkan_jam_ttd ?? true),
         utama: Boolean(item?.utama), current: Boolean(item?.utama), locked: Number(item?.jumlah ?? 0) > 0,
     }
     await nextTick()
@@ -70,11 +72,11 @@ async function save() {
     if (busy.value) return
     busy.value = true
     error.value = ''
-    const { id, nama_kegiatan, tanggal, lokasi, dibuka, utama } = draft.value
+    const { id, nama_kegiatan, tanggal, lokasi, dibuka, utama, tampilkan_tanggal_ttd, tampilkan_jam_ttd } = draft.value
     try {
         const result = await axios({
             method: id ? 'put' : 'post', url: id ? props.action + '/' + id : props.action,
-            data: { nama_kegiatan, tanggal, lokasi, dibuka, utama },
+            data: { nama_kegiatan, tanggal, lokasi, dibuka, utama, tampilkan_tanggal_ttd, tampilkan_jam_ttd },
             headers: { Accept: 'application/json' },
         })
         if (result.status !== 204) throw new Error()
@@ -126,6 +128,14 @@ async function copy(item) {
                 <label><input type="checkbox" v-model="draft.dibuka"> Buka daftar hadir hingga ditutup manual</label>
                 <label><input type="checkbox" v-model="draft.utama" :disabled="draft.current"> Tampilkan sebagai kegiatan utama di /kehadiran</label>
                 <p v-if="draft.current">Untuk mengganti kegiatan utama, pilih rapat lain sebagai kegiatan utama.</p>
+                <fieldset class="signature-settings">
+                    <legend>Keterangan di bawah tanda tangan</legend>
+                    <div class="fields">
+                        <label><input type="checkbox" v-model="draft.tampilkan_tanggal_ttd"> Tampilkan tanggal</label>
+                        <label><input type="checkbox" v-model="draft.tampilkan_jam_ttd"> Tampilkan jam (WITA)</label>
+                    </div>
+                    <p>Berlaku untuk daftar kehadiran, rekap harian, dan cetakan LPJ. Waktu pengisian tetap tersimpan.</p>
+                </fieldset>
                 <p v-if="error" role="alert">{{ error }}</p>
                 <div class="actions">
                     <button class="btn btn-primary">{{ busy ? 'Menyimpan…' : 'Simpan rapat' }}</button>
@@ -153,7 +163,7 @@ async function copy(item) {
             <div class="actions">
                 <button class="btn btn-primary" @click="copy(item)">{{ copied === item.id ? 'Tautan disalin' : 'Salin tautan' }}</button>
                 <a class="btn btn-outline" :href="item.link" target="_blank" rel="noopener">Lihat formulir</a>
-                <a class="btn btn-outline" :href="item.rekap" target="_blank" rel="noopener">Cetak / PDF</a>
+                <a class="btn btn-outline" :href="item.rekap" target="_blank" rel="noopener">Cetak LPJ / PDF</a>
                 <button class="btn btn-outline" :disabled="busy" @click="edit(item)">Pengaturan</button>
             </div>
             <input v-if="manual === item.id" class="form-control" aria-label="Salin tautan secara manual"
@@ -177,6 +187,8 @@ async function copy(item) {
 article, form { padding: clamp(16px, 3vw, 26px); background: var(--bg-surface); border: 1px solid var(--border); border-radius: 16px }
 form { border-top: 4px solid var(--primary) }
 fieldset { padding: 0; margin: 0; border: none }
+.signature-settings { padding: 12px 16px; border: 1px solid var(--border); border-radius: 10px; gap: 8px }
+.signature-settings legend { font-weight: 700; padding: 0 6px }
 .fields label { flex: 1 1 225px; min-width: 0 }
 label { font-weight: 600 }
 .form-control { display: block; margin-top: 5px; width: 100% }
