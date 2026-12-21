@@ -94,7 +94,11 @@ class FarmerController extends Controller
     public function searchJson(Request $request)
     {
         $user = auth()->user();
-        $search = $request->validate(['q' => 'required|string|min:2|max:100'])['q'];
+        $filters = $request->validate([
+            'q' => 'required|string|min:2|max:100',
+            'regency_id' => 'nullable|integer|exists:regencies,id',
+        ]);
+        $search = $filters['q'];
 
         $query = Farmer::where('is_active', true)->where(function ($query) use ($search, $user) {
             $query->where('name', 'LIKE', "%{$search}%");
@@ -105,6 +109,10 @@ class FarmerController extends Controller
 
         if ($user && $user->isAdminKabupaten()) {
             $query->where('regency_id', $user->regency_id);
+        }
+
+        if (!empty($filters['regency_id'])) {
+            $query->where('regency_id', $filters['regency_id']);
         }
 
         $farmers = $query->orderBy('name')->limit(15)->get($user->isAdmin()
@@ -119,6 +127,7 @@ class FarmerController extends Controller
         $filters = $request->validate([
             'q' => 'required_without:farmer_id|nullable|string|min:2|max:100',
             'farmer_id' => 'nullable|integer|min:1',
+            'regency_id' => 'nullable|integer|exists:regencies,id',
         ]);
         $user = $request->user();
         $term = $filters['q'] ?? null;
@@ -134,6 +143,10 @@ class FarmerController extends Controller
             ->with('village:id,name')->withCount('cows');
         if ($user->isAdminKabupaten()) {
             $farmers->where('regency_id', $user->regency_id);
+        }
+
+        if (!empty($filters['regency_id'])) {
+            $farmers->where('regency_id', $filters['regency_id']);
         }
 
         if ($farmerId) {

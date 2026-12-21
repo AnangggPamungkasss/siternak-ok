@@ -58,7 +58,7 @@ class UserController extends Controller
         $request->validate([
             'name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email',
-            'role' => 'required|in:admin,operator',
+            'role' => 'required|in:admin,operator,admin_operator',
             'regency_id' => 'nullable|exists:regencies,id',
             'password' => 'required|string|min:12|max:72',
             'phone' => 'nullable|string',
@@ -76,7 +76,7 @@ class UserController extends Controller
             'password' => Hash::make($request->password),
             'phone' => $request->phone,
             'is_active' => true,
-        ])->assignRole($this->spatieRole($request->role, $regencyId)));
+        ])->assignRole($this->assignedRoles($request->role, $regencyId)));
 
         return back()->with('success', 'Pengguna baru berhasil ditambahkan.');
     }
@@ -95,7 +95,7 @@ class UserController extends Controller
         $request->validate([
             'name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email,' . $id,
-            'role' => 'required|in:admin,operator',
+            'role' => 'required|in:admin,operator,admin_operator',
             'regency_id' => 'nullable|exists:regencies,id',
             'password' => 'nullable|string|min:12|max:72',
             'phone' => 'nullable|string',
@@ -119,13 +119,13 @@ class UserController extends Controller
 
         DB::transaction(function () use ($targetUser, $data, $request, $regencyId) {
             $locked = User::query()->lockForUpdate()->findOrFail($targetUser->id);
-            $role = $this->spatieRole($request->role, $regencyId);
-            if ($role !== 'inseminator' || User::normalizeWhatsappPhone($locked->phone) !== User::normalizeWhatsappPhone($data['phone'])) {
+            $roles = $this->assignedRoles($request->role, $regencyId);
+            if (!in_array('inseminator', $roles, true) || User::normalizeWhatsappPhone($locked->phone) !== User::normalizeWhatsappPhone($data['phone'])) {
                 $data['whatsapp_notifications_enabled'] = false;
                 $data['whatsapp_opt_in_at'] = null;
             }
             $locked->update($data);
-            $locked->syncRoles([$role]);
+            $locked->syncRoles($roles);
         });
         return back()->with('success', 'Data pengguna berhasil diperbarui.');
     }
@@ -157,12 +157,14 @@ class UserController extends Controller
             : 'Akun pengguna berhasil diaktifkan kembali.');
     }
 
-    private function spatieRole(string $legacyRole, ?int $regencyId): string
+    private function assignedRoles(string $role, ?int $regencyId): array
     {
-        return match (strtolower($legacyRole)) {
-            'admin' => $regencyId === null ? 'admin_provinsi' : 'admin_kabupaten_kota',
-            'operator' => 'inseminator',
-            default => 'guest',
+        $admin = $regencyId === null ? 'admin_provinsi' : 'admin_kabupaten_kota';
+
+        return match ($role) {
+            'admin' => [$admin],
+            'operator' => ['inseminator'],
+            'admin_operator' => [$admin, 'inseminator'],
         };
     }
 }

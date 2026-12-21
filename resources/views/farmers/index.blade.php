@@ -59,7 +59,7 @@
     {{-- Bar Pencarian & Filter --}}
     <div class="card card-pad">
         <form data-workspace-filters action="{{ route('farmers.index') }}" method="GET" class="form-grid">
-            <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama pemilik, NIK, atau HP..." class="form-control">
+            <input type="text" name="search" value="{{ $search }}" placeholder="{{ $canViewPrivateData ? 'Cari nama pemilik, NIK, atau HP...' : 'Cari nama pemilik...' }}" class="form-control">
 
             @if(!auth()->check() || !auth()->user()->isAdminKabupaten())
                 <select name="regency_id" class="form-select">
@@ -230,14 +230,53 @@
                     <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
             </div>
-            <form action="{{ route('farmers.store') }}" method="POST">
+            <form action="{{ route('farmers.store') }}" method="POST"
+                  x-data="{
+                      matches: [], area: @js($regencyId ?? ''), query: '', failed: false,
+                      async lookup() {
+                          const term = this.query.trim();
+                          const area = this.area;
+                          this.matches = [];
+                          this.failed = false;
+                          if (term.length < 2) return;
+                          const url = new URL(@js(route('farmers.search-json')));
+                          url.search = new URLSearchParams({q: term, regency_id: area});
+                          try {
+                              const response = await fetch(url, {headers: {Accept: 'application/json'}});
+                              if (!response.ok) throw new Error();
+                              const results = await response.json();
+                              if (term === this.query.trim() && area === this.area) this.matches = results;
+                          } catch {
+                              this.failed = true;
+                          }
+                      }
+                  }">
                 @csrf
                 <div class="modal-body stack-sm">
                     <div>
-                        <label for="add-farmer-name" class="form-label">Nama Lengkap Pemilik <span class="req">*</span></label>
-                        <input id="add-farmer-name" type="text" name="name" required placeholder="Contoh: Ahmad Mohamad" class="form-control">
+                        <label for="add-farmer-area" class="form-label">Kabupaten/kota</label>
+                        <select id="add-farmer-area" class="form-select" x-model="area" @change="$refs.village.value = ''; $nextTick(() => lookup())">
+                            @unless(auth()->user()->isAdminKabupaten())
+                                <option value="">Semua kabupaten/kota</option>
+                            @endunless
+                            @foreach($regencies as $reg)
+                                <option value="{{ $reg->id }}">{{ $reg->name }}</option>
+                            @endforeach
+                        </select>
                     </div>
                     <div>
+                        <label for="add-farmer-name" class="form-label">Nama Lengkap Pemilik <span class="req">*</span></label>
+                        <input id="add-farmer-name" x-model="query" @input.debounce.300ms="lookup()" type="text" name="name" required placeholder="Contoh: Ahmad Mohamad" class="form-control">
+                    </div>
+                    <div>
+                        <div x-show="matches.length" aria-live="polite" class="stack-xs">
+                            <strong>Peternak terdaftar dengan nama serupa</strong>
+                            <template x-for="person in matches" :key="person.id">
+                                <a :href="@js(route('farmers.index')) + '?' + new URLSearchParams({search: person.name, regency_id: area})"
+                                   x-text="[person.name, person.nik].filter(Boolean).join(' · ')"></a>
+                            </template>
+                        </div>
+                        <p x-show="failed" class="text-danger">Pencarian peternak gagal. Periksa koneksi.</p>
                         <label for="add-farmer-nik" class="form-label">NIK KTP (Opsional, 16 Digit)</label>
                         <input id="add-farmer-nik" type="text" name="nik" maxlength="16" placeholder="Kosongkan jika pemilik belum memiliki NIK" class="form-control font-mono tabular-nums">
                     </div>
@@ -247,10 +286,10 @@
                     </div>
                     <div>
                         <label for="add-farmer-village" class="form-label">Desa / Kelurahan Domisili <span class="req">*</span></label>
-                        <select id="add-farmer-village" name="village_id" required class="form-select">
+                        <select id="add-farmer-village" x-ref="village" name="village_id" required class="form-select">
                             <option value="">-- Pilih Desa/Kelurahan --</option>
                             @foreach($districts as $dist)
-                                <optgroup label="{{ $dist->regency->name ?? '' }} · Kec. {{ $dist->name }}">
+                                <optgroup :disabled="area && area != {{ $dist->regency_id }}" x-show="!area || area == {{ $dist->regency_id }}" label="{{ $dist->regency->name ?? '' }} · Kec. {{ $dist->name }}">
                                     @foreach($dist->villages as $v)
                                         <option value="{{ $v->id }}">{{ $v->name }}</option>
                                     @endforeach

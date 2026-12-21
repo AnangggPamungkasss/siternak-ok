@@ -67,11 +67,13 @@
                 </div>
 
                 <div>
-                    <label for="edit-calf-condition" class="form-label">Kondisi Saat Lahir</label>
+                    <label for="edit-calf-condition" class="form-label">Status pedet saat lahir</label>
                     <select id="edit-calf-condition" name="condition" class="form-select">
-                        <option value="Sehat" {{ old('condition', $calf->condition) === 'Sehat' ? 'selected' : '' }}>Sehat</option>
-                        <option value="Cacat" {{ old('condition', $calf->condition) === 'Cacat' ? 'selected' : '' }}>Cacat</option>
-                        <option value="Mati" {{ old('condition', $calf->condition) === 'Mati' ? 'selected' : '' }}>Mati</option>
+                        <option value="Sehat" {{ old('condition', $calf->condition) === 'Sehat' ? 'selected' : '' }}>Hidup · Sehat</option>
+                        <option value="Cacat" {{ old('condition', $calf->condition) === 'Cacat' ? 'selected' : '' }}>Hidup · Cacat</option>
+                        @unless($calf->is_promoted)
+                            <option value="Mati" {{ old('condition', $calf->condition) === 'Mati' ? 'selected' : '' }}>Mati</option>
+                        @endunless
                     </select>
                 </div>
             </div>

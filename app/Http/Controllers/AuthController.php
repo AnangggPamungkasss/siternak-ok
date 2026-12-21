@@ -32,7 +32,7 @@ class AuthController extends Controller
             $totalIb = PregnancyRecord::whereHas('cow', fn($q) => $q->where('regency_id', $user->regency_id))->count();
             $totalFarmers = \App\Models\Farmer::where('regency_id', $user->regency_id)->count();
             $totalInseminators = \App\Models\User::role('inseminator')->where('regency_id', $user->regency_id)->count();
-        } elseif ($user && $user->isOperator()) {
+        } elseif ($user && $user->isOperator() && !$user->isAdmin()) {
             $totalCows = Cow::forOperator($user)->count();
             $totalCalves = Calf::whereHas('cow', fn($q) => $q->forOperator($user))->count();
             $totalIb = PregnancyRecord::where('operator_id', $user->id)->count();
@@ -49,7 +49,19 @@ class AuthController extends Controller
         if (!$user?->canOperate() || ($user->isAdminProvinsi() && $request->boolean('preview'))) {
             $landing = LandingPageSetting::find(LandingPageSetting::PUBLIC_PAGE_ID);
 
-            return view('landing', compact('landing', 'totalCows', 'totalCalves', 'totalIb'));
+            $status = null;
+            if ($request->isMethod('post')) {
+                $nik = $request->input('cow_nik');
+                $cow = is_string($nik) && strlen($nik) <= 80 && filled($nik)
+                    ? Cow::where('cow_nik', $nik)->first(['current_status', 'health_status'])
+                    : null;
+                $status = $cow
+                    ? implode(' · ', array_filter([$cow->current_status, $cow->isExited() ? null : $cow->health_status]))
+                    : 'Sapi tidak ditemukan. Periksa NIK ternak dan tanda bacanya.';
+            }
+
+            return response()->view('landing', compact('landing', 'totalCows', 'totalCalves', 'totalIb', 'status'))
+                ->header('Cache-Control', 'private, no-store');
         }
 
         return view('home', compact('totalCows', 'totalCalves', 'totalIb', 'totalFarmers', 'totalInseminators'));
@@ -174,7 +186,7 @@ class AuthController extends Controller
         if ($candidate && Hash::check($credentials['password'], $candidate->password) && $loginRole) {
             $actualRoleKey = $this->loginPortal($candidate);
 
-            if ($actualRoleKey !== $loginRole) {
+            if ($actualRoleKey !== $loginRole && !($loginRole === 'inseminator' && $candidate->isOperator())) {
                 $roleLabels = [
                     'admin_provinsi' => 'Role 1 · Admin Provinsi',
                     'admin_kabupaten' => 'Role 2 · Admin Kabupaten/Kota (Recorder Dinas)',

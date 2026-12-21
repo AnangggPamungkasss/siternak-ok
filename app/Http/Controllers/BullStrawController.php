@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use App\Models\BullStraw;
+use App\Models\BullStrawAudit;
 use App\Models\Cow;
 use App\Models\PregnancyRecord;
 
@@ -42,6 +44,18 @@ class BullStrawController extends Controller
         return view('straws.index', compact('straws', 'breedStocks', 'breeds', 'search'));
     }
 
+    public function audits(Request $request)
+    {
+        abort_unless($request->user()?->isAdminProvinsi(), 403);
+        $filters = $request->validate(['batch' => 'nullable|integer|min:1']);
+        $batch = $filters['batch'] ?? null;
+        $audits = BullStrawAudit::query()
+            ->when($batch, fn ($query) => $query->where('bull_straw_id', $batch))
+            ->latest('id')->paginate(20)->withQueryString();
+
+        return view('straws.audits', compact('audits', 'batch'));
+    }
+
     public function store(Request $request)
     {
         if (!auth()->check() || !auth()->user()->isAdminProvinsi()) {
@@ -74,7 +88,7 @@ class BullStrawController extends Controller
             'stock' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_STOCK],
         ]);
 
-        BullStraw::create([
+        $attributes = [
             'code' => $request->code,
             'kode_bull' => $request->kode_bull,
             'kode_batch' => $request->kode_batch,
@@ -84,7 +98,12 @@ class BullStrawController extends Controller
             'stock' => (int) $request->input('stock', 1),
             'is_active' => true,
             'notes' => $request->notes,
-        ]);
+        ];
+
+        DB::transaction(function () use ($attributes) {
+            $straw = BullStraw::create($attributes);
+            BullStrawAudit::record($straw, 'Stok awal');
+        });
 
         return back()->with('success', "Identitas Pejantan (Bull: {$request->kode_bull}) berhasil ditambahkan ke master straw Provinsi.");
     }
@@ -115,13 +134,29 @@ class BullStrawController extends Controller
             'bull_name' => 'nullable|string|max:100',
             'producer' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
-            'stock_to_add' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_STOCK],
+            'stock_to_add' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_STOCK, 'prohibits:stock'],
+            'stock' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_STOCK],
+            'original_stock' => ['required_with:stock', 'nullable', 'integer', 'min:0', 'max:'.self::MAX_STOCK],
             'is_active' => 'sometimes|boolean',
+        ], [
+            'stock.integer' => 'Stok akhir harus berupa bilangan bulat.',
+            'stock.min' => 'Stok akhir tidak boleh negatif.',
+            'original_stock.required_with' => 'Buka kembali formulir Edit untuk memeriksa stok terbaru.',
+            'stock_to_add.prohibits' => 'Pilih salah satu antara koreksi stok dan penambahan stok.',
         ]);
 
         DB::transaction(function () use ($request, $id) {
             $straw = BullStraw::query()->lockForUpdate()->findOrFail($id);
-            $stock = $this->stockAfterAddition($straw, (int) $request->input('stock_to_add'));
+            if ($request->filled('stock')) {
+                if ($request->integer('original_stock') !== $straw->stock) {
+                    throw ValidationException::withMessages([
+                        'stock' => "Stok {$straw->display_label} sudah berubah menjadi {$straw->stock} unit. Buka kembali Edit dan periksa jumlahnya.",
+                    ]);
+                }
+                $stock = $request->integer('stock');
+            } else {
+                $stock = $this->stockAfterAddition($straw, (int) $request->input('stock_to_add'));
+            }
 
             $isActive = $request->has('is_active')
                 ? $request->boolean('is_active')
@@ -135,12 +170,64 @@ class BullStrawController extends Controller
                 'breed' => $request->breed,
                 'producer' => trim((string) $request->producer) ?: 'BBIB Singosari',
                 'stock' => $stock,
-                'is_active' => $isActive,
+                'is_active' => $stock > 0 && $isActive,
                 'notes' => $request->notes,
             ]);
+            $action = $request->filled('stock') ? 'Koreksi stok' : 'Tambah stok';
+            BullStrawAudit::record($straw, $straw->wasChanged('stock') ? $action : 'Edit identitas');
         });
 
         return back()->with('success', "Master Straw Pejantan ({$straw->kode_bull}) berhasil diperbarui.");
+    }
+
+    public function damage(Request $request, BullStraw $straw)
+    {
+        abort_unless($request->user()?->isAdminProvinsi(), 403);
+        $data = $request->validateWithBag('damage', [
+            'original_stock' => ['required', 'integer', 'min:1', 'max:'.self::MAX_STOCK],
+            'quantity' => ['required', 'integer', 'min:1', 'lte:original_stock'],
+            'reason' => 'required|string|max:500',
+            'photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ], [
+            'quantity.lte' => 'Jumlah rusak melebihi stok tersedia.',
+            'photo.required' => 'Lampirkan foto straw yang rusak.',
+            'photo.max' => 'Ukuran foto maksimal 5 MB.',
+        ]);
+
+        $path = $request->file('photo')->store('straw-damage', 'local');
+        if (!$path) {
+            return back()->with('error', 'Foto gagal disimpan. Silakan coba lagi.');
+        }
+
+        try {
+            DB::transaction(function () use ($straw, $data, $path) {
+                $locked = BullStraw::lockForUpdate()->findOrFail($straw->id);
+                if (!$locked->is_active || $locked->stock !== (int) $data['original_stock']) {
+                    throw ValidationException::withMessages([
+                        'quantity' => 'Stok atau status batch sudah berubah. Periksa kembali sebelum mencatat kerusakan.',
+                    ])->errorBag('damage');
+                }
+                $remaining = $locked->stock - (int) $data['quantity'];
+                $locked->update(['stock' => $remaining, 'is_active' => $remaining > 0]);
+                BullStrawAudit::record($locked, 'Straw rusak', $path, $data['reason']);
+            });
+        } catch (\Throwable $error) {
+            Storage::disk('local')->delete($path);
+            throw $error;
+        }
+
+        return back()->with('success', "{$data['quantity']} unit straw rusak dicatat dan dikurangi dari stok.");
+    }
+
+    public function photo(Request $request, BullStrawAudit $audit)
+    {
+        abort_unless($request->user()?->isAdminProvinsi(), 403);
+        abort_unless($audit->damage_photo && Storage::disk('local')->exists($audit->damage_photo), 404);
+
+        return Storage::disk('local')->response($audit->damage_photo, null, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function restock(Request $request, BullStraw $straw)
@@ -158,6 +245,7 @@ class BullStrawController extends Controller
                 'stock' => $stock,
                 'is_active' => $locked->is_active || $locked->stock === 0,
             ]);
+            BullStrawAudit::record($locked, 'Tambah stok');
 
             return $locked;
         });
@@ -183,17 +271,21 @@ class BullStrawController extends Controller
             return back()->with('error', 'Master data straw pejantan hanya dapat dihapus oleh Admin Provinsi.');
         }
 
-        $straw = BullStraw::findOrFail($id);
-        $code = $straw->effective_kode_bull;
+        return DB::transaction(function () use ($id) {
+            $straw = BullStraw::query()->lockForUpdate()->findOrFail($id);
+            $code = $straw->effective_kode_bull;
 
-        if (PregnancyRecord::where('bull_straw_id', $straw->id)->exists()) {
-            $straw->update(['is_active' => false]);
+            if (PregnancyRecord::where('bull_straw_id', $straw->id)->exists()) {
+                $straw->update(['is_active' => false]);
+                BullStrawAudit::record($straw, 'Arsipkan straw');
 
-            return back()->with('info', "Master Straw {$code} sudah dipakai pada riwayat IB, sehingga dinonaktifkan (diarsipkan) alih-alih dihapus permanen.");
-        }
+                return back()->with('info', "Master Straw {$code} sudah dipakai pada riwayat IB, sehingga dinonaktifkan (diarsipkan) alih-alih dihapus permanen.");
+            }
 
-        $straw->delete();
+            $straw->delete();
+            BullStrawAudit::record($straw, 'Hapus straw');
 
-        return back()->with('success', "Master Straw Pejantan {$code} berhasil dihapus.");
+            return back()->with('success', "Master Straw Pejantan {$code} berhasil dihapus.");
+        });
     }
 }

@@ -45,6 +45,7 @@
         regencies: @js($regenciesPayload),
         straws: @js($strawsPayload),
         farmersList: [],
+        farmerArea: '',
         farmerSearch: '',
         farmerLookupState: 'idle',
         farmerLookupRequest: 0,
@@ -78,7 +79,7 @@
         },
         searchFarmer() {
             const q = this.farmerSearch.trim();
-            if (q.length >= 2) this.lookupFarmers({ q });
+            if (q.length >= 2) this.lookupFarmers({ q, regency_id: this.farmerArea });
         },
         async lookupFarmers(params, restore = false) {
             const requestNumber = ++this.farmerLookupRequest;
@@ -239,6 +240,13 @@
                 </div>
 
                 <div x-show="farmerMode === 'existing'" class="stack-xs">
+                    <label for="ins-farmer-area" class="form-label">Kabupaten/kota peternak</label>
+                    <select id="ins-farmer-area" class="form-select" x-model="farmerArea" @change="resetFarmerSearch(); $nextTick(() => searchFarmer())">
+                        <option value="">Semua kabupaten/kota</option>
+                        @foreach($regencies as $regency)
+                            <option value="{{ $regency->id }}">{{ $regency->name }}</option>
+                        @endforeach
+                    </select>
                     <label for="ins-farmer-search" class="form-label">Cari peternak, nama sapi, atau NIK sapi</label>
                     <input id="ins-farmer-search" x-ref="farmerInput" type="search" maxlength="100" autocomplete="off" class="form-control"
                            x-model="farmerSearch" @input="resetFarmerSearch()"

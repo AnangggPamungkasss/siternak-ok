@@ -146,7 +146,7 @@
                                     <a href="{{ route('calves.edit', $calf->id) }}" class="action-item action-item-warning" role="menuitem">
                                         <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Data
                                     </a>
-                                    @if($calf->gender == 'Betina' && !$calf->is_promoted)
+                                    @if($calf->gender == 'Betina' && $calf->condition !== 'Mati' && !$calf->is_promoted)
                                         <form action="{{ route('calves.promote', $calf->id) }}" method="POST" onsubmit="return confirm('Promosikan pedet betina ini menjadi Sapi Akseptor Siap IB?');">
                                             @csrf
                                             <button type="submit" class="action-item action-item-primary" role="menuitem">
@@ -183,6 +183,7 @@
                     </div>
 
                     <span class="badge {{ $calf->gender == 'Jantan' ? 'badge-info' : 'badge-warning' }}">{{ $calf->gender }}</span>
+                    <span class="badge {{ $calf->condition === 'Mati' ? 'badge-danger' : 'badge-neutral' }}">{{ $calf->birth_status }}</span>
                 </div>
             </div>
             @empty
@@ -221,7 +222,7 @@
                                         <a href="{{ route('calves.edit', $calf->id) }}" class="action-item action-item-warning" role="menuitem">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Data
                                         </a>
-                                        @if($calf->gender == 'Betina' && !$calf->is_promoted)
+                                        @if($calf->gender == 'Betina' && $calf->condition !== 'Mati' && !$calf->is_promoted)
                                             <form action="{{ route('calves.promote', $calf->id) }}" method="POST" onsubmit="return confirm('Promosikan pedet betina ini menjadi Sapi Akseptor Siap IB?');">
                                                 @csrf
                                                 <button type="submit" class="action-item action-item-primary" role="menuitem">
@@ -247,6 +248,7 @@
                         <td>
                             <span class="fw-600" style="margin-right: 4px;">{{ $calf->breed ?? '-' }}</span>
                             <span class="badge {{ $calf->gender == 'Jantan' ? 'badge-info' : 'badge-warning' }}">{{ $calf->gender }}</span>
+                            <span class="badge {{ $calf->condition === 'Mati' ? 'badge-danger' : 'badge-neutral' }}">{{ $calf->birth_status }}</span>
                         </td>
                         <td class="fw-600 tabular-nums">
                             {{ $calf->birth_date ? \Carbon\Carbon::parse($calf->birth_date)->translatedFormat('d M Y') : '-' }}

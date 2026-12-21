@@ -25,6 +25,7 @@ use App\Http\Controllers\MeetingController;
 
 // Public Home Landing Page & Authentication Routes
 Route::get('/', [AuthController::class, 'showHome'])->name('home');
+Route::post('/cek-sapi', [AuthController::class, 'showHome'])->middleware('throttle:10,1')->name('cows.public-status');
 Route::get('/kehadiran', [AttendanceController::class, 'create'])->name('kehadiran.create');
 Route::post('/kehadiran', [AttendanceController::class, 'store'])->middleware('throttle:60,1')->name('kehadiran.store');
 Route::get('/kehadiran/rekap', [AttendanceController::class, 'index'])
@@ -134,6 +135,9 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota'])->group(f
 
 // Pengelolaan master straw dan wilayah hanya untuk Admin Provinsi.
 Route::middleware(['auth', 'role:admin_provinsi', 'permission:manage-straws'])->group(function () {
+    Route::post('/straws/{straw}/damage', [BullStrawController::class, 'damage'])->name('straws.damage');
+    Route::get('/straws/audit/{audit}/photo', [BullStrawController::class, 'photo'])->name('straws.photo');
+    Route::get('/straws/audit', [BullStrawController::class, 'audits'])->name('straws.audits');
     Route::post('/straws', [BullStrawController::class, 'store'])->name('straws.store');
     Route::patch('/straws/{straw}/stock', [BullStrawController::class, 'restock'])->name('straws.restock');
     Route::put('/straws/{id}', [BullStrawController::class, 'update'])->name('straws.update');

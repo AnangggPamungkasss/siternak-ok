@@ -44,7 +44,7 @@
                         <a href="{{ route('cows.show', $calf->promoted_cow_id) }}" class="text-xs text-primary fw-600">Lihat Profil Sapi Siap IB</a>
                     </div>
                 </div>
-            @elseif($calf->gender === 'Betina' && auth()->user()?->can('update', $calf))
+            @elseif($calf->gender === 'Betina' && $calf->condition !== 'Mati' && auth()->user()?->can('update', $calf))
                 <form action="{{ route('calves.promote', $calf->id) }}" method="POST" onsubmit="return confirm('Promosikan anak sapi betina ini menjadi Sapi Siap IB dewasa?')">
                     @csrf
                     <button type="submit" class="btn btn-primary">
@@ -74,7 +74,7 @@
                 </div>
                 <div class="kv-row">
                     <span class="kv-label">Kondisi Lahir:</span>
-                    <span class="kv-value">{{ $calf->condition }}</span>
+                    <span class="kv-value">{{ $calf->condition === 'Mati' ? 'Mati' : $calf->birth_status.' · '.$calf->condition }}</span>
                 </div>
                 <div class="kv-row">
                     <span class="kv-label">Catatan Tambahan:</span>

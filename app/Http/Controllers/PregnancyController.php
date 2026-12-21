@@ -431,7 +431,7 @@ class PregnancyController extends Controller
             'calf_breed' => 'nullable|string|max:100',
             'calf_nik' => 'nullable|string|max:50',
             'calf_weight' => 'nullable|numeric|min:0',
-            'calf_condition' => 'nullable|in:Sehat,Cacat,Mati',
+            'calf_condition' => 'sometimes|required_if:action,birth_yes|nullable|in:Sehat,Cacat,Mati',
             'notes' => 'nullable|string',
         ]);
 

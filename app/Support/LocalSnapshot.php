@@ -14,7 +14,7 @@ final class LocalSnapshot
     private const TABLES = [
         'regencies', 'districts', 'villages', 'users', 'farmers', 'bull_straws',
         'cows', 'pregnancy_records', 'calves', 'model_has_roles', 'model_has_permissions',
-        'whatsapp_daily_limits', 'landing_page_settings',
+        'whatsapp_daily_limits', 'landing_page_settings', 'bull_straw_audits',
     ];
 
     private const PIVOTS = [
@@ -77,6 +77,10 @@ final class LocalSnapshot
     {
         $json = gzdecode(self::cipher($key)->decryptString($payload));
         $tables = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        // Older snapshots predate the stock audit table.
+        if (is_array($tables) && !array_key_exists('bull_straw_audits', $tables)) {
+            $tables['bull_straw_audits'] = [];
+        }
         if (array_keys($tables) !== self::TABLES || empty($tables['users'])) {
             throw new RuntimeException('Paket tidak lengkap atau tidak berisi akun.');
         }

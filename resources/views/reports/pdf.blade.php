@@ -416,7 +416,7 @@
                         <td class="mono fw-bold">{{ $calf->calf_nik }}</td>
                         <td>
                             <span class="fw-bold">{{ $calf->name }}</span>
-                            <span class="sub-line">{{ $calf->breed ?? '-' }} &middot; Kondisi: {{ $calf->condition ?? 'Sehat' }}</span>
+                            <span class="sub-line">{{ $calf->breed ?? '-' }} &middot; {{ $calf->birth_status }} {{ $calf->condition === 'Mati' ? '' : $calf->condition }}</span>
                         </td>
                         <td class="text-center fw-bold">{{ $calf->gender }}</td>
                         <td class="text-center">{{ $calf->birth_date ? \Carbon\Carbon::parse($calf->birth_date)->format('d/m/Y') : '-' }}</td>

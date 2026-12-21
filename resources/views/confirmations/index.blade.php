@@ -295,10 +295,11 @@
                                                                    value="{{ $birthFormHasErrors ? old('calf_weight') : '' }}" class="form-control tabular-nums">
                                                         </div>
                                                         <div>
-                                                            <label for="calf-condition-{{ $rec->id }}" class="form-label">Kondisi</label>
-                                                            <select id="calf-condition-{{ $rec->id }}" name="calf_condition" class="form-select">
+                                                            <label for="calf-condition-{{ $rec->id }}" class="form-label">Status pedet saat lahir</label>
+                                                            <select id="calf-condition-{{ $rec->id }}" name="calf_condition" required class="form-select">
+                                                                <option value="">Pilih status lahir</option>
                                                                 @foreach(['Sehat', 'Cacat', 'Mati'] as $condition)
-                                                                    <option value="{{ $condition }}" @selected($birthFormHasErrors && old('calf_condition') === $condition)>{{ $condition }}</option>
+                                                                    <option value="{{ $condition }}" @selected($birthFormHasErrors && old('calf_condition') === $condition)>{{ $condition === 'Mati' ? 'Mati' : 'Hidup · '.$condition }}</option>
                                                                 @endforeach
                                                             </select>
                                                         </div>

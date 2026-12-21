@@ -12,6 +12,7 @@ use App\Models\Village;
 use App\Models\PregnancyRecord;
 use App\Models\User;
 use App\Models\BullStraw;
+use App\Models\BullStrawAudit;
 use App\Services\CattleNikGenerator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -113,7 +114,7 @@ class CowController extends Controller
         $farmers = ($isAdminKab
             ? Farmer::where('regency_id', $user->regency_id)->where('is_active', true)
             : Farmer::where('is_active', true))
-            ->with(['cows' => fn($q) => $q->select('id', 'farmer_id', 'cow_nik', 'name', 'breed', 'current_status')->latest()])
+            ->with(['village:id,name', 'cows' => fn($q) => $q->select('id', 'farmer_id', 'cow_nik', 'name', 'breed', 'current_status')->latest()])
             ->withCount('cows')
             ->orderBy('name')
             ->get();
@@ -370,6 +371,7 @@ class CowController extends Controller
                 'stock' => $remainingStock,
                 'is_active' => $remainingStock > 0,
             ]);
+            BullStrawAudit::record($straw, 'Pemakaian IB');
         });
     }
 
@@ -506,6 +508,7 @@ class CowController extends Controller
             'birth_date' => ['nullable', 'date'],
             'farmer_id' => ['required', 'exists:farmers,id'],
             'village_id' => ['required', 'exists:villages,id'],
+            'health_status' => ['sometimes', 'nullable', 'in:Sehat,Sakit'],
             'current_status' => ['prohibited'],
             'exit_reason_details' => ['prohibited'],
         ], [
@@ -532,6 +535,7 @@ class CowController extends Controller
 
         $cow->update([
             'name' => $cowName,
+            'health_status' => $request->input('health_status', $cow->health_status),
             'breed' => $request->breed,
             'birth_date' => $request->birth_date,
             'farmer_id' => $farmer->id,

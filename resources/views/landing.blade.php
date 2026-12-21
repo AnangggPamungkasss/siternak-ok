@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Public+Sans:wght@400;500;600;700&display=swap">
-    <link rel="stylesheet" href="{{ asset('css/landing.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('css/landing.css') }}?v=3">
     <script src="{{ asset('js/landing-carousel.js') }}" defer></script>
 </head>
 <body>
@@ -64,6 +64,7 @@
                     <p>{{ $description }}</p>
                     <div class="hero-actions">
                         <a class="site-button button-primary" href="{{ route('dashboard') }}">Buka Dashboard <span aria-hidden="true">→</span></a>
+                        <a class="text-link" href="#cek-sapi">Cek status sapi</a>
                         <a class="text-link" href="#layanan">Lihat layanan <span aria-hidden="true">↓</span></a>
                     </div>
                 </div>
@@ -83,6 +84,24 @@
                 <span class="screen-reader" data-slide-status aria-live="polite"></span>
             </section>
         </div>
+
+        <section class="site-frame cow-lookup" id="cek-sapi" aria-labelledby="lookup-title">
+            <div>
+                <h2 id="lookup-title">Cek status sapi</h2>
+                <p>Masukkan NIK ternak lengkap sesuai kartu sapi.</p>
+            </div>
+            <form action="{{ route('cows.public-status') }}#cek-sapi" method="POST">
+                @csrf
+                <label for="public-cow-nik">NIK ternak</label>
+                <div>
+                    <input id="public-cow-nik" name="cow_nik" maxlength="80" required autocomplete="off" placeholder="NIK pada kartu sapi">
+                    <button class="site-button button-primary" type="submit">Cek status</button>
+                </div>
+                @if(isset($status))
+                    <p role="status">{{ $status }}</p>
+                @endif
+            </form>
+        </section>
 
         <section id="ringkasan" class="site-frame" aria-labelledby="judul-ringkasan">
             <div class="summary">

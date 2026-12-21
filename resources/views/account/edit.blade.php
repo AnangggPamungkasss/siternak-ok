@@ -10,23 +10,23 @@
                 <i class="fa-solid fa-user-gear text-primary" aria-hidden="true"></i>
                 <span>Kelola Akun</span>
             </h1>
-            <p class="page-header-sub">Perbarui kata sandi untuk menjaga keamanan akun Anda.</p>
+            <p class="page-header-sub">Perbarui identitas, kontak, dan kata sandi Anda.</p>
         </div>
 
-        <div class="grid-2">
-            <div>
-                <div class="form-label">Nama pengguna</div>
-                <div class="form-control" aria-readonly="true">{{ $user->name }}</div>
-            </div>
-            <div>
-                <div class="form-label">Email akun</div>
-                <div class="form-control" aria-readonly="true">{{ $user->email }}</div>
-            </div>
-        </div>
-
-        <form action="{{ route('account.update') }}" method="POST" class="stack-sm" autocomplete="off">
+        <form action="{{ route('account.update') }}" method="POST" class="stack-sm">
             @csrf
             @method('PUT')
+            @foreach(['name' => 'Nama pengguna', 'email' => 'Email akun', 'phone' => 'Nomor telepon'] as $field => $label)
+                <div>
+                    <label for="account-{{ $field }}" class="form-label">{{ $label }}</label>
+                    <input id="account-{{ $field }}" type="{{ ['name' => 'text', 'phone' => 'tel', 'email' => 'email'][$field] }}"
+                           name="{{ $field }}" value="{{ old($field, $user->$field) }}" @required($field !== 'phone') class="form-control">
+                    @error($field)<p class="text-danger text-sm" role="alert">{{ $message }}</p>@enderror
+                </div>
+            @endforeach
+            @if($user->whatsapp_notifications_enabled)
+                <p class="form-hint">Jika nomor berubah, aktifkan kembali pengingat WhatsApp untuk nomor baru.</p>
+            @endif
 
             <div>
                 <label for="account-password" class="form-label">Kata Sandi Baru</label>

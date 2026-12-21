@@ -1,0 +1,89 @@
+PHPUnit 11.5.56 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.3.0
+Configuration: H:\laravel\siternak\phpunit.xml
+
+.......................................................           55 / 55 (100%)
+
+Time: 00:44.045, Memory: 64.00 MB
+
+Account Management (Tests\Feature\AccountManagement)
+ ✔ Authenticated user can open personal account page
+ ✔ User can change own password with confirmation
+ ✔ Empty password keeps existing password unchanged
+ ✔ Account page requires authentication
+
+Attendance (Tests\Feature\Attendance)
+ ✔ Reseeding preserves the link and admin settings
+ ✔ Default meeting and late signature keep the original event date
+ ✔ Admin can change default share filter and close a meeting
+ ✔ Signature date and time can be toggled independently per meeting
+ ✔ Invalid signatures and nip are rejected
+
+Cow Deactivation (Tests\Feature\CowDeactivation)
+ ✔ Deactivation requires a reason and other requires details
+ ✔ Deactivation saves reason and marks cow exited
+ ✔ Cow list shows exited cows after active cows
+
+Example (Tests\Feature\Example)
+ ✔ The application returns a successful response
+ ✔ Dashboard distinguishes ib cows services and calf breeds
+ ✔ Dashboard selected regency shows scope and can return to all regions
+ ✔ Confirmation stage names match requested lifecycle labels
+ ✔ Operator poll marks due stage two and three reminders
+ ✔ Pregnancy controls advance at 90 180 270 days after seven day grace
+ ✔ Exited cow stops monitoring but keeps cow and ib history
+ ✔ Birth confirmation requires and preserves the actual birth date
+ ✔ Pedet exports match directory search and excel has its own sheet
+ ✔ Ib farmer lookup finds a cow by nik and excludes inactive farmers
+ ✔ All updated blade views render successfully across roles
+ ✔ Disnakbun revision workflows custom farmer auto name custom straw backdate and ib ke 2
+ ✔ Confirmation queue orders overdue today and upcoming without sending early reminders
+ ✔ Straw search and restock preserve identity and enforce province access
+ ✔ Straw stock is consumed one unit at a time and can be restocked
+ ✔ Demo mode lists active demo accounts for each login portal
+ ✔ Demo password is prefilled for matching local accounts only
+ ✔ Pdf reports match each menu and three role login portals work
+
+Example (Tests\Unit\Example)
+ ✔ That true is true
+
+Gatewa Webhook (Tests\Feature\GatewaWebhook)
+ ✔ Incoming message is saved once per device
+ ✔ Delivery events preserve each ack level
+ ✔ Rejects invalid requests and ignores own messages
+
+Inseminator Leaderboard (Tests\Feature\InseminatorLeaderboard)
+ ✔ Leaderboard ranks by cr then uses consistent tie breakers and shows regency
+
+Landing Page Settings (Tests\Feature\LandingPageSettings)
+ ✔ Province admin can publish and replace the public banner
+ ✔ Only province admins can edit and non image uploads are rejected
+ ✔ Additional slides can be published and restored independently
+
+Local Snapshot (Tests\Feature\LocalSnapshot)
+ ✔ Transfer keeps links but not sessions and refuses an existing installation
+ ✔ Wrong key cannot open a snapshot
+
+Security Hardening (Tests\Feature\SecurityHardening)
+ ✔ Farmer lookup restricts contact details to administrators
+ ✔ Staff writes respect record assignments and regency
+ ✔ Login rejects legacy password and limits repeated attempts
+
+Whatsapp Reminder (Tests\Feature\WhatsappReminder)
+ ✔ Cron queues whatsapp once and dispatches to the assigned operator
+ ✔ Browser poll and acknowledgement keep whatsapp delivery independent
+ ✔ Consent is required and checked again before sending
+ ✔ Temporary gateway error reuses the same event id
+ ✔ Daily limit defers the second record without consuming an attempt
+ ✔ Manual tests bypass the daily limit without enabling automatic messages
+ ✔ Gowa check does not use the daily slot and send uses personal payload
+ ✔ Number check supports servers requiring get
+ ✔ Direct gateway does not retry an uncertain result
+
+Workspace (Tests\Feature\Workspace)
+ ✔ Staff pages share navigation but keep administration links private
+ ✔ Operator dashboard limits history and uses the latest service for repeat ib
+ ✔ Regional admin never receives another regions data
+
+OK (55 tests, 732 assertions)

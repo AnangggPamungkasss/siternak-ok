@@ -106,7 +106,7 @@
                     <td class="text-center">{{ $index + 1 }}</td>
                     <td style="font-family: monospace; font-weight: bold;">{{ $row->calf_nik }}</td>
                     <td><strong>{{ $row->name }}</strong> ({{ $row->breed ?? '-' }})</td>
-                    <td class="text-center" style="font-weight: bold;">{{ $row->gender }}</td>
+                    <td class="text-center" style="font-weight: bold;">{{ $row->gender }} · {{ $row->birth_status }}</td>
                     <td class="text-center">{{ $row->birth_date ? \Carbon\Carbon::parse($row->birth_date)->format('d/m/Y') : '-' }}</td>
                     <td class="text-center">{{ $row->birth_weight ? $row->birth_weight . ' kg' : '-' }}</td>
                     <td style="font-family: monospace;">{{ $row->motherCow->cow_nik ?? '-' }}</td>

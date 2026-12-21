@@ -58,6 +58,15 @@
             </div>
 
             <div>
+                <label for="cow-health" class="form-label">Kondisi kesehatan</label>
+                <select id="cow-health" class="form-select" name="health_status">
+                    <option value="">Belum dicatat</option>
+                    @foreach(['Sehat', 'Sakit'] as $health)
+                        <option @selected(old('health_status', $cow->health_status) === $health)>{{ $health }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
                 <label for="edit-cow-farmer" class="form-label">Pilih Peternak Pemilik (NIK &amp; Nama Terpisah) <span class="req">*</span></label>
                 <select id="edit-cow-farmer" name="farmer_id" required class="form-select">
                     @foreach($farmers as $f)

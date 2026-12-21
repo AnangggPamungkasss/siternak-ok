@@ -36,7 +36,9 @@
         return [
             'id' => $f->id,
             'name' => $f->name,
-            'nik' => $f->nik ?: 'Tanpa NIK',
+            'nik' => auth()->user()->can('view-farmer-private-data') ? $f->nik : null,
+            'regency_id' => $f->regency_id,
+            'village' => $f->village?->name,
             'cows_count' => (int) ($f->cows_count ?? $f->cows->count()),
             'cows' => $f->cows->map(function ($c) {
                 return [
@@ -199,6 +201,15 @@
                 regencies: @js($regenciesPayload),
                 straws: @js($strawsPayload),
                 farmersList: @js($farmersPayload),
+                farmerSearch: '',
+                farmerArea: @js(old('farmer_area', $defaultRegencyId)),
+                get matchingFarmers() {
+                    const term = this.farmerSearch.trim().toLowerCase();
+                    return this.farmersList.filter(f =>
+                        (!this.farmerArea || String(f.regency_id) === String(this.farmerArea))
+                        && [f.name, f.nik, f.village].some(value => value?.toLowerCase().includes(term))
+                    );
+                },
                 selectedFarmerId: '{{ old('farmer_id', '') }}',
                 selectedRegencyId: '{{ $defaultRegencyId }}',
                 selectedDistrictId: '{{ old('district_id', '') }}',
@@ -281,7 +292,7 @@
                     <div class="grid-3">
                         <div>
                             <label for="create-regency" class="form-label">Kabupaten/Kota <span class="req">*</span></label>
-                            <select id="create-regency" name="regency_id" x-model="selectedRegencyId" @change="selectedDistrictId = ''; selectedVillageId = ''; autoNikPreview = 'Pilih Desa/Kelurahan...'" required class="form-select">
+                            <select id="create-regency" name="regency_id" x-model="selectedRegencyId" @change="farmerArea = $event.target.value; selectedFarmerId = ''; selectedDistrictId = ''; selectedVillageId = ''; autoNikPreview = 'Pilih Desa/Kelurahan...'" required class="form-select">
                                 <option value="">-- Pilih Kabupaten/Kota --</option>
                                 <template x-for="r in regencies" :key="r.id">
                                     <option :value="r.id" x-text="r.name"></option>
@@ -322,16 +333,34 @@
                     </div>
 
                     <div x-show="farmerMode === 'existing'" class="stack-xs">
+                        <div class="grid-2">
+                            <div>
+                                <label class="form-label" for="farmer-area">Kabupaten/kota peternak</label>
+                                <select id="farmer-area" class="form-select" name="farmer_area" x-model="farmerArea" @change="selectedFarmerId = ''">
+                                    @unless(auth()->user()->isAdminKabupaten())
+                                        <option value="">Semua kabupaten/kota</option>
+                                    @endunless
+                                    @foreach($regencies as $regency)
+                                        <option value="{{ $regency->id }}">{{ $regency->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="farmer-search" class="form-label">Cari peternak</label>
+                                <input id="farmer-search" type="search" class="form-control" x-model="farmerSearch"
+                                       @input="selectedFarmerId = ''" placeholder="{{ auth()->user()->can('view-farmer-private-data') ? 'Nama, desa atau NIK' : 'Nama atau desa' }}">
+                            </div>
+                        </div>
                         <div>
                             <label for="create-farmer-id" class="form-label">Pilih Pemilik Sapi <span class="req">*</span></label>
-                            <select id="create-farmer-id" name="farmer_id" x-model="selectedFarmerId" :required="farmerMode === 'existing'" class="form-select">
+                            <select id="create-farmer-id" name="farmer_id" x-model="selectedFarmerId" :disabled="farmerMode !== 'existing'" required class="form-select">
                                 <option value="">-- Pilih Peternak Terdaftar --</option>
-                                @foreach($farmers as $f)
-                                    <option value="{{ $f->id }}" {{ old('farmer_id') == $f->id ? 'selected' : '' }}>
-                                        {{ $f->name }} &mdash; {{ $f->nik ?: 'Tanpa NIK' }} ({{ $f->cows_count ?? $f->cows->count() }} ekor sapi terdata)
-                                    </option>
-                                @endforeach
+                                <template x-for="f in matchingFarmers" :key="f.id">
+                                    <option :value="f.id" :selected="String(f.id) === String(selectedFarmerId)"
+                                            x-text="[f.name, f.village, f.nik, f.cows_count + ' ekor'].filter(Boolean).join(' · ')"></option>
+                                </template>
                             </select>
+                            <p class="form-hint" aria-live="polite" x-text="matchingFarmers.length + ' peternak ditemukan'"></p>
                         </div>
 
                         <template x-if="selectedFarmerObj">

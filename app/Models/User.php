@@ -107,10 +107,10 @@ class User extends Authenticatable
     public function getRoleBadgeText(): string
     {
         if ($this->isAdminProvinsi()) {
-            return 'Admin Provinsi';
+            return $this->isOperator() ? 'Admin Provinsi + Inseminator' : 'Admin Provinsi';
         }
         if ($this->isAdminKabupaten()) {
-            return 'Admin Kab/Kota';
+            return $this->isOperator() ? 'Admin Kab/Kota + Inseminator' : 'Admin Kab/Kota';
         }
         if ($this->isOperator()) {
             return 'Inseminator';

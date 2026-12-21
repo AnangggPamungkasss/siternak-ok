@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class AccountController extends Controller
 {
@@ -46,21 +47,28 @@ class AccountController extends Controller
 
     public function update(Request $request)
     {
+        $user = $request->user();
         $validated = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:100'],
+            'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
             'password' => ['nullable', 'string', 'min:6', 'confirmed'],
         ], [
             'password.min' => 'Kata sandi baru minimal 6 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak sama.',
         ]);
 
-        if (!empty($validated['password'])) {
-            $request->user()->update([
-                'password' => Hash::make($validated['password']),
-            ]);
-
-            return redirect()->route('account.edit')->with('success', 'Kata sandi akun berhasil diperbarui.');
+        $profile = $request->only(['name', 'email', 'phone']);
+        if (array_key_exists('phone', $profile)
+            && User::normalizeWhatsappPhone($user->phone) !== User::normalizeWhatsappPhone($profile['phone'])) {
+            $profile['whatsapp_notifications_enabled'] = false;
+            $profile['whatsapp_opt_in_at'] = null;
         }
+        if (!empty($validated['password'])) {
+            $profile['password'] = Hash::make($validated['password']);
+        }
+        $user->update($profile);
 
-        return redirect()->route('account.edit')->with('success', 'Tidak ada perubahan kata sandi pada akun.');
+        return redirect()->route('account.edit')->with('success', 'Data akun berhasil disimpan.');
     }
 }

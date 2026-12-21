@@ -73,7 +73,7 @@
                                     <div class="action-popover" role="menu">
                                         @can('manage-users')
                                         <button type="button" class="action-item action-item-warning" role="menuitem"
-                                            @click="editUserData = @js($u->only(['id', 'name', 'email', 'regency_id', 'phone']) + ['role' => $u->roleName()]); openEditUserModal = true">
+                                            @click="editUserData = @js($u->only(['id', 'name', 'email', 'regency_id', 'phone']) + ['role' => $u->isAdmin() && $u->isOperator() ? 'admin_operator' : $u->roleName()]); openEditUserModal = true">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit User
                                         </button>
                                         <div class="action-divider"></div>
@@ -103,7 +103,7 @@
                             </div>
                         </div>
 
-                        <div class="stack-xs"><span class="badge {{ $roleBadge }}">{{ $roleName }}</span><span class="badge {{ $u->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $u->is_active ? 'AKTIF' : 'NONAKTIF' }}</span></div>
+                        <div class="stack-xs"><span class="badge {{ $roleBadge }}">{{ $roleName }}{{ $u->isAdmin() && $u->isOperator() ? ' + INSEMINATOR' : '' }}</span><span class="badge {{ $u->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $u->is_active ? 'AKTIF' : 'NONAKTIF' }}</span></div>
                     </div>
                 </div>
             @empty
@@ -148,7 +148,7 @@
                                     <div class="action-popover" role="menu">
                                         @can('manage-users')
                                         <button type="button" class="action-item action-item-warning" role="menuitem"
-                                            @click="editUserData = @js($u->only(['id', 'name', 'email', 'regency_id', 'phone']) + ['role' => $u->roleName()]); openEditUserModal = true">
+                                            @click="editUserData = @js($u->only(['id', 'name', 'email', 'regency_id', 'phone']) + ['role' => $u->isAdmin() && $u->isOperator() ? 'admin_operator' : $u->roleName()]); openEditUserModal = true">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit User
                                         </button>
                                         <div class="action-divider"></div>
@@ -191,7 +191,7 @@
                             @endif
                         </td>
                         <td class="nowrap">
-                            <span class="badge {{ $roleBadge }}">{{ $roleName }}</span>
+                            <span class="badge {{ $roleBadge }}">{{ $roleName }}{{ $u->isAdmin() && $u->isOperator() ? ' + INSEMINATOR' : '' }}</span>
                         </td>
                         <td class="nowrap"><span class="badge {{ $u->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $u->is_active ? 'AKTIF' : 'NONAKTIF' }}</span></td>
                     </tr>
@@ -232,6 +232,7 @@
                         <select id="add-user-role" name="role" x-model="selectedRole" required class="form-select">
                             <option value="admin">Admin Provinsi / Admin Kabupaten/Kota (Recorder Dinas)</option>
                             <option value="operator">Inseminator (Petugas Lapangan)</option>
+                            <option value="admin_operator">Admin sekaligus Inseminator</option>
                         </select>
                     </div>
                     <div>
@@ -297,6 +298,7 @@
                         <select id="edit-user-role" name="role" x-model="editUserData.role" required class="form-select">
                             <option value="admin">Admin Provinsi / Admin Kabupaten/Kota (Recorder Dinas)</option>
                             <option value="operator">Inseminator (Petugas Lapangan)</option>
+                            <option value="admin_operator">Admin sekaligus Inseminator</option>
                         </select>
                     </div>
                     <div>

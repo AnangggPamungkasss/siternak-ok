@@ -42,6 +42,7 @@
 
         <div class="page-header-actions">
             @if($canManageStraws)
+                <a href="{{ route('straws.audits') }}" class="btn btn-secondary">Audit stok</a>
                 <button type="button" @click="openAddModal = true" class="btn btn-primary">
                     <i class="fa-solid fa-plus" aria-hidden="true"></i>
                     <span>Tambah Master Straw</span>
@@ -52,8 +53,11 @@
         </div>
     </div>
 
-    @if($errors->hasAny(['stock', 'stock_to_add']))
-        <div class="alert alert-danger" role="alert">{{ $errors->first('stock') ?: $errors->first('stock_to_add') }}</div>
+    @if($errors->damage->any())
+        <div class="alert alert-danger" role="alert">{{ $errors->damage->first() }}</div>
+    @endif
+    @if($errors->hasAny(['stock', 'stock_to_add', 'original_stock']))
+        <div class="alert alert-danger" role="alert">{{ $errors->first('stock') ?: $errors->first('stock_to_add') ?: $errors->first('original_stock') }}</div>
     @endif
 
     <form method="GET" action="{{ route('straws.index') }}" class="card card-pad stack-xs">
@@ -84,7 +88,7 @@
                     'url' => route('straws.update', $straw), 'breed' => $straw->breed,
                     'kode_bull' => $straw->effective_kode_bull, 'kode_batch' => $straw->kode_batch,
                     'bull_name' => $straw->bull_name, 'producer' => $straw->producer,
-                    'stock' => $straw->stock, 'stockToAdd' => '', 'notes' => $straw->notes,
+                    'stock' => $straw->stock, 'finalStock' => '', 'notes' => $straw->notes,
                 ];
                 $restockData = [
                     'url' => route('straws.restock', $straw), 'label' => $straw->display_label, 'stock' => $straw->stock,
@@ -109,7 +113,27 @@
                         <button type="button" class="btn btn-secondary btn-sm"
                                 @click="editStraw = @js($editData); openEditModal = true"
                                 aria-label="Edit {{ $straw->effective_kode_bull }} batch {{ $straw->kode_batch ?: 'tanpa kode' }}">Edit</button>
+                        <a class="btn btn-secondary btn-sm" href="{{ route('straws.audits', ['batch' => $straw->id]) }}">Riwayat</a>
                     </div>
+                    @if($straw->is_active && $straw->stock > 0)
+                        <details>
+                            <summary class="text-sm fw-bold">Catat straw rusak</summary>
+                            <form action="{{ route('straws.damage', $straw) }}" method="POST" enctype="multipart/form-data" class="stack-sm">
+                                @csrf
+                                <input type="hidden" name="original_stock" value="{{ $straw->stock }}">
+                                <label class="form-label">Jumlah rusak (unit)
+                                    <input class="form-control" type="number" name="quantity" min="1" max="{{ $straw->stock }}" step="1" required>
+                                </label>
+                                <label class="form-label">Keterangan kerusakan
+                                    <textarea class="form-control" name="reason" maxlength="500" required></textarea>
+                                </label>
+                                <label class="form-label">Foto bukti (JPG, PNG, WebP hingga 5 MB)
+                                    <input class="form-control" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+                                </label>
+                                <button type="submit" class="btn btn-primary">Simpan dan kurangi stok</button>
+                            </form>
+                        </details>
+                    @endif
                 @endif
             </article>
         @empty
@@ -211,9 +235,14 @@
                         <textarea id="straw-notes" name="notes" x-model="editStraw.notes" class="form-control" rows="2"></textarea>
                     </div>
                     <div>
-                        <label for="straw-stock-to-add" class="form-label">Tambah stok</label>
-                        <input id="straw-stock-to-add" name="stock_to_add" x-model="editStraw.stockToAdd" type="number" min="0" step="1" max="4294967295" placeholder="0" class="form-control">
-                        <p class="form-hint" x-text="'Stok saat ini: ' + editStraw.stock + ' unit'"></p>
+                        <label for="straw-final-stock" class="form-label">Stok akhir (unit)</label>
+                        <input type="hidden" name="original_stock" :value="editStraw.stock">
+                        <input id="straw-final-stock" name="stock" x-model="editStraw.finalStock" type="number" min="0" step="1" max="4294967295"
+                               :placeholder="editStraw.stock" aria-describedby="straw-stock-hint" class="form-control">
+                        <p id="straw-stock-hint" class="form-hint">
+                            Stok saat ini <strong x-text="editStraw.stock"></strong> unit.
+                            Isi jumlah yang benar atau kosongkan jika stok sudah sesuai.
+                        </p>
                     </div>
                 </div>
                 <div class="modal-footer">

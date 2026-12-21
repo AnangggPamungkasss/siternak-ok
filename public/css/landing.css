@@ -130,3 +130,10 @@ h1, h2 { font-family: var(--display); }
 @media (prefers-reduced-motion: reduce) {
     .hero-image { transition: none; }
 }
+
+.cow-lookup { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 36px; padding-block: 32px; border-bottom: 1px solid var(--line); }
+.cow-lookup > * { flex: 1 1 340px; min-width: 0; }
+.cow-lookup form > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.cow-lookup input { flex: 1 1 180px; min-width: 0; padding: 12px; border: 1px solid var(--muted); border-radius: 7px; font: inherit; }
+.cow-lookup button { cursor: pointer; }
+.cow-lookup [role=status] { margin-top: 10px; color: var(--forest); font-weight: 700; }

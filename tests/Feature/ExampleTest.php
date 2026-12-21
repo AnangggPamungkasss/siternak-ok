@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\BullStraw;
+use App\Models\BullStrawAudit;
 use App\Models\Calf;
 use App\Models\Cow;
 use App\Models\Farmer;
@@ -651,6 +652,46 @@ class ExampleTest extends TestCase
         $this->assertSame($straw->code, $straw->fresh()->code);
     }
 
+    public function test_admin_can_correct_straw_stock_without_overwriting_newer_changes(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::role('admin_provinsi')->firstOrFail());
+        $data = ['breed' => 'Bali', 'kode_bull' => 'BALI-KOREKSI', 'kode_batch' => 'K-01'];
+        $this->post(route('straws.store'), $data + ['stock' => 100])->assertSessionHasNoErrors();
+        $straw = BullStraw::where('kode_bull', 'BALI-KOREKSI')->firstOrFail();
+        $url = route('straws.update', $straw);
+        $index = route('straws.index', ['search' => 'BALI-KOREKSI']);
+        $this->get($index)->assertOk()->assertSee('Stok akhir')->assertSee('name="original_stock"', false);
+
+        $this->put($url, $data + ['original_stock' => 100, 'stock' => 20])->assertSessionHasNoErrors();
+        $this->assertSame(20, $straw->fresh()->stock);
+        $audit = BullStrawAudit::latest('id')->firstOrFail();
+        $this->assertSame(auth()->id(), $audit->user_id);
+        $this->assertSame(['before' => 100, 'after' => 20], $audit->field_changes['stock']);
+        $history = route('straws.audits', ['batch' => $straw->id]);
+        $this->get($history)->assertOk()->assertSee('Koreksi stok')->assertSee(auth()->user()->name)
+            ->assertSee($audit->created_at->timezone('Asia/Makassar')->format('d/m/Y H:i:s').' WITA');
+        $this->get($index)->assertViewHas('breedStocks',
+            fn ($totals) => (int) $totals->firstWhere('breed', 'Bali')->total_stock === 20);
+
+        $this->put($url, $data + ['original_stock' => 100, 'stock' => 15])->assertSessionHasErrors('stock');
+        $this->put($url, $data + ['original_stock' => 20, 'stock' => -1])->assertSessionHasErrors('stock');
+        $this->put($url, $data + ['stock' => 0])->assertSessionHasErrors('original_stock');
+        $this->put($url, $data + ['original_stock' => 20, 'stock' => ''])->assertSessionHasNoErrors();
+        $this->assertSame(20, $straw->fresh()->stock);
+        $this->assertDatabaseCount('bull_straw_audits', 2);
+
+        $this->put($url, $data + ['original_stock' => 20, 'stock' => 0])->assertSessionHasNoErrors();
+        $this->assertSame(0, $straw->fresh()->stock);
+        $this->assertFalse($straw->fresh()->is_active);
+        $this->patch(route('straws.restock', $straw), ['stock_to_add' => 3])->assertSessionHasNoErrors();
+        $this->put($url, $data + ['notes' => 'Keterangan baru'])->assertSessionHasNoErrors();
+        $this->delete(route('straws.destroy', $straw))->assertSessionHasNoErrors();
+        $this->get($history)->assertOk()->assertSeeInOrder(['Hapus straw', 'Edit identitas', 'Keterangan baru', 'Tambah stok', 'Koreksi stok', 'Stok awal']);
+        $this->flushSession();
+        $this->actingAs(User::role('inseminator')->firstOrFail())->get($history)->assertForbidden();
+    }
+
     public function test_straw_stock_is_consumed_one_unit_at_a_time_and_can_be_restocked(): void
     {
         $this->seed(DatabaseSeeder::class);
@@ -682,6 +723,9 @@ class ExampleTest extends TestCase
         $this->post(route('cows.store'), $ib + ['custom_farmer_name' => 'Pemilik Stok 1'])
             ->assertRedirect(route('dashboard'))->assertSessionHasNoErrors();
         $this->assertSame(1, $straw->fresh()->stock);
+        $this->assertDatabaseHas('bull_straw_audits', [
+            'bull_straw_id' => $straw->id, 'user_id' => $operator->id, 'action' => 'Pemakaian IB',
+        ]);
         $this->assertTrue($straw->fresh()->is_active);
 
         $this->post(route('cows.store'), $ib + ['custom_farmer_name' => 'Pemilik Stok 2'])

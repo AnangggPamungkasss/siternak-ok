@@ -81,6 +81,10 @@
                 </div>
                 @endif
                 <div class="kv-row">
+                    <span class="kv-label">Kesehatan:</span>
+                    <span class="kv-value">{{ $cow->health_status ?? 'Belum dicatat' }}</span>
+                </div>
+                <div class="kv-row">
                     <span class="kv-label">Nama Sapi:</span>
                     <span class="kv-value">{{ $cow->name ?? 'Sapi ' . $cow->cow_nik }}</span>
                 </div>
@@ -217,7 +221,7 @@
                     <div class="fw-bold" style="margin-top: 4px;">{{ $calf->name ?? 'Pedet' }}</div>
                     <div class="text-xs text-muted tabular-nums">Lahir: <strong style="color: var(--text);">{{ $calf->birth_date?->format('d M Y') ?? '-' }}</strong> &middot; Ras: {{ $calf->breed ?? '-' }}</div>
                 </div>
-                <span class="badge {{ $calf->gender === 'Jantan' ? 'badge-info' : 'badge-warning' }}">{{ $calf->gender }}</span>
+                <span class="badge {{ $calf->gender === 'Jantan' ? 'badge-info' : 'badge-warning' }}">{{ $calf->gender }} · {{ $calf->birth_status }}</span>
             </div>
             @endforeach
         </div>

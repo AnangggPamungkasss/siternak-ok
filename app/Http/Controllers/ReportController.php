@@ -619,7 +619,8 @@ class ReportController extends Controller
                 $calf->breed ?? '-',
                 $calf->gender,
                 $calf->birth_date ? Carbon::parse($calf->birth_date)->format('d/m/Y') : '-',
-                $calf->condition ?? 'Sehat',
+                $calf->birth_status,
+                $calf->condition ?? '-',
                 $mother?->cow_nik ?? '-',
                 $mother?->name ?? '-',
                 $farmer?->name ?? '-',
@@ -635,7 +636,7 @@ class ReportController extends Controller
             'title' => 'Pedet & Kelahiran',
             'subtitle' => $subtitle,
             'headers' => [
-                'No', 'NIK Pedet', 'Nama Pedet', 'Ras Pedet', 'Jenis Kelamin', 'Tanggal Lahir', 'Kondisi',
+                'No', 'NIK Pedet', 'Nama Pedet', 'Ras Pedet', 'Jenis Kelamin', 'Tanggal Lahir', 'Status Lahir', 'Kondisi',
                 'NIK Induk', 'Nama Induk', 'Pemilik', 'NIK Pemilik', 'Kabupaten/Kota', 'Kecamatan', 'Desa/Kelurahan', 'Inseminator',
             ],
             'rows' => $calfRows,

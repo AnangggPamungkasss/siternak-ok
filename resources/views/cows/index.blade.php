@@ -75,7 +75,7 @@
                     'Pasca IB' => 'badge-info',
                     'Siap Melahirkan', 'Mendekati Melahirkan' => 'badge-warning',
                     'Pasca Melahirkan' => 'badge-teal',
-                    'Dijual', 'Mati', 'Dipotong', 'Lainnya' => 'badge-danger',
+                    'Dijual', 'Mati', 'Dipotong', 'Dicuri', 'Lainnya' => 'badge-danger',
                     default => 'badge-neutral',
                 };
             @endphp
@@ -132,6 +132,9 @@
                         </div>
                     </div>
                     <span class="badge {{ $badgeClass }}">{{ $cow->current_status }}</span>
+                    @if(!$cow->isExited() && $cow->health_status)
+                        <span class="badge {{ $cow->health_status === 'Sakit' ? 'badge-danger' : 'badge-success' }}">{{ $cow->health_status }}</span>
+                    @endif
                 </div>
             </div>
             @empty
@@ -160,7 +163,7 @@
                             'Pasca IB' => 'badge-info',
                             'Siap Melahirkan', 'Mendekati Melahirkan' => 'badge-warning',
                             'Pasca Melahirkan' => 'badge-teal',
-                            'Dijual', 'Mati', 'Dipotong', 'Lainnya' => 'badge-danger',
+                            'Dijual', 'Mati', 'Dipotong', 'Dicuri', 'Lainnya' => 'badge-danger',
                             default => 'badge-neutral',
                         };
                     @endphp
@@ -218,6 +221,9 @@
                         <td>
                             <span class="badge badge-neutral" style="margin-right: 4px;">{{ $cow->pregnancyRecords->count() }}x IB</span>
                             <span class="badge {{ $badgeClass }}">{{ $cow->current_status }}</span>
+                            @if(!$cow->isExited() && $cow->health_status)
+                                <span class="badge {{ $cow->health_status === 'Sakit' ? 'badge-danger' : 'badge-success' }}">{{ $cow->health_status }}</span>
+                            @endif
                         </td>
                     </tr>
                     @empty
@@ -247,6 +253,7 @@
                 <option value="">-- Pilih alasan --</option>
                 <option value="Dijual">Dijual</option>
                 <option value="Mati">Mati</option>
+                <option value="Dicuri">Dicuri</option>
                 <option value="Dipotong">Dipotong</option>
                 <option value="Lainnya">Lainnya</option>
             </select>

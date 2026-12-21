@@ -130,6 +130,15 @@ class Calf extends Model
         return $this->belongsTo(Cow::class, 'cow_id');
     }
 
+    public function getBirthStatusAttribute(): string
+    {
+        return match ($this->condition) {
+            'Mati' => 'Mati',
+            'Sehat', 'Cacat' => 'Hidup',
+            default => 'Belum dicatat',
+        };
+    }
+
     public function promotedCow(): BelongsTo
     {
         return $this->belongsTo(Cow::class, 'promoted_cow_id');

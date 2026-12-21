@@ -173,31 +173,35 @@ class CalfController extends Controller
 
     public function update(Request $request, $id)
     {
-        $calf = Calf::with('motherCow')->findOrFail($id);
+        $calf = DB::transaction(function () use ($request, $id) {
+            $calf = Calf::with('motherCow')->lockForUpdate()->findOrFail($id);
 
-        Gate::authorize('update', $calf);
+            Gate::authorize('update', $calf);
 
-        $request->validate([
-            'calf_nik' => 'required|string|max:50|unique:calves,calf_nik,' . $id,
-            'name' => 'nullable|string|max:100',
-            'breed' => 'nullable|string|max:80',
-            'gender' => 'required|in:Jantan,Betina',
-            'birth_date' => 'required|date',
-            'birth_weight' => 'nullable|numeric|min:0',
-            'condition' => 'required|in:Sehat,Cacat,Mati',
-            'notes' => 'nullable|string',
-        ]);
+            $request->validate([
+                'calf_nik' => 'required|string|max:50|unique:calves,calf_nik,' . $id,
+                'name' => 'nullable|string|max:100',
+                'breed' => 'nullable|string|max:80',
+                'gender' => 'required|in:Jantan,Betina',
+                'birth_date' => 'required|date',
+                'birth_weight' => 'nullable|numeric|min:0',
+                'condition' => $calf->is_promoted ? 'required|in:Sehat,Cacat' : 'required|in:Sehat,Cacat,Mati',
+                'notes' => 'nullable|string',
+            ]);
 
-        $calf->update([
-            'calf_nik' => $request->calf_nik,
-            'name' => $request->name,
-            'breed' => $request->breed,
-            'gender' => $request->gender,
-            'birth_date' => $request->birth_date,
-            'birth_weight' => $request->birth_weight,
-            'condition' => $request->condition,
-            'notes' => $request->notes,
-        ]);
+            $calf->update([
+                'calf_nik' => $request->calf_nik,
+                'name' => $request->name,
+                'breed' => $request->breed,
+                'gender' => $request->gender,
+                'birth_date' => $request->birth_date,
+                'birth_weight' => $request->birth_weight,
+                'condition' => $request->condition,
+                'notes' => $request->notes,
+            ]);
+
+            return $calf;
+        });
 
         return redirect()->route('calves.index')->with('success', "Data pedet NIK {$calf->calf_nik} berhasil diperbarui.");
     }
@@ -219,19 +223,23 @@ class CalfController extends Controller
      */
     public function promoteToCow($id)
     {
-        $calf = Calf::with('motherCow')->findOrFail($id);
+        return DB::transaction(function () use ($id) {
+            $calf = Calf::with('motherCow')->lockForUpdate()->findOrFail($id);
 
-        Gate::authorize('update', $calf);
+            Gate::authorize('update', $calf);
 
-        if ($calf->gender !== 'Betina') {
-            return back()->with('error', 'Hanya pedet Betina yang dapat dipromosikan menjadi sapi akseptor siap IB.');
-        }
+            if ($calf->condition === 'Mati') {
+                return back()->with('error', 'Pedet yang lahir mati tidak dapat dipromosikan.');
+            }
 
-        if ($calf->is_promoted) {
-            return back()->with('info', 'Pedet ini sudah pernah dipromosikan menjadi sapi akseptor siap IB.');
-        }
+            if ($calf->gender !== 'Betina') {
+                return back()->with('error', 'Hanya pedet Betina yang dapat dipromosikan menjadi sapi akseptor siap IB.');
+            }
 
-        return DB::transaction(function () use ($calf) {
+            if ($calf->is_promoted) {
+                return back()->with('info', 'Pedet ini sudah pernah dipromosikan menjadi sapi akseptor siap IB.');
+            }
+
             $motherCow = $calf->motherCow;
 
             $newCowNik = 'SPI-' . str_replace('PEDET-', '', $calf->calf_nik);
