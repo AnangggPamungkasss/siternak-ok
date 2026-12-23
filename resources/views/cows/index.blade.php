@@ -70,6 +70,8 @@
         <div class="mobile-list">
             @forelse($cows as $cow)
             @php
+                $latestIb = $cow->pregnancyRecords->first();
+                $inseminatorName = $latestIb?->officer_name ?: ($latestIb?->operator?->name ?? '-');
                 $badgeClass = match($cow->current_status) {
                     'Bunting', 'Bunting (PKB 90 Hari)' => 'badge-success',
                     'Pasca IB' => 'badge-info',
@@ -87,7 +89,7 @@
                                 <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
                             </button>
                             <div class="action-popover" role="menu">
-                                <a href="{{ route('cows.show', $cow->id) }}" class="action-item action-item-primary" role="menuitem">
+                                <a href="{{ route('cows.show', ['id' => $cow->id] + request()->query()) }}" class="action-item action-item-primary" role="menuitem">
                                     <i class="fa-solid fa-eye" aria-hidden="true"></i> Detail Sapi
                                 </a>
                                 @if(auth()->check() && auth()->user()->canOperate())
@@ -113,7 +115,7 @@
                         <div class="min-w-0 flex-1">
                             <span class="code-chip">{{ $cow->cow_nik }}</span>
                             <div style="margin-top: 5px;">
-                                <a href="{{ route('cows.show', $cow->id) }}" class="fw-bold">
+                                <a href="{{ route('cows.show', ['id' => $cow->id] + request()->query()) }}" class="fw-bold">
                                     {{ $cow->name ?? 'Sapi ' . $cow->cow_nik }}
                                     <span class="text-primary text-xs">({{ $cow->breed }})</span>
                                 </a>
@@ -128,6 +130,9 @@
                             </p>
                             <p class="text-xs text-muted" style="margin-top: 2px;">
                                 {{ $cow->regency->name ?? '-' }} &bull; Kec. {{ $cow->district->name ?? '-' }} &middot; Total IB: {{ $cow->pregnancyRecords->count() }}x
+                            </p>
+                            <p class="text-xs text-muted" style="margin-top: 2px;">
+                                Inseminator: <strong style="color: var(--text);">{{ $inseminatorName }}</strong>
                             </p>
                         </div>
                     </div>
@@ -151,6 +156,7 @@
                         <th>NIK Sapi &amp; Nama</th>
                         <th>Jenis / Ras</th>
                         <th>Pemilik &amp; Status NIK</th>
+                        <th>Inseminator</th>
                         <th>Wilayah</th>
                         <th>Riwayat IB &amp; Status</th>
                     </tr>
@@ -158,6 +164,8 @@
                 <tbody>
                     @forelse($cows as $cow)
                     @php
+                        $latestIb = $cow->pregnancyRecords->first();
+                        $inseminatorName = $latestIb?->officer_name ?: ($latestIb?->operator?->name ?? '-');
                         $badgeClass = match($cow->current_status) {
                             'Bunting', 'Bunting (PKB 90 Hari)' => 'badge-success',
                             'Pasca IB' => 'badge-info',
@@ -174,7 +182,7 @@
                                     <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
                                 </button>
                                 <div class="action-popover" role="menu">
-                                    <a href="{{ route('cows.show', $cow->id) }}" class="action-item action-item-primary" role="menuitem">
+                                    <a href="{{ route('cows.show', ['id' => $cow->id] + request()->query()) }}" class="action-item action-item-primary" role="menuitem">
                                         <i class="fa-solid fa-eye" aria-hidden="true"></i> Detail Sapi
                                     </a>
                                     @if(auth()->check() && auth()->user()->canOperate())
@@ -198,7 +206,7 @@
                             </div>
                         </td>
                         <td>
-                            <a href="{{ route('cows.show', $cow->id) }}" class="fw-bold" style="display:block;">
+                            <a href="{{ route('cows.show', ['id' => $cow->id] + request()->query()) }}" class="fw-bold" style="display:block;">
                                 {{ $cow->name ?? 'Sapi ' . $cow->cow_nik }}
                             </a>
                             <span class="code-chip" style="margin-top: 3px;">{{ $cow->cow_nik }}</span>
@@ -214,6 +222,7 @@
                                 @endif
                             @endcan
                         </td>
+                        <td>{{ $inseminatorName }}</td>
                         <td class="text-muted">
                             <strong style="color: var(--text);">{{ $cow->regency->name ?? '-' }}</strong>
                             <div class="text-xs">Kec. {{ $cow->district->name ?? '-' }}, {{ ($cow->regency && str_contains(strtolower($cow->regency->name), 'kota')) ? 'Kel.' : 'Desa' }} {{ $cow->village->name ?? '-' }}</div>
@@ -228,7 +237,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="text-center text-muted" style="padding: 28px;">Belum ada data sapi betina sesuai filter.</td>
+                        <td colspan="7" class="text-center text-muted" style="padding: 28px;">Belum ada data sapi betina sesuai filter.</td>
                     </tr>
                     @endforelse
                 </tbody>

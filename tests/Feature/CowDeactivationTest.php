@@ -54,6 +54,7 @@ class CowDeactivationTest extends TestCase
 
     public function test_cow_list_shows_exited_cows_after_active_cows(): void
     {
+        $this->withoutVite();
         $this->seed(DatabaseSeeder::class);
         $cows = Cow::whereNotIn('current_status', Cow::EXIT_STATUSES)->take(2)->get();
         $this->assertCount(2, $cows);
@@ -67,7 +68,10 @@ class CowDeactivationTest extends TestCase
 
         $admin = User::role('admin_provinsi')->firstOrFail();
         $response = $this->actingAs($admin)->get(route('cows.index', ['search' => 'ORDER_']));
-        $response->assertOk()->assertSee('is-exited-row');
+        $response->assertOk()
+            ->assertSee('is-exited-row')
+            ->assertSee('Inseminator Terakhir')
+            ->assertSee(route('cows.show', ['id' => $cows[0]->id, 'search' => 'ORDER_']), false);
 
         $content = $response->getContent();
         $this->assertLessThan(
