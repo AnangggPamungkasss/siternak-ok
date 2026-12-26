@@ -18,19 +18,27 @@ class InseminatorAccountsSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $user = User::where('email', 'pak.guru@siternak.go.id')->firstOrFail();
+        $user = User::where('email', 'guru@siternak.go.id')->firstOrFail();
         $this->assertSame('Pak Guru', $user->name);
         $this->assertSame('Kabupaten Bone Bolango', $user->regency->name);
         $this->assertTrue($user->hasRole('inseminator'));
         $this->assertTrue(Hash::check('guru123456', $user->password));
 
-        $ambiguous = User::where('email', 'basrun.nento@siternak.go.id')->firstOrFail();
+        $ambiguous = User::where('email', 'basrun@siternak.go.id')->firstOrFail();
         $this->assertNull($ambiguous->regency_id);
+        $this->assertDatabaseHas('users', ['name' => 'Mohamad', 'email' => 'mohamad@siternak.go.id']);
+        $this->assertDatabaseHas('users', ['name' => 'Mohamad Kamarudin', 'email' => 'mohamadkamarudin@siternak.go.id']);
+        $this->assertDatabaseHas('users', ['name' => 'Pak Romi', 'email' => 'romi@siternak.go.id']);
+        $this->assertDatabaseHas('users', ['name' => 'Romi Musa', 'email' => 'romimusa@siternak.go.id']);
         $this->assertSame(41, User::role('inseminator')->count());
 
         $userCount = User::count();
+        $passwordHash = $user->password;
+        $user->update(['email' => 'pak.guru@siternak.go.id']);
         $this->seed(InseminatorAccountsSeeder::class);
         $this->assertSame($userCount, User::count());
+        $this->assertSame($user->id, User::where('email', 'guru@siternak.go.id')->value('id'));
+        $this->assertSame($passwordHash, $user->fresh()->password);
     }
 
     public function test_user_management_accepts_eight_character_passwords_only(): void

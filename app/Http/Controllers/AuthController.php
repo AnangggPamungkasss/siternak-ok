@@ -118,7 +118,7 @@ class AuthController extends Controller
         $emailsByPortal = [
             'admin_provinsi' => ['admin@siternak.go.id'],
             'admin_kabupaten' => ['admin.gorontalo@siternak.go.id', 'admin.kotagorontalo@siternak.go.id', 'admin.boalemo@siternak.go.id'],
-            'inseminator' => ['operator@siternak.go.id', 'operator2@siternak.go.id', 'hasman.ali@siternak.go.id', 'yudi.prasetyo@siternak.go.id'],
+            'inseminator' => ['operator@siternak.go.id', 'operator2@siternak.go.id', 'hasman@siternak.go.id', 'yudi@siternak.go.id'],
         ];
 
         if ($password !== null) {

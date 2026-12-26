@@ -15,6 +15,7 @@ use App\Models\PregnancyRecord;
 use App\Models\BullStraw;
 use App\Services\CattleNikGenerator;
 use Carbon\Carbon;
+use RuntimeException;
 
 class BoalemoInseminationSeeder extends Seeder
 {
@@ -30,28 +31,11 @@ class BoalemoInseminationSeeder extends Seeder
         }
 
         // 2. Buat atau dapatkan Petugas Inseminator (Operators)
-        $hasman = User::firstOrCreate(
-            ['email' => 'hasman.ali@siternak.go.id'],
-            [
-                'name' => 'HASMAN ALI',
-                'password' => Str::random(48),
-                'regency_id' => $boalemo->id,
-                'phone' => '081242093301',
-            ]
-        );
-
-        $yudi = User::firstOrCreate(
-            ['email' => 'yudi.prasetyo@siternak.go.id'],
-            [
-                'name' => 'YUDI PRASETYO',
-                'password' => Str::random(48),
-                'regency_id' => $boalemo->id,
-                'phone' => '081242093302',
-            ]
-        );
+        $hasman = $this->operator('HASMAN ALI', 'hasman@siternak.go.id', '081242093301', $boalemo);
+        $yudi = $this->operator('YUDI PRASETYO', 'yudi@siternak.go.id', '081242093302', $boalemo);
 
         foreach ([$hasman, $yudi] as $operator) {
-            if ($operator->wasRecentlyCreated) {
+            if (!$operator->hasRole('inseminator')) {
                 $operator->assignRole('inseminator');
             }
         }
@@ -234,4 +218,33 @@ class BoalemoInseminationSeeder extends Seeder
         $this->command->info("Selesai! Berhasil menambahkan {$insertedCount} data IB, Sapi, dan Peternak Boalemo.");
     }
 
+    private function operator(string $name, string $email, string $phone, Regency $regency): User
+    {
+        $matches = User::query()
+            ->whereRaw('LOWER(name) = ?', [Str::lower($name)])
+            ->get();
+        if ($matches->count() > 1) {
+            throw new RuntimeException("Ada lebih dari satu akun bernama {$name}.");
+        }
+        if ($matches->isNotEmpty()) {
+            return $matches->first();
+        }
+
+        $existing = User::query()->where('email', $email)->first();
+        if ($existing) {
+            if (Str::lower(trim($existing->name)) !== Str::lower($name)) {
+                throw new RuntimeException("Email {$email} sudah digunakan oleh pengguna lain.");
+            }
+
+            return $existing;
+        }
+
+        return User::create([
+            'name' => $name,
+            'email' => $email,
+            'password' => Str::random(48),
+            'regency_id' => $regency->id,
+            'phone' => $phone,
+        ]);
+    }
 }

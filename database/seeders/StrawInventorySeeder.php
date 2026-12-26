@@ -115,11 +115,16 @@ class StrawInventorySeeder extends Seeder
         $operatorsByName = [];
         foreach ($individuals as $regionKey => $recipients) {
             foreach ($recipients as $recipient) {
-                $email = Str::slug($recipient['name'], '.').'@siternak.go.id';
-                $operator = User::query()->where('email', $email)->first();
-                if (! $operator) {
+                $matches = User::query()->role('inseminator')
+                    ->whereRaw('LOWER(name) = ?', [Str::lower(trim($recipient['name']))])
+                    ->get();
+                if ($matches->isEmpty()) {
                     throw new RuntimeException("Akun inseminator {$recipient['name']} belum dibuat.");
                 }
+                if ($matches->count() > 1) {
+                    throw new RuntimeException("Ada lebih dari satu akun inseminator bernama {$recipient['name']}.");
+                }
+                $operator = $matches->first();
                 $operatorsByName[Str::lower(trim($recipient['name']))] = $operator;
                 $to = StrawInventory::userOwner($operator);
                 $from = $regionKey !== ''
@@ -129,7 +134,7 @@ class StrawInventorySeeder extends Seeder
                 foreach ($recipient['breeds'] as $breed => $quantity) {
                     $inventory->importMovement([
                         'movement_type' => 'historical_transfer',
-                        'source_reference' => 'excel-2026:recipient:'.$regionKey.':'.$email.':'.Str::slug(Str::lower($breed)),
+                        'source_reference' => 'excel-2026:recipient:'.$regionKey.':'.Str::slug($recipient['name'], '.').'@siternak.go.id:'.Str::slug(Str::lower($breed)),
                         'from' => $from,
                         'to' => $to,
                         'breed' => $breed,

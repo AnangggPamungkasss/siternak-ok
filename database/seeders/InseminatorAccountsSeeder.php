@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Regency;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 use SplFileObject;
@@ -29,7 +30,7 @@ class InseminatorAccountsSeeder extends Seeder
                 continue;
             }
 
-            $key = Str::lower(trim($name));
+            $key = self::normalizeName($name);
             $recipients[$key] ??= ['name' => trim($name), 'regencies' => []];
             $regencyKey = self::normalizeRegency($regency);
             if ($regencyKey !== '') {
@@ -47,7 +48,7 @@ class InseminatorAccountsSeeder extends Seeder
                 continue;
             }
 
-            $name = Str::lower(trim($row[1] ?? ''));
+            $name = self::normalizeName($row[1] ?? '');
             if (isset($recipients[$name])) {
                 $regencyKey = self::normalizeRegency($row[7] ?? '');
                 if ($regencyKey !== '') {
@@ -57,6 +58,9 @@ class InseminatorAccountsSeeder extends Seeder
         }
 
         $regencies = Regency::query()->get()->keyBy(fn (Regency $regency) => self::normalizeRegency($regency->name));
+        $existingUsers = User::query()->get();
+        $existingByEmail = $existingUsers->keyBy(fn (User $user) => Str::lower($user->email));
+        $plans = [];
 
         foreach ($recipients as $recipient) {
             $regencyKeys = array_keys($recipient['regencies']);
@@ -65,44 +69,126 @@ class InseminatorAccountsSeeder extends Seeder
                 throw new RuntimeException("Kabupaten/kota tidak ditemukan untuk {$recipient['name']}.");
             }
 
-            $email = Str::slug($recipient['name'], '.') . '@siternak.go.id';
-            $user = User::query()->where('email', $email)->first();
-            if ($user && Str::lower(trim($user->name)) !== Str::lower($recipient['name'])) {
-                throw new RuntimeException("Email {$email} sudah digunakan oleh pengguna lain.");
+            $nameParts = self::nameParts($recipient['name']);
+            if (!$nameParts) {
+                throw new RuntimeException("Nama inseminator tidak memiliki nama depan yang valid: {$recipient['name']}.");
             }
 
-            if (!$user) {
-                $firstName = self::firstName($recipient['name']);
-                $user = User::create([
-                    'name' => $recipient['name'],
-                    'email' => $email,
-                    'password' => $firstName . '123456',
-                    'regency_id' => $regency?->id,
-                    'is_active' => true,
-                ]);
-            } elseif (!$user->regency_id && $regency) {
-                $user->update(['regency_id' => $regency->id]);
+            $nameKey = self::normalizeName($recipient['name']);
+            $legacyEmail = self::legacyEmail($recipient['name']);
+            $legacyUser = $existingByEmail->get(Str::lower($legacyEmail));
+            if ($legacyUser && self::normalizeName($legacyUser->name) !== $nameKey) {
+                throw new RuntimeException("Email lama {$legacyEmail} sudah digunakan oleh pengguna lain.");
             }
 
-            if (!$user->hasRole('inseminator')) {
-                $user->assignRole('inseminator');
+            $sameNameUsers = $existingUsers->filter(
+                fn (User $user) => self::normalizeName($user->name) === $nameKey
+            );
+            if ($sameNameUsers->count() > 1) {
+                throw new RuntimeException("Ada lebih dari satu akun bernama {$recipient['name']}; perlu diperiksa manual.");
             }
+            if ($legacyUser && $sameNameUsers->isNotEmpty() && $sameNameUsers->first()->id !== $legacyUser->id) {
+                throw new RuntimeException("Nama {$recipient['name']} memiliki lebih dari satu akun; perlu diperiksa manual.");
+            }
+            $user = $legacyUser ?? $sameNameUsers->first();
+
+            $plans[] = [
+                'name' => $recipient['name'],
+                'name_parts' => $nameParts,
+                'regency' => $regency,
+                'user' => $user,
+            ];
         }
+
+        usort($plans, fn (array $left, array $right) =>
+            count($left['name_parts']) <=> count($right['name_parts'])
+            ?: strcmp(self::normalizeName($left['name']), self::normalizeName($right['name']))
+        );
+
+        $usedLocalParts = [];
+        foreach ($plans as &$plan) {
+            $user = $plan['user'];
+            $localPart = null;
+            foreach ($plan['name_parts'] as $index => $_part) {
+                $candidate = implode('', array_slice($plan['name_parts'], 0, $index + 1));
+                $candidateEmail = $candidate.'@siternak.go.id';
+                $existingOwner = $existingByEmail->get(Str::lower($candidateEmail));
+
+                if (isset($usedLocalParts[$candidate])
+                    || ($existingOwner && (!$user || $existingOwner->id !== $user->id))) {
+                    continue;
+                }
+
+                $localPart = $candidate;
+                break;
+            }
+
+            if ($localPart === null) {
+                $base = implode('', $plan['name_parts']);
+                for ($suffix = 2; ; $suffix++) {
+                    $candidate = $base.$suffix;
+                    $candidateEmail = $candidate.'@siternak.go.id';
+                    $existingOwner = $existingByEmail->get(Str::lower($candidateEmail));
+                    if (!isset($usedLocalParts[$candidate])
+                        && (!$existingOwner || ($user && $existingOwner->id === $user->id))) {
+                        $localPart = $candidate;
+                        break;
+                    }
+                }
+            }
+
+            $plan['email'] = $localPart.'@siternak.go.id';
+            $usedLocalParts[$localPart] = true;
+        }
+        unset($plan);
+
+        DB::transaction(function () use ($plans) {
+            foreach ($plans as $plan) {
+                $user = $plan['user'];
+                if (!$user) {
+                    $user = User::create([
+                        'name' => $plan['name'],
+                        'email' => $plan['email'],
+                        'password' => $plan['name_parts'][0].'123456',
+                        'regency_id' => $plan['regency']?->id,
+                        'is_active' => true,
+                    ]);
+                } else {
+                    $attributes = ['email' => $plan['email']];
+                    if (!$user->regency_id && $plan['regency']) {
+                        $attributes['regency_id'] = $plan['regency']->id;
+                    }
+                    $user->update($attributes);
+                }
+
+                if (!$user->hasRole('inseminator')) {
+                    $user->assignRole('inseminator');
+                }
+            }
+        });
     }
 
-    private static function firstName(string $name): string
+    private static function nameParts(string $name): array
     {
         $parts = preg_split('/\s+/u', trim($name)) ?: [];
         while ($parts && in_array(Str::lower(rtrim($parts[0], '.')), ['pak', 'bapak', 'bu', 'ibu', 'h', 'hj', 'dr', 'drs', 'ir'], true)) {
             array_shift($parts);
         }
 
-        $firstName = Str::lower(Str::slug($parts[0] ?? ''));
-        if ($firstName === '') {
-            throw new RuntimeException("Nama inseminator tidak memiliki nama depan yang valid: {$name}.");
-        }
+        return array_values(array_filter(array_map(
+            fn (string $part) => str_replace('-', '', Str::slug($part)),
+            $parts
+        )));
+    }
 
-        return $firstName;
+    private static function normalizeName(string $name): string
+    {
+        return Str::lower(preg_replace('/\s+/u', ' ', trim($name)) ?? trim($name));
+    }
+
+    private static function legacyEmail(string $name): string
+    {
+        return Str::slug($name, '.').'@siternak.go.id';
     }
 
     private static function normalizeRegency(?string $name): string

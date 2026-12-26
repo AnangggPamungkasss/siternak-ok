@@ -7,6 +7,8 @@
 ### Akun inseminator
 
 - Seeder [InseminatorAccountsSeeder](../database/seeders/InseminatorAccountsSeeder.php) membuat akun ber-role `inseminator` untuk 37 penerima perorangan pada data distribusi.
+- Email login memakai nama depan, misalnya `guru@siternak.go.id`; jika nama depan bentrok, nama berikutnya ditambahkan agar alamat unik. Domain `siternak.go.id` tetap digunakan.
+- Jika seeder menemukan akun lama dengan nama yang sama, email diperbarui pada akun itu tanpa mengganti ID atau kata sandinya.
 - Lokasi akun ditentukan dari data wilayah yang tersedia. Jika penerima tercatat di beberapa wilayah atau wilayahnya tidak pasti, lokasi tidak dipaksakan.
 - Akun baru memakai pola kata sandi awal dari seeder; ganti kata sandi awal sebelum akun digunakan untuk operasional. Seeder tidak mereset kata sandi akun yang sudah ada.
 

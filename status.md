@@ -4,7 +4,7 @@
 
 ## Selesai
 
-- Seeder akun inseminator untuk 37 penerima distribusi perorangan.
+- Seeder akun inseminator untuk 37 penerima distribusi perorangan; email memakai nama depan dan diperpanjang jika ada bentrok.
 - Ledger stok berjenjang: gudang provinsi, kabupaten/kota, dan stok pribadi inseminator.
 - Impor saldo awal `DASHBOARD SAPRAS` sebanyak 40.754 dosis dan riwayat distribusi sebanyak 21.140 dosis.
 - Debit satu dosis saat IB dicatat; mutasi terhubung dengan rekam IB.
