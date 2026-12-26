@@ -277,6 +277,9 @@ class DatabaseSeeder extends Seeder
         // 7. Jalankan BoalemoInseminationSeeder
         $this->call(BoalemoInseminationSeeder::class);
 
+        // 8. Muat distribusi dan penggunaan straw 2026 untuk saldo per inseminator.
+        $this->call(DistribusiStrawGorontalo2026Seeder::class);
+
         // Sinkronkan akun legacy ke role dan permission Spatie.
 
         $this->command->info('Seeding database Gorontalo selesai dengan sukses!');

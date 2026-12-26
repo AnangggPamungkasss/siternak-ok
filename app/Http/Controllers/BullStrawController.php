@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\InseminatorStock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -42,6 +43,18 @@ class BullStrawController extends Controller
         $breeds = Cow::BREEDS;
 
         return view('straws.index', compact('straws', 'breedStocks', 'breeds', 'search'));
+    }
+
+    public function distribution(Request $request)
+    {
+        $filters = $request->validate(['search' => 'nullable|string|max:100']);
+        $search = trim($filters['search'] ?? '');
+        $stocks = InseminatorStock::forUser($request->user())
+            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
+                ->where('recipient', 'like', "%{$search}%")->orWhere('regency', 'like', "%{$search}%")))
+            ->orderBy('regency')->orderBy('recipient')->orderBy('breed')->paginate(30)->withQueryString();
+
+        return view('straws.distribution', compact('stocks', 'search'));
     }
 
     public function audits(Request $request)

@@ -1,0 +1,483 @@
+baris,tanggal,wilayah,penerima,jenis_penerima,rumpun,dosis
+32,,Pohuwato,Kab. Pohuwato,wilayah/kegiatan,Bali,100
+32,,Pohuwato,Kab. Pohuwato,wilayah/kegiatan,Limousin,50
+32,,Pohuwato,Kab. Pohuwato,wilayah/kegiatan,Brahman,30
+32,,Pohuwato,Kab. Pohuwato,wilayah/kegiatan,Simental,30
+32,,Pohuwato,Kab. Pohuwato,wilayah/kegiatan,PO,40
+33,,Bone Bolango,Kab. Bone Bolango,wilayah/kegiatan,Bali,200
+33,,Bone Bolango,Kab. Bone Bolango,wilayah/kegiatan,Limousin,200
+33,,Bone Bolango,Kab. Bone Bolango,wilayah/kegiatan,Brahman,50
+33,,Bone Bolango,Kab. Bone Bolango,wilayah/kegiatan,Simental,50
+33,,Bone Bolango,Kab. Bone Bolango,wilayah/kegiatan,Angus,50
+34,,Boalemo,kab. Boalemo,wilayah/kegiatan,Bali,200
+34,,Boalemo,kab. Boalemo,wilayah/kegiatan,Limousin,200
+34,,Boalemo,kab. Boalemo,wilayah/kegiatan,Brahman,200
+34,,Boalemo,kab. Boalemo,wilayah/kegiatan,Simental,200
+34,,Boalemo,kab. Boalemo,wilayah/kegiatan,Angus,100
+35,2026-04-22,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Bali,60
+35,2026-04-22,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Limousin,10
+35,2026-04-22,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Brahman,10
+35,2026-04-22,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Simental,10
+35,2026-04-22,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Angus,10
+36,2026-04-16,Boalemo,Sumitro,perorangan,Bali,100
+38,2026-04-30,Boalemo,kab. Boalemo,wilayah/kegiatan,Bali,200
+39,2026-04-30,Gorontalo,Elyas Kau,perorangan,Bali,30
+39,2026-04-30,Gorontalo,Elyas Kau,perorangan,Limousin,25
+39,2026-04-30,Gorontalo,Elyas Kau,perorangan,Brahman,10
+39,2026-04-30,Gorontalo,Elyas Kau,perorangan,Simental,25
+39,2026-04-30,Gorontalo,Elyas Kau,perorangan,PO,10
+40,2026-04-30,Gorontalo,Rivaldi,perorangan,Bali,3
+41,,Bone Bolango,Bonebolango,wilayah/kegiatan,Bali,548
+42,2026-05-04,Gorontalo,Jufri Harun,perorangan,Bali,50
+42,2026-05-04,Gorontalo,Jufri Harun,perorangan,Limousin,50
+42,2026-05-04,Gorontalo,Jufri Harun,perorangan,Brahman,50
+42,2026-05-04,Gorontalo,Jufri Harun,perorangan,Simental,50
+42,2026-05-04,Gorontalo,Jufri Harun,perorangan,PO,50
+43,2026-05-04,Gorontalo,Aripin Humola,perorangan,Bali,50
+43,2026-05-04,Gorontalo,Aripin Humola,perorangan,Limousin,50
+43,2026-05-04,Gorontalo,Aripin Humola,perorangan,Brahman,50
+43,2026-05-04,Gorontalo,Aripin Humola,perorangan,Simental,50
+43,2026-05-04,Gorontalo,Aripin Humola,perorangan,PO,50
+44,2026-05-04,Gorontalo,Asingkin Buntayo,perorangan,Bali,50
+44,2026-05-04,Gorontalo,Asingkin Buntayo,perorangan,Limousin,50
+44,2026-05-04,Gorontalo,Asingkin Buntayo,perorangan,Brahman,50
+44,2026-05-04,Gorontalo,Asingkin Buntayo,perorangan,Simental,50
+44,2026-05-04,Gorontalo,Asingkin Buntayo,perorangan,PO,50
+45,2026-05-04,Gorontalo,Supriyanto Bahua,perorangan,Bali,50
+45,2026-05-04,Gorontalo,Supriyanto Bahua,perorangan,Limousin,50
+45,2026-05-04,Gorontalo,Supriyanto Bahua,perorangan,Brahman,50
+45,2026-05-04,Gorontalo,Supriyanto Bahua,perorangan,Simental,50
+45,2026-05-04,Gorontalo,Supriyanto Bahua,perorangan,PO,50
+46,2026-05-04,Gorontalo,Nuriman Zees,perorangan,Bali,50
+46,2026-05-04,Gorontalo,Nuriman Zees,perorangan,Limousin,50
+46,2026-05-04,Gorontalo,Nuriman Zees,perorangan,Brahman,50
+46,2026-05-04,Gorontalo,Nuriman Zees,perorangan,Simental,50
+46,2026-05-04,Gorontalo,Nuriman Zees,perorangan,PO,50
+47,2026-05-04,Gorontalo,Aryannafi,perorangan,Bali,50
+47,2026-05-04,Gorontalo,Aryannafi,perorangan,Limousin,50
+47,2026-05-04,Gorontalo,Aryannafi,perorangan,Brahman,20
+47,2026-05-04,Gorontalo,Aryannafi,perorangan,Simental,20
+47,2026-05-04,Gorontalo,Aryannafi,perorangan,PO,20
+48,2026-05-04,Gorontalo,Supardi Sumbung,perorangan,Bali,50
+48,2026-05-04,Gorontalo,Supardi Sumbung,perorangan,Limousin,50
+48,2026-05-04,Gorontalo,Supardi Sumbung,perorangan,Brahman,20
+48,2026-05-04,Gorontalo,Supardi Sumbung,perorangan,Simental,20
+48,2026-05-04,Gorontalo,Supardi Sumbung,perorangan,PO,20
+49,2026-05-04,Gorontalo,Mohamad,perorangan,Bali,50
+49,2026-05-04,Gorontalo,Mohamad,perorangan,Limousin,50
+49,2026-05-04,Gorontalo,Mohamad,perorangan,Brahman,20
+49,2026-05-04,Gorontalo,Mohamad,perorangan,Simental,20
+49,2026-05-04,Gorontalo,Mohamad,perorangan,PO,20
+50,2026-05-05,Gorontalo,Hamzah Ibrahim,perorangan,Bali,50
+50,2026-05-05,Gorontalo,Hamzah Ibrahim,perorangan,Limousin,50
+50,2026-05-05,Gorontalo,Hamzah Ibrahim,perorangan,Brahman,10
+50,2026-05-05,Gorontalo,Hamzah Ibrahim,perorangan,Simental,10
+50,2026-05-05,Gorontalo,Hamzah Ibrahim,perorangan,PO,20
+51,2026-05-05,Gorontalo,Wiwid Widiyanto,perorangan,Bali,50
+51,2026-05-05,Gorontalo,Wiwid Widiyanto,perorangan,Limousin,50
+51,2026-05-05,Gorontalo,Wiwid Widiyanto,perorangan,Brahman,10
+51,2026-05-05,Gorontalo,Wiwid Widiyanto,perorangan,Simental,10
+51,2026-05-05,Gorontalo,Wiwid Widiyanto,perorangan,PO,20
+52,2026-06-05,Gorontalo,Rivaldi,perorangan,Bali,4
+53,2026-05-07,Boalemo,kab. Boalemo,wilayah/kegiatan,Bali,600
+54,2026-05-07,Gorontalo,Jefri Bobihu,perorangan,Bali,50
+54,2026-05-07,Gorontalo,Jefri Bobihu,perorangan,Limousin,50
+54,2026-05-07,Gorontalo,Jefri Bobihu,perorangan,Brahman,5
+54,2026-05-07,Gorontalo,Jefri Bobihu,perorangan,Simental,5
+54,2026-05-07,Gorontalo,Jefri Bobihu,perorangan,PO,15
+55,2026-05-07,Gorontalo,Syamsuri Muntalib,perorangan,Bali,50
+55,2026-05-07,Gorontalo,Syamsuri Muntalib,perorangan,Limousin,50
+55,2026-05-07,Gorontalo,Syamsuri Muntalib,perorangan,Brahman,5
+55,2026-05-07,Gorontalo,Syamsuri Muntalib,perorangan,Simental,5
+55,2026-05-07,Gorontalo,Syamsuri Muntalib,perorangan,PO,15
+56,2026-05-07,Gorontalo,Yanto,perorangan,Bali,50
+56,2026-05-07,Gorontalo,Yanto,perorangan,Limousin,50
+56,2026-05-07,Gorontalo,Yanto,perorangan,Brahman,5
+56,2026-05-07,Gorontalo,Yanto,perorangan,Simental,5
+56,2026-05-07,Gorontalo,Yanto,perorangan,PO,15
+57,2026-05-07,Gorontalo,Siswanto Kusni,perorangan,Bali,50
+57,2026-05-07,Gorontalo,Siswanto Kusni,perorangan,Limousin,50
+57,2026-05-07,Gorontalo,Siswanto Kusni,perorangan,Brahman,5
+57,2026-05-07,Gorontalo,Siswanto Kusni,perorangan,Simental,5
+57,2026-05-07,Gorontalo,Siswanto Kusni,perorangan,PO,15
+58,2026-05-07,Gorontalo,Trimulyono,perorangan,Bali,50
+58,2026-05-07,Gorontalo,Trimulyono,perorangan,Limousin,50
+58,2026-05-07,Gorontalo,Trimulyono,perorangan,Brahman,5
+58,2026-05-07,Gorontalo,Trimulyono,perorangan,Simental,5
+58,2026-05-07,Gorontalo,Trimulyono,perorangan,PO,15
+59,2026-05-07,Gorontalo,Hariyati Sarimo,perorangan,Bali,50
+59,2026-05-07,Gorontalo,Hariyati Sarimo,perorangan,Limousin,50
+59,2026-05-07,Gorontalo,Hariyati Sarimo,perorangan,Brahman,5
+59,2026-05-07,Gorontalo,Hariyati Sarimo,perorangan,Simental,5
+59,2026-05-07,Gorontalo,Hariyati Sarimo,perorangan,PO,15
+60,2026-05-07,Gorontalo,Miskam,perorangan,Bali,50
+60,2026-05-07,Gorontalo,Miskam,perorangan,Limousin,50
+60,2026-05-07,Gorontalo,Miskam,perorangan,Brahman,5
+60,2026-05-07,Gorontalo,Miskam,perorangan,Simental,5
+60,2026-05-07,Gorontalo,Miskam,perorangan,PO,15
+61,2026-05-11,Gorontalo,Arwi Mistar,perorangan,Bali,50
+61,2026-05-11,Gorontalo,Arwi Mistar,perorangan,Limousin,50
+61,2026-05-11,Gorontalo,Arwi Mistar,perorangan,Simental,10
+61,2026-05-11,Gorontalo,Arwi Mistar,perorangan,PO,20
+62,2026-05-11,Gorontalo,Fahri Lagarutu,perorangan,Bali,50
+62,2026-05-11,Gorontalo,Fahri Lagarutu,perorangan,Limousin,50
+62,2026-05-11,Gorontalo,Fahri Lagarutu,perorangan,Simental,10
+62,2026-05-11,Gorontalo,Fahri Lagarutu,perorangan,PO,20
+63,,Bone Bolango,Pak Guru,perorangan,Bali,100
+63,,Bone Bolango,Pak Guru,perorangan,Limousin,28
+63,,Bone Bolango,Pak Guru,perorangan,Brahman,5
+63,,Bone Bolango,Pak Guru,perorangan,Simental,2
+63,,Bone Bolango,Pak Guru,perorangan,PO,5
+64,2026-05-19,Gorontalo,Aryannafi,perorangan,Bali,50
+64,2026-05-19,Gorontalo,Aryannafi,perorangan,Angus,20
+64,2026-05-19,Gorontalo,Aryannafi,perorangan,Madura,30
+64,2026-05-19,Gorontalo,Aryannafi,perorangan,PO,10
+65,2026-05-19,Gorontalo,Supardi Sumbung,perorangan,Bali,50
+65,2026-05-19,Gorontalo,Supardi Sumbung,perorangan,Brahman,10
+65,2026-05-19,Gorontalo,Supardi Sumbung,perorangan,Madura,30
+65,2026-05-19,Gorontalo,Supardi Sumbung,perorangan,PO,10
+66,2026-05-19,Boalemo,Pak Romi,perorangan,Bali,50
+66,2026-05-19,Boalemo,Pak Romi,perorangan,Madura,25
+67,2026-06-02,Bone Bolango,Pak Guru,perorangan,Bali,21
+68,2026-06-02,Gorontalo,Syamsuri Muntalib,perorangan,Bali,50
+68,2026-06-02,Gorontalo,Syamsuri Muntalib,perorangan,Brahman,5
+68,2026-06-02,Gorontalo,Syamsuri Muntalib,perorangan,Simental,5
+68,2026-06-02,Gorontalo,Syamsuri Muntalib,perorangan,PO,15
+69,2026-06-02,Gorontalo,Yanto,perorangan,Bali,47
+70,2026-06-02,Gorontalo,Siswanto Kusni,perorangan,Bali,46
+70,2026-06-02,Gorontalo,Siswanto Kusni,perorangan,Limousin,40
+71,2026-06-02,Gorontalo,Trimulyono,perorangan,Bali,31
+72,2026-06-02,Gorontalo,Hariyati Sarimo,perorangan,Bali,35
+73,2026-06-02,Gorontalo,Miskam,perorangan,Bali,46
+73,2026-06-02,Gorontalo,Miskam,perorangan,Limousin,19
+74,2026-06-02,Gorontalo,Arwi Mistar,perorangan,Bali,31
+75,2026-06-02,Gorontalo,Pujiono,perorangan,Bali,50
+75,2026-06-02,Gorontalo,Pujiono,perorangan,Limousin,10
+75,2026-06-02,Gorontalo,Pujiono,perorangan,Simental,5
+75,2026-06-02,Gorontalo,Pujiono,perorangan,PO,5
+76,2026-06-04,Gorontalo,Rivaldi,perorangan,Bali,2
+77,2026-06-05,Gorontalo Utara,Gorut,wilayah/kegiatan,Limousin,180
+77,2026-06-05,Gorontalo Utara,Gorut,wilayah/kegiatan,Brahman,16
+77,2026-06-05,Gorontalo Utara,Gorut,wilayah/kegiatan,Simental,20
+77,2026-06-05,Gorontalo Utara,Gorut,wilayah/kegiatan,Madura,60
+78,2026-06-05,Gorontalo,Giat Peternakan,wilayah/kegiatan,Bali,10
+78,2026-06-05,Gorontalo,Giat Peternakan,wilayah/kegiatan,Limousin,10
+79,2026-06-08,Gorontalo,Yofri,perorangan,Bali,50
+79,2026-06-08,Gorontalo,Yofri,perorangan,Limousin,50
+79,2026-06-08,Gorontalo,Yofri,perorangan,Brahman,5
+79,2026-06-08,Gorontalo,Yofri,perorangan,Simental,10
+79,2026-06-08,Gorontalo,Yofri,perorangan,Angus,10
+79,2026-06-08,Gorontalo,Yofri,perorangan,Madura,20
+79,2026-06-08,Gorontalo,Yofri,perorangan,PO,15
+80,2026-06-11,Pohuwato,Ibrahim Rahman,perorangan,Bali,50
+80,2026-06-11,Pohuwato,Ibrahim Rahman,perorangan,Limousin,25
+80,2026-06-11,Pohuwato,Ibrahim Rahman,perorangan,Madura,25
+81,2026-06-12,Gorontalo,Hamzah Ibrahim,perorangan,Bali,50
+81,2026-06-12,Gorontalo,Hamzah Ibrahim,perorangan,Brahman,5
+81,2026-06-12,Gorontalo,Hamzah Ibrahim,perorangan,Simental,6
+81,2026-06-12,Gorontalo,Hamzah Ibrahim,perorangan,Madura,2
+81,2026-06-12,Gorontalo,Hamzah Ibrahim,perorangan,PO,20
+83,2026-06-27,Gorontalo,Rivaldi,perorangan,Bali,2
+84,2026-06-29,Gorontalo,Jefri Bobihu,perorangan,Bali,100
+84,2026-06-29,Gorontalo,Jefri Bobihu,perorangan,Simental,5
+84,2026-06-29,Gorontalo,Jefri Bobihu,perorangan,Madura,50
+84,2026-06-29,Gorontalo,Jefri Bobihu,perorangan,PO,12
+85,2026-06-29,Gorontalo,Hamzah Ibrahim,perorangan,Bali,100
+85,2026-06-29,Gorontalo,Hamzah Ibrahim,perorangan,Limousin,50
+85,2026-06-29,Gorontalo,Hamzah Ibrahim,perorangan,Brahman,5
+85,2026-06-29,Gorontalo,Hamzah Ibrahim,perorangan,Madura,50
+85,2026-06-29,Gorontalo,Hamzah Ibrahim,perorangan,PO,13
+86,2026-06-29,Bone Bolango,Safrin Anyo,perorangan,Bali,50
+86,2026-06-29,Bone Bolango,Safrin Anyo,perorangan,Limousin,50
+86,2026-06-29,Bone Bolango,Safrin Anyo,perorangan,Brahman,5
+86,2026-06-29,Bone Bolango,Safrin Anyo,perorangan,Simental,10
+86,2026-06-29,Bone Bolango,Safrin Anyo,perorangan,Angus,10
+86,2026-06-29,Bone Bolango,Safrin Anyo,perorangan,Madura,30
+86,2026-06-29,Bone Bolango,Safrin Anyo,perorangan,PO,10
+87,2026-07-01,Gorontalo,Rivaldi,perorangan,Bali,3
+88,2026-07-02,Bone Bolango,Pak Guru,perorangan,Bali,10
+88,2026-07-02,Bone Bolango,Pak Guru,perorangan,Limousin,20
+88,2026-07-02,Bone Bolango,Pak Guru,perorangan,Angus,10
+88,2026-07-02,Bone Bolango,Pak Guru,perorangan,Madura,10
+89,,Gorontalo,Rivaldi,perorangan,Bali,3
+90,2026-07-06,Boalemo,Romi Musa,perorangan,Bali,100
+91,2026-07-08,Gorontalo,Wiwid Widiyanto,perorangan,Bali,100
+91,2026-07-08,Gorontalo,Wiwid Widiyanto,perorangan,Limousin,50
+91,2026-07-08,Gorontalo,Wiwid Widiyanto,perorangan,Madura,30
+91,2026-07-08,Gorontalo,Wiwid Widiyanto,perorangan,PO,20
+92,2026-07-10,Bone Bolango,David Mansur,perorangan,Bali,50
+92,2026-07-10,Bone Bolango,David Mansur,perorangan,Limousin,50
+92,2026-07-10,Bone Bolango,David Mansur,perorangan,Angus,20
+92,2026-07-10,Bone Bolango,David Mansur,perorangan,Madura,30
+92,2026-07-10,Bone Bolango,David Mansur,perorangan,PO,10
+93,2026-07-12,Gorontalo,Rivaldi,perorangan,Bali,3
+94,2026-07-13,Gorontalo,Supriyanto Bahua,perorangan,Bali,50
+94,2026-07-13,Gorontalo,Supriyanto Bahua,perorangan,Madura,20
+95,2026-07-13,Gorontalo,Elyas Kau,perorangan,Limousin,50
+95,2026-07-13,Gorontalo,Elyas Kau,perorangan,Brahman,5
+95,2026-07-13,Gorontalo,Elyas Kau,perorangan,Madura,20
+95,2026-07-13,Gorontalo,Elyas Kau,perorangan,PO,5
+96,2026-07-13,Gorontalo,Nuriman Zees,perorangan,Bali,15
+96,2026-07-13,Gorontalo,Nuriman Zees,perorangan,Madura,15
+97,2026-07-13,Gorontalo,Rahmat K. Suleman,perorangan,Bali,15
+97,2026-07-13,Gorontalo,Rahmat K. Suleman,perorangan,Madura,15
+98,2026-07-14,Gorontalo,Rivaldi,perorangan,Bali,1
+99,2026-07-17,Bone Bolango,Pak Guru,perorangan,Simental,10
+100,2026-07-21,Bone Bolango,Pak Guru,perorangan,Bali,20
+100,2026-07-21,Bone Bolango,Pak Guru,perorangan,Limousin,10
+101,2026-08-06,Bone Bolango,Pak Guru,perorangan,Madura,10
+102,2026-08-06,Gorontalo,Wiwid Widiyanto,perorangan,Bali,100
+102,2026-08-06,Gorontalo,Wiwid Widiyanto,perorangan,Limousin,50
+102,2026-08-06,Gorontalo,Wiwid Widiyanto,perorangan,Brahman,5
+102,2026-08-06,Gorontalo,Wiwid Widiyanto,perorangan,Simental,10
+102,2026-08-06,Gorontalo,Wiwid Widiyanto,perorangan,PO,25
+104,2026-08-08,Gorontalo,Rivaldi,perorangan,Bali,1
+105,2026-08-10,Gorontalo,Aryannafi,perorangan,Bali,100
+105,2026-08-10,Gorontalo,Aryannafi,perorangan,Limousin,100
+105,2026-08-10,Gorontalo,Aryannafi,perorangan,Madura,30
+105,2026-08-10,Gorontalo,Aryannafi,perorangan,PO,30
+106,2026-08-10,Gorontalo,Supardi Sumbung,perorangan,Bali,100
+106,2026-08-10,Gorontalo,Supardi Sumbung,perorangan,Limousin,100
+106,2026-08-10,Gorontalo,Supardi Sumbung,perorangan,Madura,30
+106,2026-08-10,Gorontalo,Supardi Sumbung,perorangan,PO,30
+107,2026-08-20,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Bali,40
+107,2026-08-20,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Limousin,20
+107,2026-08-20,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Brahman,10
+107,2026-08-20,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Angus,10
+107,2026-08-20,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Madura,20
+108,2026-08-20,Boalemo,Romi Musa,perorangan,Bali,100
+108,2026-08-20,Boalemo,Romi Musa,perorangan,Brahman,25
+108,2026-08-20,Boalemo,Romi Musa,perorangan,Madura,25
+108,2026-08-20,Boalemo,Romi Musa,perorangan,PO,25
+109,2026-08-21,Boalemo,kab. Boalemo,wilayah/kegiatan,Bali,500
+109,2026-08-21,Boalemo,kab. Boalemo,wilayah/kegiatan,Brahman,30
+109,2026-08-21,Boalemo,kab. Boalemo,wilayah/kegiatan,Wagyu,50
+110,2026-08-21,Bone Bolango,Pak Guru,perorangan,PO,10
+111,2026-08-27,Gorontalo,Jefri Bobihu,perorangan,Bali,100
+111,2026-08-27,Gorontalo,Jefri Bobihu,perorangan,Limousin,50
+111,2026-08-27,Gorontalo,Jefri Bobihu,perorangan,Brahman,5
+111,2026-08-27,Gorontalo,Jefri Bobihu,perorangan,Simental,5
+111,2026-08-27,Gorontalo,Jefri Bobihu,perorangan,Madura,20
+111,2026-08-27,Gorontalo,Jefri Bobihu,perorangan,PO,20
+112,2026-08-10,Gorontalo,Elyas Kau,perorangan,Bali,100
+112,2026-08-10,Gorontalo,Elyas Kau,perorangan,Simental,20
+113,2026-08-10,Gorontalo,Supriyanto Bahua,perorangan,Bali,100
+114,2026-08-10,Gorontalo,Aripin Humola,perorangan,Bali,100
+114,2026-08-10,Gorontalo,Aripin Humola,perorangan,Simental,5
+115,2026-08-31,Bone Bolango,Bone Bolango,wilayah/kegiatan,Limousin,120
+115,2026-08-31,Bone Bolango,Bone Bolango,wilayah/kegiatan,Brahman,42
+115,2026-08-31,Bone Bolango,Bone Bolango,wilayah/kegiatan,Simental,8
+115,2026-08-31,Bone Bolango,Bone Bolango,wilayah/kegiatan,Madura,115
+116,2026-09-01,Gorontalo,Mohamad Kamarudin,perorangan,Bali,100
+116,2026-09-01,Gorontalo,Mohamad Kamarudin,perorangan,Limousin,25
+116,2026-09-01,Gorontalo,Mohamad Kamarudin,perorangan,Brahman,10
+116,2026-09-01,Gorontalo,Mohamad Kamarudin,perorangan,Simental,3
+116,2026-09-01,Gorontalo,Mohamad Kamarudin,perorangan,Madura,30
+116,2026-09-01,Gorontalo,Mohamad Kamarudin,perorangan,PO,20
+117,2026-09-01,Gorontalo,Rahmat K. Suleman,perorangan,Bali,50
+117,2026-09-01,Gorontalo,Rahmat K. Suleman,perorangan,Limousin,50
+117,2026-09-01,Gorontalo,Rahmat K. Suleman,perorangan,Brahman,5
+117,2026-09-01,Gorontalo,Rahmat K. Suleman,perorangan,Simental,4
+117,2026-09-01,Gorontalo,Rahmat K. Suleman,perorangan,Angus,20
+117,2026-09-01,Gorontalo,Rahmat K. Suleman,perorangan,Madura,50
+117,2026-09-01,Gorontalo,Rahmat K. Suleman,perorangan,PO,30
+118,2026-09-01,Gorontalo,Elyas Kau,perorangan,Bali,100
+118,2026-09-01,Gorontalo,Elyas Kau,perorangan,Limousin,50
+118,2026-09-01,Gorontalo,Elyas Kau,perorangan,Brahman,5
+118,2026-09-01,Gorontalo,Elyas Kau,perorangan,Simental,2
+118,2026-09-01,Gorontalo,Elyas Kau,perorangan,Madura,30
+118,2026-09-01,Gorontalo,Elyas Kau,perorangan,PO,30
+119,2026-09-01,Gorontalo,Supriyanto Bahua,perorangan,Limousin,50
+119,2026-09-01,Gorontalo,Supriyanto Bahua,perorangan,Madura,20
+120,2026-09-09,Gorontalo,Jefri Bobihu,perorangan,Bali,100
+120,2026-09-09,Gorontalo,Jefri Bobihu,perorangan,Madura,50
+121,2026-09-14,Gorontalo,Yofri,perorangan,Bali,100
+121,2026-09-14,Gorontalo,Yofri,perorangan,Limousin,50
+121,2026-09-14,Gorontalo,Yofri,perorangan,Brahman,5
+121,2026-09-14,Gorontalo,Yofri,perorangan,Angus,50
+121,2026-09-14,Gorontalo,Yofri,perorangan,Madura,30
+121,2026-09-14,Gorontalo,Yofri,perorangan,PO,20
+122,2026-09-17,Bone Bolango,Pak Guru,perorangan,Bali,15
+122,2026-09-17,Bone Bolango,Pak Guru,perorangan,Limousin,15
+124,2026-09-21,Gorontalo,Wiwid Widiyanto,perorangan,Bali,100
+124,2026-09-21,Gorontalo,Wiwid Widiyanto,perorangan,Limousin,25
+124,2026-09-21,Gorontalo,Wiwid Widiyanto,perorangan,Madura,30
+124,2026-09-21,Gorontalo,Wiwid Widiyanto,perorangan,PO,20
+125,2026-09-21,Gorontalo,Rivaldi,perorangan,Bali,1
+125,2026-09-21,Gorontalo,Rivaldi,perorangan,Limousin,1
+126,2026-09-25,Pohuwato,Ibrahim Rahman,perorangan,Bali,100
+126,2026-09-25,Pohuwato,Ibrahim Rahman,perorangan,Limousin,25
+127,2026-09-28,Gorontalo,Hamzah Ibrahim,perorangan,Bali,100
+127,2026-09-28,Gorontalo,Hamzah Ibrahim,perorangan,Limousin,25
+127,2026-09-28,Gorontalo,Hamzah Ibrahim,perorangan,Madura,30
+127,2026-09-28,Gorontalo,Hamzah Ibrahim,perorangan,PO,20
+128,2026-09-28,Gorontalo,Rahmat K. Suleman,perorangan,Bali,50
+128,2026-09-28,Gorontalo,Rahmat K. Suleman,perorangan,Limousin,20
+128,2026-09-28,Gorontalo,Rahmat K. Suleman,perorangan,Brahman,2
+128,2026-09-28,Gorontalo,Rahmat K. Suleman,perorangan,Madura,20
+128,2026-09-28,Gorontalo,Rahmat K. Suleman,perorangan,PO,3
+129,2026-09-28,Gorontalo,Nuriman Zees,perorangan,Bali,50
+129,2026-09-28,Gorontalo,Nuriman Zees,perorangan,Limousin,20
+129,2026-09-28,Gorontalo,Nuriman Zees,perorangan,Brahman,2
+129,2026-09-28,Gorontalo,Nuriman Zees,perorangan,Madura,20
+129,2026-09-28,Gorontalo,Nuriman Zees,perorangan,PO,3
+130,2026-09-28,Gorontalo,Syamsuri Muntalib,perorangan,Bali,50
+130,2026-09-28,Gorontalo,Syamsuri Muntalib,perorangan,Limousin,25
+130,2026-09-28,Gorontalo,Syamsuri Muntalib,perorangan,Brahman,2
+130,2026-09-28,Gorontalo,Syamsuri Muntalib,perorangan,Madura,50
+130,2026-09-28,Gorontalo,Syamsuri Muntalib,perorangan,PO,3
+131,2026-09-28,Gorontalo,Siswanto Kusni,perorangan,Bali,50
+131,2026-09-28,Gorontalo,Siswanto Kusni,perorangan,Limousin,25
+131,2026-09-28,Gorontalo,Siswanto Kusni,perorangan,Brahman,2
+131,2026-09-28,Gorontalo,Siswanto Kusni,perorangan,Madura,50
+131,2026-09-28,Gorontalo,Siswanto Kusni,perorangan,PO,3
+132,2026-09-28,Gorontalo,Yanto,perorangan,Bali,50
+132,2026-09-28,Gorontalo,Yanto,perorangan,Limousin,25
+132,2026-09-28,Gorontalo,Yanto,perorangan,Brahman,2
+132,2026-09-28,Gorontalo,Yanto,perorangan,Madura,50
+132,2026-09-28,Gorontalo,Yanto,perorangan,PO,3
+133,2026-09-28,Gorontalo,Hariyati Sarimo,perorangan,Bali,50
+133,2026-09-28,Gorontalo,Hariyati Sarimo,perorangan,Limousin,25
+133,2026-09-28,Gorontalo,Hariyati Sarimo,perorangan,Brahman,2
+133,2026-09-28,Gorontalo,Hariyati Sarimo,perorangan,Madura,50
+133,2026-09-28,Gorontalo,Hariyati Sarimo,perorangan,PO,3
+134,2026-09-28,Gorontalo,Miskam,perorangan,Bali,50
+134,2026-09-28,Gorontalo,Miskam,perorangan,Limousin,25
+134,2026-09-28,Gorontalo,Miskam,perorangan,Brahman,2
+134,2026-09-28,Gorontalo,Miskam,perorangan,Madura,50
+134,2026-09-28,Gorontalo,Miskam,perorangan,PO,3
+135,2026-09-28,Gorontalo,Trimulyono,perorangan,Bali,50
+135,2026-09-28,Gorontalo,Trimulyono,perorangan,Limousin,25
+135,2026-09-28,Gorontalo,Trimulyono,perorangan,Brahman,2
+135,2026-09-28,Gorontalo,Trimulyono,perorangan,Madura,50
+135,2026-09-28,Gorontalo,Trimulyono,perorangan,PO,3
+136,2026-09-28,Gorontalo,Pujiono,perorangan,Bali,50
+136,2026-09-28,Gorontalo,Pujiono,perorangan,Limousin,25
+136,2026-09-28,Gorontalo,Pujiono,perorangan,Brahman,2
+136,2026-09-28,Gorontalo,Pujiono,perorangan,Madura,50
+136,2026-09-28,Gorontalo,Pujiono,perorangan,PO,3
+137,2026-09-28,Gorontalo,Arwi Mistar,perorangan,Bali,50
+137,2026-09-28,Gorontalo,Arwi Mistar,perorangan,Limousin,25
+137,2026-09-28,Gorontalo,Arwi Mistar,perorangan,Brahman,2
+137,2026-09-28,Gorontalo,Arwi Mistar,perorangan,Madura,50
+137,2026-09-28,Gorontalo,Arwi Mistar,perorangan,PO,3
+138,2026-10-09,Bone Bolango,Pak Guru,perorangan,Bali,20
+139,2026-10-12,Boalemo,Romi Musa,perorangan,Bali,150
+139,2026-10-12,Boalemo,Romi Musa,perorangan,Limousin,25
+139,2026-10-12,Boalemo,Romi Musa,perorangan,Brahman,5
+139,2026-10-12,Boalemo,Romi Musa,perorangan,Madura,25
+139,2026-10-12,Boalemo,Romi Musa,perorangan,PO,10
+140,2026-10-12,Gorontalo,Rivaldi,perorangan,Bali,4
+141,2026-10-20,Gorontalo Utara,Hendra Daud,perorangan,Bali,300
+141,2026-10-20,Gorontalo Utara,Hendra Daud,perorangan,Limousin,180
+141,2026-10-20,Gorontalo Utara,Hendra Daud,perorangan,Brahman,25
+141,2026-10-20,Gorontalo Utara,Hendra Daud,perorangan,Madura,20
+142,2026-10-27,Gorontalo,Jufri Harun,perorangan,Bali,100
+142,2026-10-27,Gorontalo,Jufri Harun,perorangan,Limousin,25
+142,2026-10-27,Gorontalo,Jufri Harun,perorangan,Brahman,5
+142,2026-10-27,Gorontalo,Jufri Harun,perorangan,Madura,30
+142,2026-10-27,Gorontalo,Jufri Harun,perorangan,PO,15
+143,2026-10-28,Gorontalo,Fahri Lagarutu,perorangan,Bali,50
+143,2026-10-28,Gorontalo,Fahri Lagarutu,perorangan,Limousin,50
+143,2026-10-28,Gorontalo,Fahri Lagarutu,perorangan,Brahman,5
+143,2026-10-28,Gorontalo,Fahri Lagarutu,perorangan,Red Angus,25
+143,2026-10-28,Gorontalo,Fahri Lagarutu,perorangan,Madura,25
+143,2026-10-28,Gorontalo,Fahri Lagarutu,perorangan,PO,10
+144,2026-10-28,Gorontalo,Arwi Mistar,perorangan,Bali,150
+144,2026-10-28,Gorontalo,Arwi Mistar,perorangan,Limousin,60
+144,2026-10-28,Gorontalo,Arwi Mistar,perorangan,Brahman,5
+144,2026-10-28,Gorontalo,Arwi Mistar,perorangan,Angus,25
+144,2026-10-28,Gorontalo,Arwi Mistar,perorangan,Madura,30
+144,2026-10-28,Gorontalo,Arwi Mistar,perorangan,PO,10
+145,2026-10-28,Gorontalo,Trimulyono,perorangan,Bali,150
+145,2026-10-28,Gorontalo,Trimulyono,perorangan,Limousin,60
+145,2026-10-28,Gorontalo,Trimulyono,perorangan,Brahman,5
+145,2026-10-28,Gorontalo,Trimulyono,perorangan,Angus,25
+145,2026-10-28,Gorontalo,Trimulyono,perorangan,Madura,30
+145,2026-10-28,Gorontalo,Trimulyono,perorangan,PO,10
+146,2026-10-28,Gorontalo,Miskam,perorangan,Bali,150
+146,2026-10-28,Gorontalo,Miskam,perorangan,Limousin,60
+146,2026-10-28,Gorontalo,Miskam,perorangan,Brahman,5
+146,2026-10-28,Gorontalo,Miskam,perorangan,Angus,25
+146,2026-10-28,Gorontalo,Miskam,perorangan,Madura,30
+146,2026-10-28,Gorontalo,Miskam,perorangan,PO,10
+147,2026-10-28,Gorontalo,Syamsuri Muntalib,perorangan,Bali,150
+147,2026-10-28,Gorontalo,Syamsuri Muntalib,perorangan,Limousin,60
+147,2026-10-28,Gorontalo,Syamsuri Muntalib,perorangan,Brahman,5
+147,2026-10-28,Gorontalo,Syamsuri Muntalib,perorangan,Angus,25
+147,2026-10-28,Gorontalo,Syamsuri Muntalib,perorangan,Madura,30
+147,2026-10-28,Gorontalo,Syamsuri Muntalib,perorangan,PO,10
+148,2026-10-28,Gorontalo,Yanto,perorangan,Bali,150
+148,2026-10-28,Gorontalo,Yanto,perorangan,Limousin,60
+148,2026-10-28,Gorontalo,Yanto,perorangan,Brahman,5
+148,2026-10-28,Gorontalo,Yanto,perorangan,Angus,25
+148,2026-10-28,Gorontalo,Yanto,perorangan,Madura,30
+148,2026-10-28,Gorontalo,Yanto,perorangan,PO,10
+149,2026-10-28,Gorontalo,Pujiono,perorangan,Bali,150
+149,2026-10-28,Gorontalo,Pujiono,perorangan,Limousin,60
+149,2026-10-28,Gorontalo,Pujiono,perorangan,Brahman,5
+149,2026-10-28,Gorontalo,Pujiono,perorangan,Angus,25
+149,2026-10-28,Gorontalo,Pujiono,perorangan,Madura,30
+149,2026-10-28,Gorontalo,Pujiono,perorangan,PO,10
+150,2026-10-28,Gorontalo,Siswanto Kusni,perorangan,Bali,150
+150,2026-10-28,Gorontalo,Siswanto Kusni,perorangan,Limousin,60
+150,2026-10-28,Gorontalo,Siswanto Kusni,perorangan,Brahman,5
+150,2026-10-28,Gorontalo,Siswanto Kusni,perorangan,Angus,25
+150,2026-10-28,Gorontalo,Siswanto Kusni,perorangan,Madura,30
+150,2026-10-28,Gorontalo,Siswanto Kusni,perorangan,PO,10
+151,2026-10-28,Gorontalo,Hariyati Sarimo,perorangan,Bali,150
+151,2026-10-28,Gorontalo,Hariyati Sarimo,perorangan,Limousin,60
+151,2026-10-28,Gorontalo,Hariyati Sarimo,perorangan,Brahman,5
+151,2026-10-28,Gorontalo,Hariyati Sarimo,perorangan,Angus,25
+151,2026-10-28,Gorontalo,Hariyati Sarimo,perorangan,Madura,30
+151,2026-10-28,Gorontalo,Hariyati Sarimo,perorangan,PO,10
+152,2026-10-29,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Bali,40
+152,2026-10-29,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Limousin,20
+152,2026-10-29,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Brahman,10
+152,2026-10-29,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Angus,15
+152,2026-10-29,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,Madura,15
+152,2026-10-29,Kota Gorontalo,Kota Gorontalo,wilayah/kegiatan,PO,10
+153,2026-10-29,Gorontalo,Supriyanto Bahua,perorangan,Bali,100
+153,2026-10-29,Gorontalo,Supriyanto Bahua,perorangan,Brahman,10
+153,2026-10-29,Gorontalo,Supriyanto Bahua,perorangan,Madura,20
+153,2026-10-29,Gorontalo,Supriyanto Bahua,perorangan,PO,10
+154,2026-11-02,Boalemo,kab. Boalemo,wilayah/kegiatan,Bali,300
+154,2026-11-02,Boalemo,kab. Boalemo,wilayah/kegiatan,Angus,20
+154,2026-11-02,Boalemo,kab. Boalemo,wilayah/kegiatan,PO,30
+155,2026-11-03,Pohuwato,Pohuwato,wilayah/kegiatan,Bali,500
+155,2026-11-03,Pohuwato,Pohuwato,wilayah/kegiatan,Limousin,100
+155,2026-11-03,Pohuwato,Pohuwato,wilayah/kegiatan,Madura,100
+155,2026-11-03,Pohuwato,Pohuwato,wilayah/kegiatan,PO,50
+156,2026-11-06,Bone Bolango,Pak Guru,perorangan,Angus,10
+156,2026-11-06,Bone Bolango,Pak Guru,perorangan,Madura,20
+157,,Gorontalo,Elyas Kau,perorangan,Bali,675
+157,,Gorontalo,Elyas Kau,perorangan,Limousin,325
+157,,Gorontalo,Elyas Kau,perorangan,Madura,45
+157,,Gorontalo,Elyas Kau,perorangan,PO,30
+158,2026-11-21,Bone Bolango,Safrin Anyo,perorangan,Bali,50
+158,2026-11-21,Bone Bolango,Safrin Anyo,perorangan,Limousin,20
+158,2026-11-21,Bone Bolango,Safrin Anyo,perorangan,Brahman,5
+158,2026-11-21,Bone Bolango,Safrin Anyo,perorangan,Angus,10
+158,2026-11-21,Bone Bolango,Safrin Anyo,perorangan,Madura,5
+158,2026-11-21,Bone Bolango,Safrin Anyo,perorangan,PO,10
+159,2026-11-24,,"Majlis Muh. Tang, S.p",perorangan,Bali,25
+159,2026-11-24,,"Majlis Muh. Tang, S.p",perorangan,Limousin,15
+159,2026-11-24,,"Majlis Muh. Tang, S.p",perorangan,Brahman,5
+159,2026-11-24,,"Majlis Muh. Tang, S.p",perorangan,Angus,10
+159,2026-11-24,,"Majlis Muh. Tang, S.p",perorangan,Madura,5
+160,2026-11-24,,"Zakir U. Abdullah, S.Pt",perorangan,Bali,10
+160,2026-11-24,,"Zakir U. Abdullah, S.Pt",perorangan,Limousin,5
+160,2026-11-24,,"Zakir U. Abdullah, S.Pt",perorangan,Brahman,5
+160,2026-11-24,,"Zakir U. Abdullah, S.Pt",perorangan,Angus,5
+160,2026-11-24,,"Zakir U. Abdullah, S.Pt",perorangan,Madura,5
+161,2026-11-24,,Misran Daud,perorangan,Bali,25
+161,2026-11-24,,Misran Daud,perorangan,Limousin,15
+161,2026-11-24,,Misran Daud,perorangan,Brahman,5
+161,2026-11-24,,Misran Daud,perorangan,Angus,10
+161,2026-11-24,,Misran Daud,perorangan,Madura,5
+162,,Pohuwato,Pohuwato,wilayah/kegiatan,Bali,110
+162,,Pohuwato,Pohuwato,wilayah/kegiatan,Limousin,250
+162,,Pohuwato,Pohuwato,wilayah/kegiatan,Madura,15
+163,,,Basrun Nento,perorangan,Bali,65
+163,,,Basrun Nento,perorangan,Limousin,30
+164,,Boalemo,Romi Musa,perorangan,Bali,50

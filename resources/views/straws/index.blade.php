@@ -41,6 +41,7 @@
         </div>
 
         <div class="page-header-actions">
+            <a href="{{ route('straws.distribution') }}" class="btn btn-secondary">Stok distribusi inseminator</a>
             @if($canManageStraws)
                 <a href="{{ route('straws.audits') }}" class="btn btn-secondary">Audit stok</a>
                 <button type="button" @click="openAddModal = true" class="btn btn-primary">

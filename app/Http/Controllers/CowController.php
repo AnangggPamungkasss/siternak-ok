@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\InseminatorStock;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use App\Models\Cow;
@@ -292,7 +293,10 @@ class CowController extends Controller
                     $officerName = $operator?->name ?? (trim((string) $request->input('officer_name', '')) ?: $user->name);
 
                     $strawData = self::resolveStrawPayload($request, $strawMode);
-                    if (!empty($strawData['bull_straw_id'])) {
+                    $personalStockId = null;
+                    if ($request->boolean('use_personal_stock')) {
+                        $personalStockId = InseminatorStock::reserve($operator, $strawData['straw_rumpun']);
+                    } elseif (!empty($strawData['bull_straw_id'])) {
                         self::consumeMasterStraw((int) $strawData['bull_straw_id']);
                     }
 
@@ -302,6 +306,7 @@ class CowController extends Controller
                         'ib_ke' => 1,
                         'insemination_date' => $ibDate->format('Y-m-d'),
                         'semen_code' => $strawData['semen_code'],
+                        'inseminator_stock_id' => $personalStockId,
                         'bull_straw_id' => $strawData['bull_straw_id'],
                         'straw_rumpun' => $strawData['straw_rumpun'],
                         'straw_kode_bull' => $strawData['straw_kode_bull'],

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\InseminatorStock;
 use Illuminate\Http\Request;
 use App\Models\Cow;
 use App\Models\PregnancyRecord;
@@ -357,7 +358,10 @@ class PregnancyController extends Controller
 
             $officerName = $operator?->name ?? (trim((string) $request->input('officer_name', '')) ?: $user->name);
 
-            if ($strawData['bull_straw_id'] !== null) {
+            $personalStockId = null;
+            if ($request->boolean('use_personal_stock')) {
+                $personalStockId = InseminatorStock::reserve($operator, $strawData['straw_rumpun']);
+            } elseif ($strawData['bull_straw_id'] !== null) {
                 CowController::consumeMasterStraw((int) $strawData['bull_straw_id']);
             }
 
@@ -367,6 +371,7 @@ class PregnancyController extends Controller
                 'ib_ke' => $nextIbKe,
                 'insemination_date' => $ibDate->format('Y-m-d'),
                 'semen_code' => $strawData['semen_code'],
+                'inseminator_stock_id' => $personalStockId,
                 'bull_straw_id' => $strawData['bull_straw_id'],
                 'straw_rumpun' => $strawData['straw_rumpun'],
                 'straw_kode_bull' => $strawData['straw_kode_bull'],

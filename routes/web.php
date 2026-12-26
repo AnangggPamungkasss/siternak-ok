@@ -99,6 +99,7 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|inseminator
     Route::post('/cows/{id}/deactivate', [CowController::class, 'deactivate'])->name('cows.deactivate');
 
     // Database Master Identitas Pejantan (Straw) — Lihat untuk semua petugas, kelola untuk Admin Provinsi
+    Route::get('/straws/distribusi', [BullStrawController::class, 'distribution'])->name('straws.distribution');
     Route::get('/straws', [BullStrawController::class, 'index'])->name('straws.index');
 
     // Konfirmasi Kebuntingan 3 Tahap & Trigger Cron

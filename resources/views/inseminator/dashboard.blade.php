@@ -370,7 +370,7 @@
                         <button type="button" @click="strawMode = 'master'" :class="strawMode === 'master' ? 'is-active' : ''" class="segmented-btn">Master Provinsi</button>
                         <button type="button" @click="strawMode = 'custom'" :class="strawMode === 'custom' ? 'is-active' : ''" class="segmented-btn">Input Custom</button>
                     </div>
-                    <input type="hidden" name="straw_mode" :value="strawMode">
+                <input type="hidden" name="straw_mode" :value="strawMode">
                 </div>
 
                 <div>
@@ -379,6 +379,7 @@
                     <p class="form-hint">Bisa pilih tanggal mundur (backdate). Jadwal kontrol Hari ke-90, 180, dan 270 dihitung dari tanggal ini.</p>
                 </div>
 
+                <label class="form-label"><input type="checkbox" name="use_personal_stock" value="1" @checked(old('use_personal_stock'))> Gunakan 1 dosis dari stok distribusi inseminator yang dipilih</label>
                 <div x-show="strawMode === 'master'" class="stack-xs">
                     <div>
                         <label for="ins-straw-rumpun" class="form-label">Rumpun Pejantan <span class="req">*</span></label>
@@ -414,7 +415,7 @@
                             <label for="ins-straw-rumpun-custom" class="form-label">Rumpun Pejantan <span class="req">*</span></label>
                             <select id="ins-straw-rumpun-custom" name="straw_rumpun" class="form-select" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
                                 <option value="">-- Pilih Rumpun --</option>
-                                @foreach($breeds as $breed)<option value="{{ $breed }}">{{ $breed }}</option>@endforeach
+                                @foreach(\App\Services\InseminatorStock::strawBreeds($breeds) as $breed)<option value="{{ $breed }}">{{ $breed }}</option>@endforeach
                             </select>
                         </div>
                         <div>
@@ -575,6 +576,7 @@
                         </div>
                     </div>
 
+                    <label class="form-label"><input type="checkbox" name="use_personal_stock" value="1" @checked(old('use_personal_stock'))> Gunakan 1 dosis dari stok distribusi inseminator yang dipilih</label>
                     <div x-show="nextIbStrawMode === 'master'">
                         <label class="form-label">Rumpun Pejantan <span class="req">*</span></label>
                         <select x-model="nextIbSelectedStrawBreed" @change="nextIbSelectedStrawId = ''" class="form-select">
@@ -597,7 +599,7 @@
                             <label class="form-label">Rumpun Pejantan <span class="req">*</span></label>
                             <select name="straw_rumpun" class="form-select" :disabled="nextIbStrawMode !== 'custom'" :required="nextIbStrawMode === 'custom'">
                                 <option value="">-- Pilih Rumpun Pejantan --</option>
-                                @foreach($breeds as $breed)
+                                @foreach(\App\Services\InseminatorStock::strawBreeds($breeds) as $breed)
                                     <option value="{{ $breed }}">{{ $breed }}</option>
                                 @endforeach
                             </select>

@@ -133,6 +133,7 @@
                         </div>
                     </div>
 
+                    <label class="form-label"><input type="checkbox" name="use_personal_stock" value="1" @checked(old('use_personal_stock'))> Gunakan 1 dosis dari stok distribusi inseminator yang dipilih</label>
                     <div x-show="strawMode === 'master'" class="stack-xs">
                         <div>
                             <label for="create-straw-rumpun" class="form-label">Rumpun Pejantan <span class="req">*</span></label>
@@ -167,7 +168,7 @@
                             <label class="form-label">Rumpun Pejantan <span class="req">*</span></label>
                             <select name="straw_rumpun" class="form-select" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
                                 <option value="">-- Pilih Rumpun --</option>
-                                @foreach($breeds as $b)<option value="{{ $b }}">{{ $b }}</option>@endforeach
+                                @foreach(\App\Services\InseminatorStock::strawBreeds($breeds) as $b)<option value="{{ $b }}">{{ $b }}</option>@endforeach
                             </select>
                         </div>
                         <div>
@@ -468,6 +469,7 @@
                         </div>
                     </div>
 
+                    <label class="form-label"><input type="checkbox" name="use_personal_stock" value="1" @checked(old('use_personal_stock'))> Gunakan 1 dosis dari stok distribusi inseminator yang dipilih</label>
                     <div x-show="strawMode === 'master'" class="stack-xs">
                         <div>
                             <label for="create-straw-rumpun" class="form-label">Rumpun Pejantan <span class="req">*</span></label>
@@ -504,7 +506,7 @@
                                 <label class="form-label">Rumpun Pejantan <span class="req">*</span></label>
                                 <select name="straw_rumpun" class="form-select" :disabled="strawMode !== 'custom'" :required="strawMode === 'custom'">
                                     <option value="">-- Pilih Rumpun --</option>
-                                    @foreach($breeds as $b)<option value="{{ $b }}">{{ $b }}</option>@endforeach
+                                    @foreach(\App\Services\InseminatorStock::strawBreeds($breeds) as $b)<option value="{{ $b }}">{{ $b }}</option>@endforeach
                                 </select>
                             </div>
                             <div>
