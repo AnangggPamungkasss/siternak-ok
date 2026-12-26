@@ -3,7 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\BullStraw;
-use App\Models\BullStrawAudit;
+use App\Models\StrawStockBalance;
+use App\Models\StrawStockMovement;
 use App\Models\Calf;
 use App\Models\Cow;
 use App\Models\Farmer;
@@ -89,30 +90,47 @@ class FieldServiceTest extends TestCase
     public function test_damage_requires_private_evidence_and_does_not_double_deduct_stock(): void
     {
         Storage::fake('local');
-        $this->actingAs(User::role('admin_provinsi')->firstOrFail());
+        $admin = User::role('admin_provinsi')->firstOrFail();
+        $operator = User::factory()->create()->assignRole('inseminator');
+        $other = User::factory()->create()->assignRole('inseminator');
         $straw = BullStraw::firstOrFail();
         $straw->update(['stock' => 10, 'is_active' => true]);
-        $url = route('straws.damage', $straw);
+        $balance = StrawStockBalance::create([
+            'owner_key' => 'user:'.$operator->id, 'location_type' => 'inseminator',
+            'user_id' => $operator->id, 'breed' => $straw->breed, 'quantity' => 10,
+            'batch_key' => 'bull:'.$straw->id, 'bull_straw_id' => $straw->id,
+        ]);
+        $url = route('straws.damage', $balance);
+        $this->actingAs($admin)->get(route('straws.index'))->assertDontSee($url);
+        $this->post($url)->assertForbidden();
+        $this->flushSession();
+        $this->actingAs($other)->post($url)->assertForbidden();
+        $this->flushSession();
+        $this->actingAs($operator)->get(route('straws.distribution'))->assertSee($url);
         $data = ['original_stock' => 10, 'quantity' => 3, 'reason' => 'Kemasan pecah'];
         $this->post($url, $data)->assertSessionHasErrorsIn('damage', 'photo');
         $this->assertSame(10, $straw->fresh()->stock);
         $photo = fn () => new UploadedFile(public_path('icon-siternak.png'), 'bukti.png', 'image/png', null, true);
         $this->post($url, $data + ['photo' => $photo()])->assertSessionHasNoErrors();
-        $this->assertSame(7, $straw->fresh()->stock);
-        $audit = BullStrawAudit::where('action', 'Straw rusak')->sole();
+        $this->assertSame(7, $balance->fresh()->quantity);
+        $this->assertSame(10, $straw->fresh()->stock);
+        $movement = StrawStockMovement::where('movement_type', 'damage')->sole();
         $this->assertDatabaseHas('straw_stock_movements', [
             'movement_type' => 'damage',
             'bull_straw_id' => $straw->id,
             'quantity' => 3,
-            'from_owner_key' => 'province',
+            'from_owner_key' => 'user:'.$operator->id,
         ]);
-        Storage::disk('local')->assertExists($audit->damage_photo);
-        $this->get(route('straws.photo', $audit))->assertOk();
-        $this->get(route('straws.audits'))->assertSee('3 unit rusak')->assertSee('Kemasan pecah');
+        Storage::disk('local')->assertExists($movement->damage_photo);
+        $proof = route('straws.damage-photo', $movement);
+        $this->get($proof)->assertOk();
+        $this->get(route('straws.distribution'))->assertSee($proof)->assertSee('Kemasan pecah');
         $this->post($url, $data + ['photo' => $photo()])->assertSessionHasErrorsIn('damage', 'quantity');
-        $this->assertSame(7, $straw->fresh()->stock);
+        $this->assertSame(7, $balance->fresh()->quantity);
         $this->assertCount(1, Storage::disk('local')->allFiles());
         $this->flushSession();
-        $this->actingAs(User::role('inseminator')->firstOrFail())->get(route('straws.photo', $audit))->assertForbidden();
+        $this->actingAs($other)->get($proof)->assertNotFound();
+        $this->flushSession();
+        $this->actingAs($admin)->get($proof)->assertOk();
     }
 }

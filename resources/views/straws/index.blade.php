@@ -14,7 +14,6 @@
                 $row['notes'] = $item->notes;
                 $row['edit'] = route('straws.update', $item);
                 $row['restock'] = route('straws.restock', $item);
-                $row['damage'] = route('straws.damage', $item);
                 $row['history'] = route('straws.audits', ['batch' => $item->id]);
             }
             return $row;

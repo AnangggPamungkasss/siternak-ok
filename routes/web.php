@@ -100,6 +100,10 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|inseminator
 
     // Database Master Identitas Pejantan (Straw) — Lihat untuk semua petugas, kelola untuk Admin Provinsi
     Route::get('/straws/distribusi', [BullStrawController::class, 'distribution'])->name('straws.distribution');
+    Route::post('/straws/distribusi/{balance}/rusak', [BullStrawController::class, 'damage'])
+        ->middleware('role:inseminator')->name('straws.damage');
+    Route::get('/straws/distribusi/{movement}/foto', [BullStrawController::class, 'damagePhoto'])
+        ->name('straws.damage-photo');
     Route::get('/straws', [BullStrawController::class, 'index'])->name('straws.index');
 
     // Konfirmasi Kebuntingan 3 Tahap & Trigger Cron
@@ -140,7 +144,6 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota'])->group(f
 Route::middleware(['auth', 'role:admin_provinsi', 'permission:manage-straws'])->group(function () {
     Route::post('/straws/distribusi/kabupaten', [BullStrawController::class, 'transferToRegency'])
         ->name('straws.distribution.regency');
-    Route::post('/straws/{straw}/damage', [BullStrawController::class, 'damage'])->name('straws.damage');
     Route::get('/straws/audit/{audit}/photo', [BullStrawController::class, 'photo'])->name('straws.photo');
     Route::get('/straws/audit', [BullStrawController::class, 'audits'])->name('straws.audits');
     Route::post('/straws', [BullStrawController::class, 'store'])->name('straws.store');

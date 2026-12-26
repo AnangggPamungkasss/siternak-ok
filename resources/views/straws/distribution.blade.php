@@ -2,6 +2,14 @@
 @section('title', 'Distribusi straw')
 @section('content')
 @php
+    $operator = auth()->user();
+    if ($operator->isOperator()) {
+        foreach ($balances as $balance) {
+            if ($balance->owner_key === 'user:'.$operator->id && $balance->quantity > 0) {
+                $balance->damage = route('straws.damage', $balance->id);
+            }
+        }
+    }
     $data = [
         'page' => 'distribution',
         'search' => $search,
@@ -17,6 +25,7 @@
             'batch' => $movement->bull_straw_label,
             'quantity' => $movement->quantity,
             'notes' => $movement->notes,
+            'photo' => $movement->damage_photo ? route('straws.damage-photo', $movement) : null,
         ]),
     ];
     if ($canTransferToRegency || $canTransferToInseminator) {

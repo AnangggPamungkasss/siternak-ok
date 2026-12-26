@@ -13,6 +13,8 @@ use App\Models\BullStrawAudit;
 use App\Models\Cow;
 use App\Models\PregnancyRecord;
 use App\Models\Regency;
+use App\Models\StrawStockBalance;
+use App\Models\StrawStockMovement;
 use App\Models\User;
 
 /**
@@ -304,9 +306,11 @@ class BullStrawController extends Controller
         return back()->with('success', "Master Straw Pejantan ({$straw->kode_bull}) berhasil diperbarui.");
     }
 
-    public function damage(Request $request, BullStraw $straw)
+    public function damage(Request $request, StrawStockBalance $balance)
     {
-        abort_unless($request->user()?->isAdminProvinsi(), 403);
+        $user = $request->user();
+        $owner = StrawInventory::userOwner($user);
+        abort_unless($balance->owner_key === $owner['key'] && $balance->user_id === $user->id, 403);
         $data = $request->validateWithBag('damage', [
             'original_stock' => ['required', 'integer', 'min:1', 'max:'.self::MAX_STOCK],
             'quantity' => ['required', 'integer', 'min:1', 'lte:original_stock'],
@@ -324,23 +328,31 @@ class BullStrawController extends Controller
         }
 
         try {
-            DB::transaction(function () use ($straw, $data, $path) {
-                $locked = BullStraw::lockForUpdate()->findOrFail($straw->id);
-                if (!$locked->is_active || $locked->stock !== (int) $data['original_stock']) {
+            DB::transaction(function () use ($balance, $owner, $data, $path) {
+                $locked = StrawStockBalance::where('owner_key', $owner['key'])
+                    ->where('user_id', $owner['user_id'])->where('location_type', 'inseminator')
+                    ->lockForUpdate()->findOrFail($balance->id);
+                if ($locked->quantity !== (int) $data['original_stock']) {
                     throw ValidationException::withMessages([
                         'quantity' => 'Stok atau status batch sudah berubah. Periksa kembali sebelum mencatat kerusakan.',
                     ])->errorBag('damage');
                 }
-                $remaining = $locked->stock - (int) $data['quantity'];
-                $locked->update(['stock' => $remaining, 'is_active' => $remaining > 0]);
-                BullStrawAudit::record($locked, 'Straw rusak', $path, $data['reason']);
-                app(StrawInventory::class)->recordProvinceMovement(
-                    'damage',
-                    $locked,
-                    (int) $data['quantity'],
-                    request()->user(),
-                    $data['reason']
-                );
+                $locked->decrement('quantity', (int) $data['quantity']);
+                StrawStockMovement::create([
+                    'movement_type' => 'damage',
+                    'from_owner_key' => $owner['key'],
+                    'from_user_id' => $owner['user_id'],
+                    'from_regency_id' => $locked->regency_id,
+                    'from_label' => $owner['label'],
+                    'to_label' => 'Straw rusak',
+                    'bull_straw_id' => $locked->bull_straw_id,
+                    'bull_straw_label' => $locked->bullStraw?->display_label ?? 'Batch belum tercatat',
+                    'breed' => $locked->breed,
+                    'quantity' => (int) $data['quantity'],
+                    'performed_by' => $owner['user_id'],
+                    'notes' => $data['reason'],
+                    'damage_photo' => $path,
+                ]);
             });
         } catch (\Throwable $error) {
             Storage::disk('local')->delete($path);
@@ -350,12 +362,25 @@ class BullStrawController extends Controller
         return back()->with('success', "{$data['quantity']} unit straw rusak dicatat dan dikurangi dari stok.");
     }
 
+    public function damagePhoto(Request $request, int $movement, StrawInventory $inventory)
+    {
+        $record = $inventory->movementsFor($request->user())
+            ->where('movement_type', 'damage')->findOrFail($movement);
+
+        return $this->evidence($record->damage_photo);
+    }
+
     public function photo(Request $request, BullStrawAudit $audit)
     {
         abort_unless($request->user()?->isAdminProvinsi(), 403);
-        abort_unless($audit->damage_photo && Storage::disk('local')->exists($audit->damage_photo), 404);
+        return $this->evidence($audit->damage_photo);
+    }
 
-        return Storage::disk('local')->response($audit->damage_photo, null, [
+    private function evidence(?string $path)
+    {
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path, null, [
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);

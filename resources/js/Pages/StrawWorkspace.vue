@@ -42,7 +42,7 @@ async function open(action, row = null, old = {}) {
     item.value = row
     form.value = {
         breed: '', producer: 'BBIB Singosari', ...row, notes: row?.notes ?? '',
-        stock: action === 'create' ? 1 : '', stock_item: '', regency_id: '', operator_id: '', ...old,
+        stock: action === 'create' ? 1 : '', quantity: '', stock_item: '', regency_id: '', operator_id: '', ...old,
     }
     await nextTick()
     dialog.value.showModal()
@@ -51,7 +51,8 @@ onMounted(() => {
     const old = data.old
     const row = data.rows.find(entry => entry.id === Number(old.item_id))
     if (errors.value.length && ((old.intent === 'transfer' && transfer) ||
-        (data.create && (old.intent === 'create' || (row && ['restock', 'edit', 'damage'].includes(old.intent)))))) {
+        (old.intent === 'damage' && row?.damage) ||
+        (data.create && (old.intent === 'create' || (row && ['restock', 'edit'].includes(old.intent)))))) {
         open(old.intent, row, old)
     }
 })
@@ -71,7 +72,7 @@ function submit(event) {
         <nav aria-label="Stok straw">
             <a v-for="(url, key) in data.links" :key="key" :href="url" :aria-current="data.page === key ? 'page' : null">{{ tabs[key] }}</a>
         </nav>
-        <p v-if="errors.length && !data.old.intent" role="alert">{{ errors.join(' ') }}</p>
+        <p v-if="errors.length && !mode" role="alert">{{ errors.join(' ') }}</p>
         <form v-if="data.page !== 'audit'" class="search" method="get">
             <input type="search" name="search" maxlength="100" :value="data.search" aria-label="Cari stok"
                 :placeholder="data.page === 'master' ? 'Rumpun, kode bull atau batch' : 'Wilayah, petugas, rumpun atau batch'">
@@ -97,7 +98,6 @@ function submit(event) {
                         <button class="primary" @click="open('restock', row)">{{ data.restockLabel }}</button>
                         <button @click="open('edit', row)">Edit</button>
                         <a :href="row.history">Riwayat</a>
-                        <button v-if="row.is_active && row.stock" @click="open('damage', row)">Catat rusak</button>
                     </div>
                 </article>
             </div>
@@ -119,6 +119,7 @@ function submit(event) {
                     </div>
                     <p>{{ row.batch_label }}</p>
                     <small v-if="row.quantity < 0" class="deficit">Defisit historis</small>
+                    <button v-if="row.damage" @click="open('damage', row)">Catat rusak</button>
                 </article>
             </div>
             <button v-if="rows.length > limit" @click="limit += 24">Tampilkan lebih banyak</button>
@@ -129,6 +130,7 @@ function submit(event) {
                 <p>{{ entry.from }} → {{ entry.to }}</p>
                 <p>{{ entry.breed }} · {{ entry.batch }} · <strong>{{ number(entry.quantity) }} dosis</strong></p>
                 <small>{{ entry.name }} {{ entry.notes ? '· ' + entry.notes : '' }}</small>
+                <a v-if="entry.photo" :href="entry.photo" target="_blank" rel="noopener">Foto bukti</a>
             </article>
             <p v-if="!data.history.length">Belum ada transaksi.</p>
         </template>
@@ -154,9 +156,10 @@ function submit(event) {
                 <input type="hidden" name="intent" :value="mode">
                 <input v-if="item" type="hidden" name="item_id" :value="item.id">
                 <input v-if="mode === 'edit' || mode === 'restock'" type="hidden" name="_method" :value="mode === 'edit' ? 'PUT' : 'PATCH'">
-                <input v-if="item" type="hidden" name="original_stock" :value="item.stock">
+                <input v-if="item" type="hidden" name="original_stock" :value="item.stock ?? item.quantity">
                 <p v-if="errors.length" role="alert">{{ errors.join(' ') }}</p>
-                <p v-if="item">{{ item.breed }} · {{ item.kode_bull }} · {{ item.kode_batch || '—' }} · {{ number(item.stock) }} dosis</p>
+                <p v-if="mode === 'damage'">{{ item.breed }} · {{ item.batch_label }} · Saldo saya {{ number(item.quantity) }} dosis</p>
+                <p v-else-if="item">{{ item.breed }} · {{ item.kode_bull }} · {{ item.kode_batch || '—' }} · {{ number(item.stock) }} dosis</p>
                 <template v-if="mode === 'transfer'">
                     <label>Tujuan
                         <select v-model="form[transfer.field]" :name="transfer.field" required>
@@ -177,7 +180,7 @@ function submit(event) {
                     <label>Catatan<textarea v-model="form.notes" name="notes" maxlength="500"></textarea></label>
                 </template>
                 <template v-else-if="mode === 'damage'">
-                    <label>Jumlah rusak<input v-model="form.quantity" name="quantity" type="number" min="1" inputmode="numeric" :max="item.stock" required></label>
+                    <label>Jumlah rusak<input v-model="form.quantity" name="quantity" type="number" min="1" inputmode="numeric" :max="item.quantity" required></label>
                     <label>Keterangan kerusakan<textarea v-model="form.reason" name="reason" maxlength="500" required></textarea></label>
                     <label>Foto bukti (JPG, PNG, WebP hingga 5 MB)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></label>
                 </template>

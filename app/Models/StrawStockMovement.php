@@ -25,6 +25,7 @@ class StrawStockMovement extends Model
         'performed_by',
         'pregnancy_record_id',
         'notes',
+        'damage_photo',
     ];
 
     public function bullStraw(): BelongsTo
