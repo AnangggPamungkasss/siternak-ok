@@ -12,10 +12,13 @@ final class WorkspaceNavigation
             'Halaman utama' => 'home', 'Akun saya' => 'account.edit', 'Input IB baru' => 'cows.create',
             'Konfirmasi' => 'confirmations.index', 'Data sapi' => 'cows.index',
             'Kebuntingan' => 'pregnancies.index', 'Pedet' => 'calves.index',
-            'Peternak' => 'farmers.index', 'Straw' => 'straws.index',
+            'Peternak' => 'farmers.index',
             'Laporan' => 'reports.index', 'Kinerja petugas' => 'reports.inseminators',
         ];
         if ($user?->isAdminProvinsi()) {
+            if ($user->can('manage-straws')) {
+                $links['Audit Stok'] = 'straws.audits';
+            }
             $links['Rapat'] = 'rapat.index';
             if ($user->can('manage-regions')) {
                 $links['Wilayah'] = 'regions.index';
@@ -27,8 +30,11 @@ final class WorkspaceNavigation
         }
 
         $staff = $user?->canOperate() ?? false;
-        if (! $staff) {
-            unset($links['Input IB baru'], $links['Konfirmasi'], $links['Straw']);
+        if ($staff) {
+            $links['Master Straw'] = 'straws.index';
+            $links['Distribusi Stok'] = 'straws.distribution';
+        } else {
+            unset($links['Input IB baru'], $links['Konfirmasi']);
             if (! $user) {
                 unset($links['Akun saya']);
             }

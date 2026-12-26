@@ -31,7 +31,9 @@ const icons = {
     Kebuntingan: 'birth',
     Pedet: 'calf',
     Peternak: 'person',
-    Straw: 'straw',
+    'Master Straw': 'straw',
+    'Distribusi Stok': 'swap',
+    'Audit Stok': 'history',
     Rapat: 'schedule',
     Laporan: 'report',
     'Kinerja petugas': 'chart',
@@ -62,7 +64,8 @@ const groups = computed(() => {
     }))
     const groups = [{ name: 'Utama', items }]
     for (const [name, keys] of Object.entries({
-        Layanan: ['Input IB baru', 'Konfirmasi', 'Data sapi', 'Kebuntingan', 'Pedet', 'Peternak', 'Straw', 'Rapat'],
+        'Stok straw': ['Master Straw', 'Distribusi Stok', 'Audit Stok'],
+        Layanan: ['Input IB baru', 'Konfirmasi', 'Data sapi', 'Kebuntingan', 'Pedet', 'Peternak', 'Rapat'],
         Laporan: ['Laporan', 'Kinerja petugas'],
         Pengaturan: [
             'Wilayah',
@@ -89,10 +92,10 @@ const groups = computed(() => {
                         (k === 'Dashboard klasik'
                             ? location.href === url
                             : location.pathname === path ||
-                              (path !== '/' && location.pathname.startsWith(path + '/'))),
+                              (k !== 'Master Straw' && path !== '/' && location.pathname.startsWith(path + '/'))),
                 }
             })
-        groups.push({ name, items })
+        if (items.length) groups.push({ name, items })
     }
     return groups
 })
@@ -120,7 +123,7 @@ const filtered = computed(() =>
     groups.value
         .map((g) => ({
             ...g,
-            items: g.items.filter((i) => i.title.toLowerCase().includes(search.value.trim().toLowerCase())),
+            items: g.items.filter((i) => (g.name + ' ' + i.title).toLowerCase().includes(search.value.trim().toLowerCase())),
         }))
         .filter((g) => g.items.length),
 )
