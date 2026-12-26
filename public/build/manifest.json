@@ -1,0 +1,202 @@
+{
+  "_AttendanceTable-CFRHyUX2.js": {
+    "file": "assets/AttendanceTable-CFRHyUX2.js",
+    "name": "AttendanceTable",
+    "imports": [
+      "__plugin-vue_export-helper-DlAUqK2U.js",
+      "_runtime-dom.esm-bundler-DWgINDqO.js"
+    ],
+    "css": [
+      "assets/AttendanceTable-CsTh3TSA.css"
+    ]
+  },
+  "_AttendanceTable-CsTh3TSA.css": {
+    "file": "assets/AttendanceTable-CsTh3TSA.css",
+    "src": "_AttendanceTable-CsTh3TSA.css"
+  },
+  "_Navigation-CwEvR6nF.js": {
+    "file": "assets/Navigation-CwEvR6nF.js",
+    "name": "Navigation",
+    "imports": [
+      "_runtime-dom.esm-bundler-DWgINDqO.js"
+    ],
+    "css": [
+      "assets/Navigation-uHZfVCrS.css"
+    ]
+  },
+  "_Navigation-uHZfVCrS.css": {
+    "file": "assets/Navigation-uHZfVCrS.css",
+    "src": "_Navigation-uHZfVCrS.css"
+  },
+  "__plugin-vue_export-helper-DlAUqK2U.js": {
+    "file": "assets/_plugin-vue_export-helper-DlAUqK2U.js",
+    "name": "_plugin-vue_export-helper"
+  },
+  "_all-DRirRUrj.css": {
+    "file": "assets/all-DRirRUrj.css",
+    "src": "_all-DRirRUrj.css"
+  },
+  "_all.min-CkMZ9748.js": {
+    "file": "assets/all.min-CkMZ9748.js",
+    "name": "all.min",
+    "css": [
+      "assets/all-DRirRUrj.css"
+    ],
+    "assets": [
+      "assets/fa-brands-400-D_cYUPeE.woff2",
+      "assets/fa-brands-400-D1LuMI3I.ttf",
+      "assets/fa-regular-400-BjRzuEpd.woff2",
+      "assets/fa-regular-400-DZaxPHgR.ttf",
+      "assets/fa-solid-900-CTAAxXor.woff2",
+      "assets/fa-solid-900-D0aA9rwL.ttf",
+      "assets/fa-v4compatibility-C9RhG_FT.woff2",
+      "assets/fa-v4compatibility-CCth-dXg.ttf"
+    ]
+  },
+  "_index-DFWL9OpR.js": {
+    "file": "assets/index-DFWL9OpR.js",
+    "name": "index"
+  },
+  "_runtime-dom.esm-bundler-DWgINDqO.js": {
+    "file": "assets/runtime-dom.esm-bundler-DWgINDqO.js",
+    "name": "runtime-dom.esm-bundler"
+  },
+  "node_modules/@fortawesome/fontawesome-free/webfonts/fa-brands-400.ttf": {
+    "file": "assets/fa-brands-400-D1LuMI3I.ttf",
+    "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-brands-400.ttf"
+  },
+  "node_modules/@fortawesome/fontawesome-free/webfonts/fa-brands-400.woff2": {
+    "file": "assets/fa-brands-400-D_cYUPeE.woff2",
+    "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-brands-400.woff2"
+  },
+  "node_modules/@fortawesome/fontawesome-free/webfonts/fa-regular-400.ttf": {
+    "file": "assets/fa-regular-400-DZaxPHgR.ttf",
+    "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-regular-400.ttf"
+  },
+  "node_modules/@fortawesome/fontawesome-free/webfonts/fa-regular-400.woff2": {
+    "file": "assets/fa-regular-400-BjRzuEpd.woff2",
+    "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-regular-400.woff2"
+  },
+  "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.ttf": {
+    "file": "assets/fa-solid-900-D0aA9rwL.ttf",
+    "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.ttf"
+  },
+  "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2": {
+    "file": "assets/fa-solid-900-CTAAxXor.woff2",
+    "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2"
+  },
+  "node_modules/@fortawesome/fontawesome-free/webfonts/fa-v4compatibility.ttf": {
+    "file": "assets/fa-v4compatibility-CCth-dXg.ttf",
+    "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-v4compatibility.ttf"
+  },
+  "node_modules/@fortawesome/fontawesome-free/webfonts/fa-v4compatibility.woff2": {
+    "file": "assets/fa-v4compatibility-C9RhG_FT.woff2",
+    "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-v4compatibility.woff2"
+  },
+  "resources/css/app.css": {
+    "file": "assets/app-Cf5O_K2b.css",
+    "src": "resources/css/app.css",
+    "isEntry": true,
+    "name": "app",
+    "names": [
+      "app.css"
+    ]
+  },
+  "resources/js/Pages/Meetings.vue": {
+    "file": "assets/Meetings-mlfN4wO-.js",
+    "name": "Meetings",
+    "src": "resources/js/Pages/Meetings.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_runtime-dom.esm-bundler-DWgINDqO.js",
+      "_index-DFWL9OpR.js",
+      "_AttendanceTable-CFRHyUX2.js",
+      "__plugin-vue_export-helper-DlAUqK2U.js"
+    ],
+    "css": [
+      "assets/Meetings-BHouN_-J.css"
+    ]
+  },
+  "resources/js/Pages/StrawWorkspace.vue": {
+    "file": "assets/StrawWorkspace-Ci95T88-.js",
+    "name": "StrawWorkspace",
+    "src": "resources/js/Pages/StrawWorkspace.vue",
+    "isDynamicEntry": true,
+    "imports": [
+      "_runtime-dom.esm-bundler-DWgINDqO.js",
+      "__plugin-vue_export-helper-DlAUqK2U.js"
+    ],
+    "css": [
+      "assets/StrawWorkspace-DLAat2Pc.css"
+    ]
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-BjMs1ijd.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true,
+    "imports": [
+      "_index-DFWL9OpR.js"
+    ]
+  },
+  "resources/js/attendance.js": {
+    "file": "assets/attendance-CtytpN0e.js",
+    "name": "attendance",
+    "src": "resources/js/attendance.js",
+    "isEntry": true,
+    "imports": [
+      "_runtime-dom.esm-bundler-DWgINDqO.js",
+      "_index-DFWL9OpR.js",
+      "_AttendanceTable-CFRHyUX2.js",
+      "__plugin-vue_export-helper-DlAUqK2U.js"
+    ],
+    "css": [
+      "assets/attendance-CBeoxY6p.css"
+    ]
+  },
+  "resources/js/dashboard.js": {
+    "file": "assets/dashboard-CMwuzx4L.js",
+    "name": "dashboard",
+    "src": "resources/js/dashboard.js",
+    "isEntry": true,
+    "imports": [
+      "_runtime-dom.esm-bundler-DWgINDqO.js",
+      "_index-DFWL9OpR.js",
+      "_Navigation-CwEvR6nF.js"
+    ],
+    "css": [
+      "assets/dashboard-C0agQKf_.css"
+    ]
+  },
+  "resources/js/login.js": {
+    "file": "assets/login-Cr7Ty_Is.js",
+    "name": "login",
+    "src": "resources/js/login.js",
+    "isEntry": true,
+    "imports": [
+      "_all.min-CkMZ9748.js"
+    ],
+    "css": [
+      "assets/login-D7Ugjzlc.css"
+    ]
+  },
+  "resources/js/modules.js": {
+    "file": "assets/modules-QaTBwxn8.js",
+    "name": "modules",
+    "src": "resources/js/modules.js",
+    "isEntry": true,
+    "imports": [
+      "_runtime-dom.esm-bundler-DWgINDqO.js",
+      "_Navigation-CwEvR6nF.js",
+      "_all.min-CkMZ9748.js",
+      "__plugin-vue_export-helper-DlAUqK2U.js"
+    ],
+    "dynamicImports": [
+      "resources/js/Pages/Meetings.vue",
+      "resources/js/Pages/StrawWorkspace.vue"
+    ],
+    "css": [
+      "assets/modules-BfeF0HpQ.css"
+    ]
+  }
+}
