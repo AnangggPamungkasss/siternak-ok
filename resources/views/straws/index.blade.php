@@ -6,18 +6,9 @@
     $data = [
         'page' => 'master',
         'search' => $search,
-        'totals' => $breedStocks,
-        'rows' => $straws->getCollection()->map(function ($item) use ($manage) {
-            $row = $item->only(['id', 'breed', 'kode_batch', 'bull_name', 'producer', 'stock', 'is_active']);
-            $row['kode_bull'] = $item->effective_kode_bull;
-            if ($manage) {
-                $row['notes'] = $item->notes;
-                $row['edit'] = route('straws.update', $item);
-                $row['restock'] = route('straws.restock', $item);
-                $row['history'] = route('straws.audits', ['batch' => $item->id]);
-            }
-            return $row;
-        }),
+        'groups' => $breedStocks,
+        'scope_label' => $scopeLabel,
+        'detail_url' => route('straws.details'),
     ];
     if ($manage) {
         $data['create'] = route('straws.store');
@@ -26,5 +17,5 @@
         $data['finalLabel'] = 'Stok akhir (dosis)';
     }
 @endphp
-@include('straws.panel', ['pager' => $straws])
+@include('straws.panel')
 @endsection

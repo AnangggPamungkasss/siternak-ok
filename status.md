@@ -11,6 +11,7 @@
 - Debit satu dosis saat IB dicatat; mutasi terhubung dengan rekam IB.
 - Riwayat untuk 6.639 dosis pemakaian yang belum cocok nama dicatat sebagai belum dipetakan tanpa mengurangi saldo orang tertentu.
 - Saldo dan riwayat transaksi tersedia pada halaman distribusi straw.
+- Halaman master straw Vue menampilkan ringkasan per rumpun yang dapat dibuka ke batch, saldo per lokasi sesuai role, dan riwayat mutasi berdasarkan relasi `bull_straw_id`.
 - Seeder stok diuji idempotent agar dapat dijalankan ulang tanpa menggandakan transaksi.
 
 Rincian pekerjaan: [docs/PEKERJAAN_AKUN_DAN_STOK_STRAW.md](docs/PEKERJAAN_AKUN_DAN_STOK_STRAW.md).

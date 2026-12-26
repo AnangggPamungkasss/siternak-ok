@@ -37,4 +37,29 @@ class StrawStockMovement extends Model
     {
         return $this->belongsTo(User::class, 'performed_by');
     }
+
+    public function fromRegency(): BelongsTo
+    {
+        return $this->belongsTo(Regency::class, 'from_regency_id');
+    }
+
+    public function toRegency(): BelongsTo
+    {
+        return $this->belongsTo(Regency::class, 'to_regency_id');
+    }
+
+    public function fromUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'from_user_id');
+    }
+
+    public function toUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'to_user_id');
+    }
+
+    public function pregnancyRecord(): BelongsTo
+    {
+        return $this->belongsTo(PregnancyRecord::class);
+    }
 }

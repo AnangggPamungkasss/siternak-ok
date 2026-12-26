@@ -26,10 +26,10 @@ class BullStrawController extends Controller
 {
     private const MAX_STOCK = 4_294_967_295;
 
-    public function index(Request $request)
+    public function index(Request $request, StrawInventory $inventory)
     {
         $filters = $request->validate(['search' => 'nullable|string|max:100']);
-        $search = $filters['search'] ?? '';
+        $search = trim($filters['search'] ?? '');
         $query = BullStraw::query();
         if ($search !== '') {
             $query->where(function ($matching) use ($search) {
@@ -40,14 +40,166 @@ class BullStrawController extends Controller
             });
         }
 
-        $breedStocks = (clone $query)
-            ->selectRaw('breed, SUM(CASE WHEN is_active THEN stock ELSE 0 END) as total_stock')
-            ->groupBy('breed')->orderBy('breed')->get();
-        $straws = $query->orderBy('breed')->orderBy('kode_bull')->orderBy('kode_batch')->orderBy('id')
-            ->paginate(12)->withQueryString();
+        $matchingBreeds = (clone $query)->distinct()->pluck('breed');
+        $visibleBalances = $inventory->balancesFor($request->user());
+        $breedNames = BullStraw::query()->distinct()->pluck('breed')
+            ->merge($visibleBalances->pluck('breed'))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
+        if ($search !== '') {
+            $searchTerm = Str::lower($search);
+            $breedNames = $breedNames->filter(fn (string $breed) => Str::contains(Str::lower($breed), $searchTerm)
+                || $matchingBreeds->contains($breed))->values();
+        }
+
+        $batchCounts = BullStraw::query()
+            ->selectRaw('breed, COUNT(*) as batch_count')
+            ->groupBy('breed')
+            ->pluck('batch_count', 'breed');
+        $breedStocks = $breedNames->map(function (string $breed) use ($visibleBalances, $batchCounts) {
+            $balances = $visibleBalances->where('breed', $breed);
+
+            return [
+                'breed' => $breed,
+                'total_stock' => (int) $balances->sum('quantity'),
+                'batch_count' => (int) ($batchCounts[$breed] ?? 0),
+                'unmapped_stock' => (int) $balances->whereNull('bull_straw_id')->sum('quantity'),
+                'location_totals' => $balances->groupBy('location_type')->map(fn ($rows, $type) => [
+                    'type' => $type,
+                    'quantity' => (int) $rows->sum('quantity'),
+                ])->values(),
+            ];
+        });
+
+        $user = $request->user();
+        $scopeLabel = $user->isAdminProvinsi()
+            ? 'Total seluruh lokasi'
+            : ($user->isAdminKabupaten() ? 'Saldo kabupaten/kota Anda' : 'Saldo pribadi Anda');
         $breeds = Cow::BREEDS;
 
-        return view('straws.index', compact('straws', 'breedStocks', 'breeds', 'search'));
+        return view('straws.index', compact('breedStocks', 'breeds', 'search', 'scopeLabel'));
+    }
+
+    public function details(Request $request, StrawInventory $inventory)
+    {
+        $filters = $request->validate([
+            'breed' => ['required', 'string', 'max:80'],
+            'batch_id' => ['nullable', 'integer', 'min:1'],
+            'unmapped' => ['nullable', 'boolean'],
+            'before_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $user = $request->user();
+        $breed = $filters['breed'];
+        $balances = $inventory->balancesFor($user)->where('breed', $breed)->values();
+        $batchId = $filters['batch_id'] ?? null;
+        $unmapped = (bool) ($filters['unmapped'] ?? false);
+
+        if ($batchId !== null || $unmapped) {
+            if ($batchId !== null && $unmapped) {
+                throw ValidationException::withMessages([
+                    'batch_id' => 'Pilih detail batch atau saldo batch belum tercatat, bukan keduanya.',
+                ]);
+            }
+
+            $batch = $batchId === null
+                ? null
+                : BullStraw::query()->where('breed', $breed)->findOrFail((int) $batchId);
+
+            $movementQuery = $inventory->movementsFor($user)
+                ->where('breed', $breed)
+                ->when($batch, fn ($query) => $query->where('bull_straw_id', $batch->id))
+                ->when($unmapped, fn ($query) => $query->whereNull('bull_straw_id'));
+
+            if (! empty($filters['before_id'])) {
+                $movementQuery->where('id', '<', (int) $filters['before_id']);
+            }
+
+            $page = $movementQuery
+                ->with(['performer', 'fromRegency', 'toRegency', 'fromUser', 'toUser', 'pregnancyRecord'])
+                ->latest('id')
+                ->limit(21)
+                ->get();
+            $hasMore = $page->count() > 20;
+            $movements = $page->take(20)->map(fn (StrawStockMovement $movement) => [
+                'id' => $movement->id,
+                'type' => $movement->movement_type,
+                'when' => $movement->created_at?->timezone('Asia/Makassar')->format('d/m/Y H:i').' WITA',
+                'from' => $movement->from_label
+                    ?: $movement->fromRegency?->name
+                    ?: $movement->fromUser?->name
+                    ?: 'Saldo awal',
+                'to' => $movement->to_label
+                    ?: $movement->toRegency?->name
+                    ?: $movement->toUser?->name
+                    ?: 'Keluar stok',
+                'quantity' => $movement->quantity,
+                'performer' => $movement->performer?->name ?: 'Impor data',
+                'pregnancy_record_id' => $movement->pregnancy_record_id,
+                'notes' => $movement->notes,
+            ])->values();
+
+            return response()->json([
+                'movements' => $movements,
+                'has_more' => $hasMore,
+                'next_before_id' => $hasMore ? $movements->last()['id'] : null,
+            ]);
+        }
+
+        $batches = BullStraw::query()->where('breed', $breed)
+            ->orderBy('kode_bull')->orderBy('kode_batch')->orderBy('id')
+            ->get()
+            ->map(function (BullStraw $straw) use ($balances, $user) {
+                $locations = $balances->filter(
+                    fn ($balance) => (int) $balance->bull_straw_id === (int) $straw->id
+                )->values();
+
+                $batch = [
+                    'id' => $straw->id,
+                    'breed' => $straw->breed,
+                    'kode_bull' => $straw->effective_kode_bull,
+                    'kode_batch' => $straw->kode_batch,
+                    'bull_name' => $straw->bull_name,
+                    'producer' => $straw->producer,
+                    'stock' => $straw->stock,
+                    'scope_stock' => (int) $locations->sum('quantity'),
+                    'is_active' => $straw->is_active,
+                    'display_label' => $straw->display_label,
+                    'locations' => $locations->map(fn ($balance) => [
+                        'owner_key' => $balance->owner_key,
+                        'type' => $balance->location_type,
+                        'label' => $balance->location_label,
+                        'quantity' => $balance->quantity,
+                    ])->values(),
+                ];
+
+                if ($user->isAdminProvinsi() && $user->can('manage-straws')) {
+                    $batch['edit'] = route('straws.update', $straw);
+                    $batch['restock'] = route('straws.restock', $straw);
+                    $batch['audit'] = route('straws.audits', ['batch' => $straw->id]);
+                }
+
+                return $batch;
+            });
+        $unmappedBalances = $balances->whereNull('bull_straw_id')->map(fn ($balance) => [
+            'owner_key' => $balance->owner_key,
+            'type' => $balance->location_type,
+            'label' => $balance->location_label,
+            'quantity' => $balance->quantity,
+        ])->values();
+
+        return response()->json([
+            'breed' => $breed,
+            'batches' => $batches,
+            'unmapped_balances' => $unmappedBalances,
+            'location_totals' => $balances->groupBy('location_type')->map(fn ($rows, $type) => [
+                'type' => $type,
+                'quantity' => (int) $rows->sum('quantity'),
+            ])->values(),
+        ]);
     }
 
     public function distribution(Request $request, StrawInventory $inventory)

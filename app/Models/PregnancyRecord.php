@@ -100,6 +100,11 @@ class PregnancyRecord extends Model
         return $this->belongsTo(BullStraw::class, 'bull_straw_id');
     }
 
+    public function strawStockMovement(): BelongsTo
+    {
+        return $this->belongsTo(StrawStockMovement::class);
+    }
+
     public function calves(): HasMany
     {
         return $this->hasMany(Calf::class);

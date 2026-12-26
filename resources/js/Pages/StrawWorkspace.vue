@@ -36,6 +36,137 @@ const endpoint = computed(() => {
     if (mode.value === 'transfer') return transfer.url
     return item.value?.[mode.value]
 })
+const selectedBreed = ref(null)
+const breedDetail = ref(null)
+const breedLoading = ref(false)
+const breedError = ref('')
+const selectedTransaction = ref(null)
+const transactionRows = ref([])
+const transactionHasMore = ref(false)
+const transactionBeforeId = ref(null)
+const transactionBusy = ref(false)
+const transactionError = ref('')
+const transactionRequestId = ref(0)
+
+async function fetchDetail(params) {
+    const url = new URL(data.detail_url, window.location.origin)
+    Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value))
+    const response = await fetch(url, { headers: { Accept: 'application/json' } })
+    if (!response.ok) {
+        throw new Error(`Detail stok tidak dapat dimuat (HTTP ${response.status}).`)
+    }
+
+    return response.json()
+}
+
+async function retrySelectedBreed() {
+    const group = data.groups.find(row => row.breed === selectedBreed.value)
+    if (!group) return
+    selectedBreed.value = null
+    await nextTick()
+    await selectBreed(group)
+}
+
+async function selectBreed(group) {
+    if (selectedBreed.value === group.breed) {
+        selectedBreed.value = null
+        breedDetail.value = null
+        breedLoading.value = false
+        selectedTransaction.value = null
+        transactionRows.value = []
+        transactionBusy.value = false
+        transactionRequestId.value++
+        return
+    }
+
+    selectedBreed.value = group.breed
+    breedDetail.value = null
+    breedError.value = ''
+    selectedTransaction.value = null
+    transactionRows.value = []
+    transactionRequestId.value++
+    breedLoading.value = true
+    try {
+        const result = await fetchDetail({ breed: group.breed })
+        if (selectedBreed.value === group.breed) breedDetail.value = result
+    } catch (error) {
+        if (selectedBreed.value === group.breed) {
+            breedError.value = error instanceof Error ? error.message : 'Detail stok gagal dimuat.'
+        }
+    } finally {
+        if (selectedBreed.value === group.breed) breedLoading.value = false
+    }
+}
+
+async function loadTransactions(target, append = false) {
+    const requestId = ++transactionRequestId.value
+    selectedTransaction.value = target
+    transactionError.value = ''
+    transactionBusy.value = true
+    if (!append) {
+        transactionRows.value = []
+        transactionBeforeId.value = null
+        transactionHasMore.value = false
+    }
+
+    const params = { breed: target.breed, ...target.params }
+    if (append && transactionBeforeId.value) params.before_id = transactionBeforeId.value
+
+    try {
+        const result = await fetchDetail(params)
+        if (requestId !== transactionRequestId.value) return
+        transactionRows.value = append
+            ? [...transactionRows.value, ...result.movements]
+            : result.movements
+        transactionHasMore.value = result.has_more
+        transactionBeforeId.value = result.next_before_id
+    } catch (error) {
+        if (requestId === transactionRequestId.value) {
+            transactionError.value = error instanceof Error ? error.message : 'Riwayat transaksi gagal dimuat.'
+        }
+    } finally {
+        if (requestId === transactionRequestId.value) transactionBusy.value = false
+    }
+}
+
+function selectBatchTransactions(batch) {
+    const key = `batch:${batch.id}`
+    if (selectedTransaction.value?.key === key) {
+        selectedTransaction.value = null
+        transactionRows.value = []
+        transactionRequestId.value++
+        transactionBusy.value = false
+        return
+    }
+    loadTransactions({
+        key,
+        label: batch.display_label,
+        breed: selectedBreed.value,
+        params: { batch_id: batch.id },
+    })
+}
+
+function selectUnmappedTransactions() {
+    if (selectedTransaction.value?.key === 'unmapped') {
+        selectedTransaction.value = null
+        transactionRows.value = []
+        transactionRequestId.value++
+        transactionBusy.value = false
+        return
+    }
+    loadTransactions({
+        key: 'unmapped',
+        label: 'Batch belum tercatat',
+        breed: selectedBreed.value,
+        params: { unmapped: 1 },
+    })
+}
+
+function loadMoreTransactions() {
+    if (selectedTransaction.value && transactionHasMore.value && !transactionBusy.value) {
+        loadTransactions(selectedTransaction.value, true)
+    }
+}
 
 async function open(action, row = null, old = {}) {
     mode.value = action
@@ -47,13 +178,33 @@ async function open(action, row = null, old = {}) {
     await nextTick()
     dialog.value.showModal()
 }
-onMounted(() => {
+onMounted(async () => {
     const old = data.old
-    const row = data.rows.find(entry => entry.id === Number(old.item_id))
+    const row = data.rows?.find(entry => entry.id === Number(old.item_id))
     if (errors.value.length && ((old.intent === 'transfer' && transfer) ||
         (old.intent === 'damage' && row?.damage) ||
-        (data.create && (old.intent === 'create' || (row && ['restock', 'edit'].includes(old.intent)))))) {
+        (data.create && old.intent === 'create') ||
+        (data.create && row && ['restock', 'edit'].includes(old.intent)))) {
         open(old.intent, row, old)
+        return
+    }
+
+    if (!errors.value.length || !data.create || !['restock', 'edit'].includes(old.intent)
+        || !old.item_id || !old.original_breed) return
+
+    const group = data.groups.find(entry => entry.breed === old.original_breed)
+    if (!group) return
+
+    selectedBreed.value = group.breed
+    breedLoading.value = true
+    try {
+        breedDetail.value = await fetchDetail({ breed: group.breed })
+        const batch = breedDetail.value.batches.find(entry => entry.id === Number(old.item_id))
+        if (batch) open(old.intent, batch, old)
+    } catch (error) {
+        breedError.value = error instanceof Error ? error.message : 'Detail stok gagal dimuat.'
+    } finally {
+        breedLoading.value = false
     }
 })
 function submit(event) {
@@ -80,26 +231,142 @@ function submit(event) {
             <a v-if="data.search" :href="data.links[data.page]">Reset</a>
         </form>
         <template v-if="data.page === 'master'">
-            <details v-if="data.totals.length">
-                <summary>Stok aktif per rumpun</summary>
-                <div v-for="total in data.totals" :key="total.breed" class="line">
-                    <span>{{ total.breed }}</span><strong>{{ number(total.total_stock) }} dosis</strong>
-                </div>
-            </details>
-            <div class="cards">
-                <article v-for="row in data.rows" :key="row.id">
-                    <div class="line">
-                        <h2>{{ row.breed }} · {{ row.kode_bull }}</h2>
-                        <b>{{ number(row.stock) }} dosis</b>
+            <div class="master-detail">
+                <section class="breed-list" aria-label="Daftar rumpun straw">
+                    <h2>Rumpun</h2>
+                    <button
+                        v-for="group in data.groups"
+                        :key="group.breed"
+                        class="breed-option"
+                        :class="{ selected: selectedBreed === group.breed }"
+                        :aria-expanded="selectedBreed === group.breed"
+                        @click="selectBreed(group)"
+                    >
+                        <span class="line">
+                            <strong>{{ group.breed }}</strong>
+                            <b>{{ number(group.total_stock) }} dosis</b>
+                        </span>
+                        <small>{{ group.batch_count }} batch · {{ data.scope_label }}</small>
+                    </button>
+                    <p v-if="!data.groups.length">Rumpun tidak ditemukan.</p>
+                </section>
+
+                <section class="breed-detail" aria-live="polite">
+                    <div v-if="!selectedBreed" class="empty-detail">
+                        <i class="fa-solid fa-dna" aria-hidden="true"></i>
+                        <h2>Pilih rumpun straw</h2>
+                        <p>Pilih rumpun di sebelah kiri untuk melihat batch, saldo lokasi, dan transaksi.</p>
                     </div>
-                    <p>Batch {{ row.kode_batch || '—' }} {{ !row.is_active ? '· Nonaktif' : '' }}</p>
-                    <small>{{ row.bull_name }} · {{ row.producer || '—' }}</small>
-                    <div v-if="data.create" class="buttons">
-                        <button class="primary" @click="open('restock', row)">{{ data.restockLabel }}</button>
-                        <button @click="open('edit', row)">Edit</button>
-                        <a :href="row.history">Riwayat</a>
+                    <p v-else-if="breedLoading" role="status">Memuat detail {{ selectedBreed }}…</p>
+                    <div v-else-if="breedError" role="alert" class="error-detail">
+                        <p>{{ breedError }}</p>
+                        <button class="primary" @click="retrySelectedBreed">Coba lagi</button>
                     </div>
-                </article>
+                    <template v-else-if="breedDetail">
+                        <header class="detail-heading">
+                            <div>
+                                <p>Rumpun dipilih</p>
+                                <h2>{{ breedDetail.breed }}</h2>
+                            </div>
+                            <strong>{{ number(data.groups.find(group => group.breed === selectedBreed)?.total_stock ?? 0) }} dosis</strong>
+                        </header>
+
+                        <section class="location-summary" aria-label="Saldo per jenis lokasi">
+                            <article v-for="total in breedDetail.location_totals" :key="total.type">
+                                <small>{{ locations[total.type] || total.type }}</small>
+                                <strong>{{ number(total.quantity) }}</strong>
+                                <small>dosis</small>
+                            </article>
+                        </section>
+
+                        <div class="line section-title">
+                            <h3>Batch terdaftar</h3>
+                            <span>{{ breedDetail.batches.length }} batch</span>
+                        </div>
+                        <div v-if="!breedDetail.batches.length" class="empty-detail compact">
+                            Belum ada batch master untuk rumpun ini.
+                        </div>
+                        <article v-for="batch in breedDetail.batches" :key="batch.id" class="batch-card">
+                            <div class="batch-heading">
+                                <div>
+                                    <h3>{{ batch.kode_bull }} · {{ batch.kode_batch || 'Tanpa kode batch' }}</h3>
+                                    <small>{{ batch.bull_name }} · {{ batch.producer || 'Produsen belum dicatat' }}</small>
+                                </div>
+                                <strong>{{ number(batch.scope_stock) }} dosis</strong>
+                            </div>
+                            <div class="batch-location-list">
+                                <div v-for="location in batch.locations" :key="location.owner_key" class="line">
+                                    <span>{{ location.label }}</span>
+                                    <strong>{{ number(location.quantity) }} dosis</strong>
+                                </div>
+                                <small v-if="!batch.locations.length">Belum ada saldo pada cakupan Anda.</small>
+                            </div>
+                            <div class="buttons">
+                                <button
+                                    :aria-expanded="selectedTransaction?.key === `batch:${batch.id}`"
+                                    @click="selectBatchTransactions(batch)"
+                                >
+                                    {{ selectedTransaction?.key === `batch:${batch.id}` ? 'Tutup transaksi' : 'Lihat transaksi' }}
+                                </button>
+                                <button v-if="data.create && batch.restock" class="primary" @click="open('restock', batch)">
+                                    {{ data.restockLabel }}
+                                </button>
+                                <button v-if="data.create && batch.edit" @click="open('edit', batch)">Edit master</button>
+                                <a v-if="batch.audit" :href="batch.audit">Audit master</a>
+                            </div>
+                        </article>
+
+                        <article v-if="breedDetail.unmapped_balances.length" class="batch-card unmapped-card">
+                            <div class="batch-heading">
+                                <div>
+                                    <h3>Batch belum tercatat</h3>
+                                    <small>Saldo historis tidak dipasangkan ke batch tertentu.</small>
+                                </div>
+                                <strong>{{ number(breedDetail.unmapped_balances.reduce((sum, row) => sum + Number(row.quantity), 0)) }} dosis</strong>
+                            </div>
+                            <div class="batch-location-list">
+                                <div v-for="balance in breedDetail.unmapped_balances" :key="balance.owner_key" class="line">
+                                    <span>{{ balance.label }}</span>
+                                    <strong>{{ number(balance.quantity) }} dosis</strong>
+                                </div>
+                            </div>
+                            <button @click="selectUnmappedTransactions">
+                                {{ selectedTransaction?.key === 'unmapped' ? 'Tutup transaksi' : 'Lihat transaksi belum terpetakan' }}
+                            </button>
+                        </article>
+
+                        <section v-if="selectedTransaction" class="transaction-detail">
+                            <header class="line">
+                                <div>
+                                    <small>Riwayat stok</small>
+                                    <h3>{{ selectedTransaction.label }}</h3>
+                                </div>
+                                <span>{{ transactionRows.length }} transaksi</span>
+                            </header>
+                            <p v-if="transactionBusy && !transactionRows.length" role="status">Memuat transaksi…</p>
+                            <p v-else-if="transactionError" role="alert">{{ transactionError }}</p>
+                            <div v-else-if="!transactionRows.length" class="empty-detail compact">
+                                Belum ada transaksi untuk batch ini.
+                            </div>
+                            <article v-for="movement in transactionRows" :key="movement.id" class="movement-row">
+                                <div class="line">
+                                    <strong>{{ movementNames[movement.type] || movement.type }}</strong>
+                                    <time>{{ movement.when }}</time>
+                                </div>
+                                <p>{{ movement.from }} <span aria-hidden="true">→</span> {{ movement.to }}</p>
+                                <div class="line">
+                                    <small>{{ movement.performer }}</small>
+                                    <b>{{ number(movement.quantity) }} dosis</b>
+                                </div>
+                                <small v-if="movement.pregnancy_record_id">Rekam IB #{{ movement.pregnancy_record_id }}</small>
+                                <small v-if="movement.notes">{{ movement.notes }}</small>
+                            </article>
+                            <button v-if="transactionHasMore" :disabled="transactionBusy" @click="loadMoreTransactions">
+                                {{ transactionBusy ? 'Memuat…' : 'Muat transaksi sebelumnya' }}
+                            </button>
+                        </section>
+                    </template>
+                </section>
             </div>
         </template>
         <template v-else-if="data.page === 'distribution'">
@@ -145,7 +412,7 @@ function submit(event) {
                 </div>
             </article>
         </template>
-        <p v-if="!data.rows.length && data.page !== 'distribution'">Belum ada data yang cocok.</p>
+        <p v-if="data.page === 'audit' && !data.rows.length">Belum ada data yang cocok.</p>
 
         <dialog ref="dialog" aria-labelledby="stock-title" @close="errors = []; mode = ''">
             <form v-if="mode" method="post" :action="endpoint" enctype="multipart/form-data" @submit="submit">
@@ -155,6 +422,7 @@ function submit(event) {
                 <input type="hidden" name="_token" :value="csrf">
                 <input type="hidden" name="intent" :value="mode">
                 <input v-if="item" type="hidden" name="item_id" :value="item.id">
+                <input v-if="item" type="hidden" name="original_breed" :value="item.breed">
                 <input v-if="mode === 'edit' || mode === 'restock'" type="hidden" name="_method" :value="mode === 'edit' ? 'PUT' : 'PATCH'">
                 <input v-if="item" type="hidden" name="original_stock" :value="item.stock ?? item.quantity">
                 <p v-if="errors.length" role="alert">{{ errors.join(' ') }}</p>
@@ -241,12 +509,59 @@ details .line,.change { padding:8px 0; border-top:1px solid var(--border); }
 b { padding:5px 10px; border-radius:9px; color:var(--primary-text); background:var(--primary-soft); font-variant-numeric:tabular-nums; }
 .deficit, [role=alert] { background:#fff0ef; color:#9c2824; border-radius:8px; padding:6px 10px; }
 .buttons { margin-top:6px; }
+.master-detail { display:grid; grid-template-columns:minmax(240px, 320px) minmax(0, 1fr); align-items:start; gap:16px; }
+.breed-list, .breed-detail { display:grid; gap:12px; min-width:0; }
+.breed-list { position:sticky; top:12px; }
+.breed-list > h2 { margin:0; }
+.stock button.breed-option { display:grid; justify-content:stretch; gap:5px; min-height:70px; text-align:left; }
+.stock button.breed-option.selected { border-color:#006b52; background:var(--primary-soft); }
+.breed-option .line { width:100%; }
+.breed-option small { text-align:left; }
+.detail-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:18px; border:1px solid var(--border); border-radius:15px; background:var(--bg-surface); }
+.detail-heading p { color:var(--text-muted); font-size:13px; }
+.detail-heading h2 { font-size:22px; }
+.detail-heading > strong { color:var(--primary-text); font-size:20px; font-variant-numeric:tabular-nums; }
+.location-summary { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; }
+.location-summary article { gap:3px; padding:14px; }
+.location-summary strong { font-size:21px; font-variant-numeric:tabular-nums; }
+.section-title { margin-top:4px; }
+.section-title h3, .batch-heading h3, .transaction-detail h3 { margin:0; font-size:16px; }
+.batch-card { gap:12px; }
+.batch-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.batch-heading > div { min-width:0; }
+.batch-heading > strong { flex:none; color:var(--primary-text); font-variant-numeric:tabular-nums; }
+.batch-location-list { display:grid; gap:7px; padding-top:10px; border-top:1px solid var(--border); }
+.batch-location-list .line { font-size:14px; }
+.buttons a { border:1px solid var(--border); background:var(--bg-surface); }
+.unmapped-card { border-style:dashed; }
+.transaction-detail { display:grid; gap:10px; padding-top:12px; border-top:1px solid var(--border); }
+.transaction-detail > header { align-items:flex-end; }
+.transaction-detail > header small { display:block; }
+.movement-row { gap:7px; padding:12px; border-radius:12px; }
+.movement-row time { color:var(--text-muted); font-size:12px; }
+.movement-row p { font-size:14px; }
+.empty-detail { display:grid; justify-items:center; align-content:center; min-height:240px; padding:24px; border:1px dashed var(--border-strong); border-radius:15px; text-align:center; color:var(--text-muted); }
+.empty-detail i { color:var(--primary); font-size:24px; }
+.empty-detail h2 { margin-top:10px; color:var(--text); }
+.empty-detail.compact { min-height:0; }
+.error-detail { display:grid; gap:10px; }
 dialog { margin:auto; padding:20px; width:min(480px,94vw); max-height:90dvh; background:var(--bg-surface); color:var(--text); border:0; border-radius:18px; box-sizing:border-box; overscroll-behavior:contain; overflow:auto; }
 dialog::backdrop { background:#092d2880; }
 dialog header button { min-width:44px; }
+@media(max-width:760px) {
+    .master-detail { grid-template-columns:minmax(0,1fr); }
+    .breed-list { position:static; }
+    .breed-list > h2 { font-size:16px; }
+    .breed-list > button { width:100%; }
+    .empty-detail { min-height:140px; }
+}
 @media(max-width:560px) {
     dialog { margin:auto auto 0; border-radius:18px 18px 0 0; width:100%; max-width:100%; padding:18px 16px calc(18px + env(safe-area-inset-bottom)); }
     .stock nav a { padding-inline:5px; }
     .buttons > * { flex:1 0 auto; }
+    .detail-heading { align-items:flex-start; flex-direction:column; }
+    .location-summary { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .batch-heading { flex-direction:column; }
+    .transaction-detail > header { align-items:flex-start; flex-direction:column; }
 }
 </style>

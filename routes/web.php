@@ -105,6 +105,7 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|inseminator
     Route::get('/straws/distribusi/{movement}/foto', [BullStrawController::class, 'damagePhoto'])
         ->name('straws.damage-photo');
     Route::get('/straws', [BullStrawController::class, 'index'])->name('straws.index');
+    Route::get('/straws/details', [BullStrawController::class, 'details'])->name('straws.details');
 
     // Konfirmasi Kebuntingan 3 Tahap & Trigger Cron
     Route::put('/pregnancy/{id}/update-status', [PregnancyController::class, 'updateStatus'])->name('pregnancy.update-status');

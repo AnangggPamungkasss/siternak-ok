@@ -12,6 +12,6 @@
 <div id="straw-workspace" x-ignore data-props="{{ json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}">
     <p role="status">Memuat stok straw…</p>
 </div>
-@if($pager->hasPages())
+@if(isset($pager) && $pager->hasPages())
     <div class="card">{{ $pager->links() }}</div>
 @endif

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BullStraw extends Model
 {
@@ -41,6 +42,21 @@ class BullStraw extends Model
         return $query->whereIn('id', $personal->keys())->get()->each(function ($straw) use ($personal) {
             $straw->stock = $personal[$straw->id];
         });
+    }
+
+    public function stockBalances(): HasMany
+    {
+        return $this->hasMany(StrawStockBalance::class);
+    }
+
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StrawStockMovement::class);
+    }
+
+    public function pregnancyRecords(): HasMany
+    {
+        return $this->hasMany(PregnancyRecord::class);
     }
 
     public function getEffectiveKodeBullAttribute(): string

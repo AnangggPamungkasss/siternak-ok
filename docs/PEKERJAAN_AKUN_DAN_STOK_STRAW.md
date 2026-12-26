@@ -24,6 +24,9 @@
 ### Transaksi stok
 
 - Migrasi [stok dan mutasi straw](../database/migrations/2026_12_26_000003_create_straw_stock_movements_table.php) membuat tabel saldo per lokasi dan riwayat mutasi.
+- Halaman master memakai tampilan Vue master-detail: ringkasan per rumpun dibuka ke batch, saldo yang terlihat menurut cakupan akun, lalu transaksi batch. `bull_straw_id` menjadi penghubung detail; saldo batch yang belum tercatat tetap dipisahkan.
+- Total rumpun di master menjumlahkan saldo dalam cakupan pengguna. Untuk Admin Provinsi, angka mencakup gudang, kabupaten/kota, dan inseminator; admin wilayah/inseminator hanya melihat saldo sesuai cakupannya.
+- Relasi Eloquent batch, saldo, mutasi, dan rekam IB mendukung navigasi detail. Audit perubahan identitas master tetap terpisah dari riwayat transaksi stok.
 - Service [StrawInventory](../app/Services/StrawInventory.php) mendukung alur **Provinsi → Kabupaten/Kota → Inseminator**, pemeriksaan saldo, dan penolakan transaksi jika saldo sumber tidak cukup.
 - Halaman [distribusi stok](../resources/views/straws/distribution.blade.php) menyediakan formulir transfer dan menampilkan saldo serta riwayat.
 - Saat inseminator mencatat IB, satu dosis diambil dari saldo pribadinya. Mutasi pemakaian dihubungkan dengan rekam IB. Jika stok pribadi batch-nya belum teridentifikasi tetapi bull/batch dipilih pada data IB, riwayat mencatat pilihan tersebut dan menandai bahwa saldo asalnya belum tercatat per batch.
