@@ -57,6 +57,6 @@ class BullStraw extends Model
             $this->bull_name ? "({$this->bull_name})" : null,
         ]);
 
-        return implode(' â€¢ ', $parts);
+        return implode(' • ', $parts);
     }
 }
