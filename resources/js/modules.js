@@ -44,3 +44,10 @@ if (meetings) {
         createApp(Meetings, JSON.parse(meetings.dataset.props)).mount(meetings)
     })
 }
+
+const stock = document.getElementById('straw-workspace')
+if (stock) {
+    import('./Pages/StrawWorkspace.vue').then(({ default: StrawWorkspace }) => {
+        createApp(StrawWorkspace, { data: JSON.parse(stock.dataset.props) }).mount(stock)
+    })
+}

@@ -26,6 +26,23 @@ class BullStraw extends Model
         'stock' => 'integer',
     ];
 
+    public static function forInsemination(?User $user)
+    {
+        $query = self::query()->orderBy('breed')->orderBy('kode_bull');
+        if (!$user?->isOperator() || $user->isAdmin()) {
+            return $query->where('is_active', true)->where('stock', '>', 0)->get();
+        }
+
+        // A transferred batch remains usable after the last dose leaves the warehouse.
+        $personal = StrawStockBalance::where('user_id', $user->id)
+            ->whereNotNull('bull_straw_id')->where('quantity', '>', 0)
+            ->pluck('quantity', 'bull_straw_id');
+
+        return $query->whereIn('id', $personal->keys())->get()->each(function ($straw) use ($personal) {
+            $straw->stock = $personal[$straw->id];
+        });
+    }
+
     public function getEffectiveKodeBullAttribute(): string
     {
         return $this->kode_bull ?: ($this->code ?? '-');
@@ -40,6 +57,6 @@ class BullStraw extends Model
             $this->bull_name ? "({$this->bull_name})" : null,
         ]);
 
-        return implode(' • ', $parts);
+        return implode(' â€¢ ', $parts);
     }
 }

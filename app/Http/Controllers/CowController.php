@@ -132,7 +132,7 @@ class CowController extends Controller
             ? User::role('inseminator')->where('regency_id', $user->regency_id)->orderBy('name')->get()
             : User::role('inseminator')->orderBy('name')->get();
 
-        $straws = BullStraw::where('is_active', true)->where('stock', '>', 0)->orderBy('breed')->orderBy('kode_bull')->get();
+        $straws = BullStraw::forInsemination($user);
         $breeds = Cow::BREEDS;
 
         // Opsi IB Lanjutan (IB ke-2, dst.) jika datang dari tombol "Input IB Lanjutan"
@@ -486,7 +486,7 @@ class CowController extends Controller
             }
         }
 
-        $straws = BullStraw::where('is_active', true)->where('stock', '>', 0)->orderBy('breed')->orderBy('kode_bull')->get();
+        $straws = BullStraw::forInsemination($user);
         $inseminators = ($user && $user->isAdminKabupaten())
             ? User::role('inseminator')->where('regency_id', $user->regency_id)->orderBy('name')->get()
             : User::role('inseminator')->orderBy('name')->get();
@@ -518,7 +518,7 @@ class CowController extends Controller
             ? District::where('regency_id', $user->regency_id)->with('villages')->get()
             : District::with('villages')->get();
 
-        $straws = BullStraw::where('is_active', true)->where('stock', '>', 0)->orderBy('breed')->orderBy('kode_bull')->get();
+        $straws = BullStraw::forInsemination($user);
         $breeds = Cow::BREEDS;
 
         return view('cows.edit', compact('cow', 'farmers', 'regencies', 'districts', 'straws', 'breeds'));

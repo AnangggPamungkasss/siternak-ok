@@ -29,9 +29,8 @@ class StrawInventoryTest extends TestCase
         $city = Regency::create(['code' => 'UJI-KG', 'name' => 'Kota Gorontalo']);
         $provinceAdmin = User::factory()->create()->assignRole('admin_provinsi');
         $northAdmin = User::factory()->create(['regency_id' => $north->id])->assignRole('admin_kabupaten_kota');
-        $cityAdmin = User::factory()->create(['regency_id' => $city->id])->assignRole('admin_kabupaten_kota');
         $reza = User::factory()->create(['name' => 'Reza', 'regency_id' => $north->id])->assignRole('inseminator');
-        $ratna = User::factory()->create(['name' => 'Ratna', 'regency_id' => $city->id])->assignRole('inseminator');
+        $ratna = User::factory()->create(['name' => 'Ratna', 'regency_id' => $north->id])->assignRole('inseminator');
         $inventory = app(StrawInventory::class);
 
         $inventory->importMovement([
@@ -66,11 +65,17 @@ class StrawInventoryTest extends TestCase
             'stock_item' => 'balance:'.$northBalance->id,
             'quantity' => 100,
         ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->actingAs($cityAdmin)->post(route('straws.distribution.inseminator'), [
+        $this->actingAs($northAdmin)->post(route('straws.distribution.inseminator'), [
             'operator_id' => $ratna->id,
-            'stock_item' => 'balance:'.$cityBalance->id,
+            'stock_item' => 'balance:'.$northBalance->id,
             'quantity' => 100,
         ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->post(route('straws.distribution.inseminator'), [
+            'operator_id' => $reza->id,
+            'stock_item' => 'balance:'.$northBalance->id,
+            'quantity' => 1,
+        ])->assertSessionHasErrors('stock_item');
 
         $recordIb = function (User $operator, Regency $regency, string $prefix): PregnancyRecord {
             $district = District::create([
@@ -100,11 +105,11 @@ class StrawInventoryTest extends TestCase
         };
 
         $rezaIb = $recordIb($reza, $north, 'REZA');
-        $ratnaIb = $recordIb($ratna, $city, 'RATNA');
+        $ratnaIb = $recordIb($ratna, $north, 'RATNA');
 
         $this->assertSame(0, $provinceBalance->fresh()->quantity);
-        $this->assertSame(100, $northBalance->fresh()->quantity);
-        $this->assertSame(700, $cityBalance->fresh()->quantity);
+        $this->assertSame(0, $northBalance->fresh()->quantity);
+        $this->assertSame(800, $cityBalance->fresh()->quantity);
         $this->assertSame(99, StrawStockBalance::query()->where('owner_key', 'user:'.$reza->id)->sole()->quantity);
         $this->assertSame(99, StrawStockBalance::query()->where('owner_key', 'user:'.$ratna->id)->sole()->quantity);
         $this->assertDatabaseHas('straw_stock_movements', [
@@ -121,6 +126,11 @@ class StrawInventoryTest extends TestCase
             'quantity' => 1,
             'pregnancy_record_id' => $ratnaIb->id,
         ]);
+
+        $inventory->consumeForInsemination($reza, 'Bali', null, $reza);
+        $this->assertSame(98, StrawStockBalance::where('user_id', $reza->id)->sole()->quantity);
+        $this->assertSame(99, StrawStockBalance::where('user_id', $ratna->id)->sole()->quantity);
+        $this->assertSame(997, (int) StrawStockBalance::sum('quantity'));
 
         $emptyOperator = User::factory()->create(['regency_id' => $north->id])->assignRole('inseminator');
         try {
@@ -147,11 +157,15 @@ class StrawInventoryTest extends TestCase
             (int) $unmapped->where('notes', 'like', '%saldo akun tidak diubah%')->sum('quantity')
         );
 
+        $warehouse = fn () => (int) StrawStockBalance::where('owner_key', 'province')->sum('quantity')
+            + (int) \App\Models\BullStraw::sum('stock');
+        $this->assertSame(40754 - 21140, $warehouse());
         $movementCount = StrawStockMovement::query()->count();
         $balanceTotal = StrawStockBalance::query()->sum('quantity');
         $this->seed(StrawInventorySeeder::class);
 
         $this->assertSame($movementCount, StrawStockMovement::query()->count());
         $this->assertSame($balanceTotal, StrawStockBalance::query()->sum('quantity'));
+        $this->assertSame(19614, $warehouse());
     }
 }

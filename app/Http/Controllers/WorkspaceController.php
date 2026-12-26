@@ -110,9 +110,8 @@ class WorkspaceController extends Controller
         return [
             'tab' => $tab, 'search' => $search, 'counts' => $counts,
             'store' => route('pregnancy.store'),
-            'straws' => $tab === 'ib' ? BullStraw::where('is_active', true)->where('stock', '>', 0)
-                ->orderBy('breed')->get()->map(fn ($s) => ['id' => $s->id, 'label' => $s->display_label.' · Stok '.$s->stock]) : [],
-            'breeds' => Cow::BREEDS,
+            'straws' => $tab === 'ib' ? BullStraw::forInsemination($user)->map(fn ($s) => ['id' => $s->id, 'label' => $s->display_label.' · Stok '.$s->stock]) : [],
+            'breeds' => \App\Services\InseminatorStock::strawBreeds(Cow::BREEDS),
             'previous' => $items->previousPageUrl(), 'next' => $items->nextPageUrl(),
             'items' => $items->getCollection()->map(function ($row) use ($tab) {
                 $cow = $tab === 'ib' ? $row : $row->cow;

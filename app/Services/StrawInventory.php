@@ -45,7 +45,19 @@ class StrawInventory
 
     public static function batchKey(?int $bullStrawId, string $breed): string
     {
+        $breed = self::canonicalBreed($breed);
+
         return $bullStrawId ? 'bull:'.$bullStrawId : 'unknown:'.Str::slug(Str::lower($breed));
+    }
+
+    public static function canonicalBreed(string $breed): string
+    {
+        return match (strtolower(trim($breed))) {
+            'limosin', 'limousin' => 'Limousin',
+            'po (peranakan ongole)', 'po' => 'PO',
+            'brahman' => 'Brahman',
+            default => trim($breed),
+        };
     }
 
     public function balancesFor(User $user): Collection

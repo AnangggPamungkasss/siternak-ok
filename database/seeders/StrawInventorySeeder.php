@@ -2,10 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Models\BullStraw;
 use App\Models\Regency;
 use App\Models\User;
 use App\Services\StrawInventory;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 use SplFileObject;
@@ -14,12 +16,20 @@ class StrawInventorySeeder extends Seeder
 {
     public function run(): void
     {
+        DB::transaction(fn () => $this->import());
+    }
+
+    private function import(): void
+    {
         $inventory = app(StrawInventory::class);
         $province = StrawInventory::provinceOwner();
         $opening = new SplFileObject(database_path('data/stock_awal_provinsi_gorontalo_2026.csv'));
         $opening->setCsvControl(',', '"', '');
         $opening->fgetcsv();
         $openingTotal = 0;
+        // Saldo master yang sudah ada merupakan bagian dari hitungan fisik gudang.
+        $known = BullStraw::query()->where('stock', '>', 0)->lockForUpdate()->get()
+            ->groupBy(fn ($straw) => StrawInventory::canonicalBreed($straw->breed));
 
         while (! $opening->eof()) {
             $row = $opening->fgetcsv();
@@ -29,14 +39,22 @@ class StrawInventorySeeder extends Seeder
             [$breed, $quantity] = $row;
             $quantity = (int) $quantity;
             $openingTotal += $quantity;
+            $reference = 'excel-2026:opening:'.Str::slug(Str::lower($breed));
+            if (DB::table('straw_stock_movements')->where('source_reference', $reference)->exists()) {
+                continue;
+            }
+            $masterStock = $known->get($breed, collect())->sum('stock');
+            if ($masterStock > $quantity) {
+                throw new RuntimeException("Stok master {$breed} melebihi saldo awal Excel.");
+            }
             $inventory->importMovement([
                 'movement_type' => 'opening',
-                'source_reference' => 'excel-2026:opening:'.Str::slug(Str::lower($breed)),
+                'source_reference' => $reference,
                 'from' => null,
                 'to' => $province,
                 'breed' => $breed,
-                'quantity' => $quantity,
-                'notes' => 'Saldo gudang provinsi dari DASHBOARD SAPRAS INSEMINASI BUATAN 2026; identitas batch tidak tercatat.',
+                'quantity' => $quantity - $masterStock,
+                'notes' => "Saldo awal Excel {$quantity} dosis, termasuk {$masterStock} dosis pada master batch.",
             ]);
         }
         if ($openingTotal !== 40754) {
@@ -135,7 +153,7 @@ class StrawInventorySeeder extends Seeder
                 continue;
             }
             $name = trim($row[1] ?? '');
-            $breed = trim($row[6] ?? '');
+            $breed = StrawInventory::canonicalBreed($row[6] ?? '');
             if ($name === '' || $breed === '') {
                 throw new RuntimeException('Nama inseminator atau rumpun kosong pada rekap penggunaan straw 2026.');
             }
@@ -163,6 +181,11 @@ class StrawInventorySeeder extends Seeder
                 ];
                 $unmappedUsage[$key]['doses']++;
             }
+        }
+
+        $mapped = collect($historicalUsage)->sum(fn ($breeds) => array_sum(array_column($breeds, 'doses')));
+        if ($mapped + array_sum(array_column($unmappedUsage, 'doses')) !== 12642) {
+            throw new RuntimeException('Jumlah pemakaian IB tidak sesuai rekap 2026.');
         }
 
         foreach ($historicalUsage as $breeds) {

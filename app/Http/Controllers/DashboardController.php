@@ -64,7 +64,7 @@ class DashboardController extends Controller
 
             // Wilayah bebas lintas kabupaten untuk Inseminator
             $regencies = Regency::with('districts.villages')->orderBy('name')->get();
-            $straws = BullStraw::where('is_active', true)->where('stock', '>', 0)->orderBy('breed')->orderBy('kode_bull')->get();
+            $straws = BullStraw::forInsemination($user);
             $breeds = Cow::BREEDS;
 
             // Sapi yang siap di-IB ulang (Gagal / Pasca Melahirkan) milik riwayat inseminator

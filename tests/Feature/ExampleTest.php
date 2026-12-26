@@ -668,7 +668,7 @@ class ExampleTest extends TestCase
         $stockUrl = route('straws.restock', $straw);
 
         $this->actingAs($operator)->get($search)->assertOk()
-            ->assertSee('BATCH-UJI-STOK')->assertDontSee('>Tambah Stok</button>', false);
+            ->assertSee('BATCH-UJI-STOK')->assertDontSee($stockUrl);
         $this->patch($stockUrl, ['stock_to_add' => 2])->assertForbidden();
 
         $this->flushSession();
@@ -696,7 +696,8 @@ class ExampleTest extends TestCase
         $straw = BullStraw::where('kode_bull', 'BALI-KOREKSI')->firstOrFail();
         $url = route('straws.update', $straw);
         $index = route('straws.index', ['search' => 'BALI-KOREKSI']);
-        $this->get($index)->assertOk()->assertSee('Stok akhir')->assertSee('name="original_stock"', false);
+        $this->get($index)->assertOk()->assertSee('Stok akhir')->assertSee($url)
+            ->assertSee('"stock":100');
 
         $this->put($url, $data + ['original_stock' => 100, 'stock' => 20])->assertSessionHasNoErrors();
         $this->assertSame(20, $straw->fresh()->stock);
