@@ -22,7 +22,7 @@
 <div class="stack">
 
     <div class="flex-between">
-        <a href="{{ route('cows.index') }}" class="btn btn-secondary">
+        <a href="{{ route('cows.index', request()->query()) }}" class="btn btn-secondary">
             <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
             <span>Kembali ke Daftar Sapi</span>
         </a>

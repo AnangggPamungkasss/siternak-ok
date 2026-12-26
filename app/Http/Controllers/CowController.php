@@ -42,7 +42,7 @@ class CowController extends Controller
                 'district',
                 'village',
                 'latestPregnancy',
-                'pregnancyRecords',
+                'pregnancyRecords.operator',
             ]);
 
         if ($search) {
