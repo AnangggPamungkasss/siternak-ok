@@ -100,6 +100,12 @@ class FieldServiceTest extends TestCase
         $this->post($url, $data + ['photo' => $photo()])->assertSessionHasNoErrors();
         $this->assertSame(7, $straw->fresh()->stock);
         $audit = BullStrawAudit::where('action', 'Straw rusak')->sole();
+        $this->assertDatabaseHas('straw_stock_movements', [
+            'movement_type' => 'damage',
+            'bull_straw_id' => $straw->id,
+            'quantity' => 3,
+            'from_owner_key' => 'province',
+        ]);
         Storage::disk('local')->assertExists($audit->damage_photo);
         $this->get(route('straws.photo', $audit))->assertOk();
         $this->get(route('straws.audits'))->assertSee('3 unit rusak')->assertSee('Kemasan pecah');

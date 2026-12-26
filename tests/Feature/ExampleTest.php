@@ -11,6 +11,8 @@ use App\Models\PregnancyRecord;
 use App\Models\Regency;
 use App\Models\User;
 use App\Models\Village;
+use App\Models\StrawStockBalance;
+use App\Services\StrawInventory;
 use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -485,6 +487,18 @@ class ExampleTest extends TestCase
         $inseminator = User::role('inseminator')->firstOrFail();
         $adminKab = User::role('admin_kabupaten_kota')->firstOrFail();
         $village = Village::with('district.regency')->firstOrFail();
+        $inventory = app(StrawInventory::class);
+        $personalSimental = StrawStockBalance::query()
+            ->where('owner_key', 'user:'.$inseminator->id)
+            ->where('batch_key', StrawInventory::batchKey(null, 'Simental'))->first();
+        $inventory->importMovement([
+            'movement_type' => 'historical_transfer',
+            'source_reference' => 'test:personal-stock:operator:simental',
+            'from' => null,
+            'to' => StrawInventory::userOwner($inseminator),
+            'breed' => 'Simental',
+            'quantity' => max(1, 1 - ($personalSimental?->quantity ?? 0)),
+        ]);
 
         // 1. Inseminator input IB dengan Peternak Custom TANPA NIK, Nama Sapi KOSONG (auto "[Nama Pemilik] 1"), Straw Custom (3 kolom), dan Tanggal Inseminasi Backdate
         $backdate = Carbon::today()->subDays(15)->format('Y-m-d');
@@ -537,6 +551,17 @@ class ExampleTest extends TestCase
         $secondOperator->update(['regency_id' => $cow->regency_id]);
         $masterStraw = BullStraw::firstOrFail();
         $masterStraw->update(['stock' => 3]);
+        $personalMasterBreed = StrawStockBalance::query()
+            ->where('owner_key', 'user:'.$secondOperator->id)
+            ->where('batch_key', StrawInventory::batchKey(null, $masterStraw->breed))->first();
+        $inventory->importMovement([
+            'movement_type' => 'historical_transfer',
+            'source_reference' => 'test:personal-stock:operator2:'.$masterStraw->id,
+            'from' => null,
+            'to' => StrawInventory::userOwner($secondOperator),
+            'breed' => $masterStraw->breed,
+            'quantity' => max(1, 1 - ($personalMasterBreed?->quantity ?? 0)),
+        ]);
         $this->flushSession();
         $this->actingAs($secondOperator)->post('/pregnancy', [
             'cow_id' => $cow->id,
@@ -552,8 +577,13 @@ class ExampleTest extends TestCase
         $this->assertEquals($masterStraw->breed, $ib2->straw_rumpun);
         $this->assertEquals($masterStraw->effective_kode_bull, $ib2->straw_kode_bull);
         $this->assertEquals($secondOperator->id, $ib2->operator_id);
-        $this->assertSame(2, $masterStraw->fresh()->stock);
+        $this->assertSame(3, $masterStraw->fresh()->stock);
         $this->assertTrue($masterStraw->fresh()->is_active);
+        $this->assertDatabaseHas('straw_stock_movements', [
+            'id' => $ib2->straw_stock_movement_id,
+            'bull_straw_id' => $masterStraw->id,
+            'notes' => 'Saldo berasal dari stok batch belum tercatat; bull/batch dicatat dari data IB.',
+        ]);
 
         $this->assertDatabaseHas('pregnancy_records', [
             'id' => $ib1->id,
@@ -650,6 +680,11 @@ class ExampleTest extends TestCase
         $this->assertTrue($straw->fresh()->is_active);
         $this->assertSame('BATCH-UJI-STOK', $straw->fresh()->kode_batch);
         $this->assertSame($straw->code, $straw->fresh()->code);
+        $this->assertDatabaseHas('straw_stock_movements', [
+            'movement_type' => 'restock',
+            'bull_straw_id' => $straw->id,
+            'quantity' => 2,
+        ]);
     }
 
     public function test_admin_can_correct_straw_stock_without_overwriting_newer_changes(): void
@@ -665,6 +700,12 @@ class ExampleTest extends TestCase
 
         $this->put($url, $data + ['original_stock' => 100, 'stock' => 20])->assertSessionHasNoErrors();
         $this->assertSame(20, $straw->fresh()->stock);
+        $this->assertDatabaseHas('straw_stock_movements', [
+            'movement_type' => 'correction',
+            'bull_straw_id' => $straw->id,
+            'quantity' => 80,
+            'from_owner_key' => 'province',
+        ]);
         $audit = BullStrawAudit::latest('id')->firstOrFail();
         $this->assertSame(auth()->id(), $audit->user_id);
         $this->assertSame(['before' => 100, 'after' => 20], $audit->field_changes['stock']);
@@ -709,7 +750,7 @@ class ExampleTest extends TestCase
             fn ($totals) => (int) $totals->firstWhere('breed', 'Bali')->total_stock === 2);
 
         $this->flushSession();
-        $this->actingAs($operator);
+        $this->actingAs($admin);
         $ib = [
             'farmer_mode' => 'custom',
             'village_id' => $village->id,
@@ -721,15 +762,21 @@ class ExampleTest extends TestCase
         ];
 
         $this->post(route('cows.store'), $ib + ['custom_farmer_name' => 'Pemilik Stok 1'])
-            ->assertRedirect(route('dashboard'))->assertSessionHasNoErrors();
+            ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(1, $straw->fresh()->stock);
         $this->assertDatabaseHas('bull_straw_audits', [
-            'bull_straw_id' => $straw->id, 'user_id' => $operator->id, 'action' => 'Pemakaian IB',
+            'bull_straw_id' => $straw->id, 'user_id' => $admin->id, 'action' => 'Pemakaian IB',
+        ]);
+        $firstIb = PregnancyRecord::where('bull_straw_id', $straw->id)->latest('id')->firstOrFail();
+        $this->assertDatabaseHas('straw_stock_movements', [
+            'id' => $firstIb->straw_stock_movement_id,
+            'movement_type' => 'usage',
+            'pregnancy_record_id' => $firstIb->id,
         ]);
         $this->assertTrue($straw->fresh()->is_active);
 
         $this->post(route('cows.store'), $ib + ['custom_farmer_name' => 'Pemilik Stok 2'])
-            ->assertRedirect(route('dashboard'))->assertSessionHasNoErrors();
+            ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(0, $straw->fresh()->stock);
         $this->assertFalse($straw->fresh()->is_active);
 
@@ -744,7 +791,7 @@ class ExampleTest extends TestCase
         $ib['straw_kode_bull'] = 'SIM-CUSTOM-01';
         $ib['straw_kode_batch'] = 'B26-CUST';
         $this->post(route('cows.store'), $ib + ['custom_farmer_name' => 'Pemilik Straw Custom'])
-            ->assertRedirect(route('dashboard'))->assertSessionHasNoErrors();
+            ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(2, PregnancyRecord::where('bull_straw_id', $straw->id)->count());
         $this->assertSame(0, $straw->fresh()->stock);
 

@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\InseminatorStock;
+use App\Services\StrawInventory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 use App\Models\BullStraw;
 use App\Models\BullStrawAudit;
 use App\Models\Cow;
 use App\Models\PregnancyRecord;
+use App\Models\Regency;
+use App\Models\User;
 
 /**
  * Controller Master Data Identitas Pejantan (Straw) IB
@@ -45,16 +48,79 @@ class BullStrawController extends Controller
         return view('straws.index', compact('straws', 'breedStocks', 'breeds', 'search'));
     }
 
-    public function distribution(Request $request)
+    public function distribution(Request $request, StrawInventory $inventory)
     {
         $filters = $request->validate(['search' => 'nullable|string|max:100']);
         $search = trim($filters['search'] ?? '');
-        $stocks = InseminatorStock::forUser($request->user())
-            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
-                ->where('recipient', 'like', "%{$search}%")->orWhere('regency', 'like', "%{$search}%")))
-            ->orderBy('regency')->orderBy('recipient')->orderBy('breed')->paginate(30)->withQueryString();
+        $user = $request->user();
+        $balances = $inventory->balancesFor($user);
+        if ($search !== '') {
+            $term = Str::lower($search);
+            $balances = $balances->filter(fn ($balance) => str_contains(Str::lower(
+                "{$balance->location_label} {$balance->breed} {$balance->batch_label}"
+            ), $term))->values();
+        }
+        $transferOptions = $inventory->transferOptionsFor($user);
+        $movements = $inventory->movementsFor($user)->with('performer')->paginate(30)->withQueryString();
+        $regencies = $user->isAdminProvinsi() ? Regency::query()->orderBy('name')->get() : collect();
+        $operators = $user->isAdminKabupaten()
+            ? User::role('inseminator')->where('is_active', true)->where('regency_id', $user->regency_id)->orderBy('name')->get()
+            : collect();
+        $canTransferToRegency = $user->isAdminProvinsi();
+        $canTransferToInseminator = $user->isAdminKabupaten();
 
-        return view('straws.distribution', compact('stocks', 'search'));
+        return view('straws.distribution', compact(
+            'balances',
+            'transferOptions',
+            'movements',
+            'regencies',
+            'operators',
+            'search',
+            'canTransferToRegency',
+            'canTransferToInseminator',
+        ));
+    }
+
+    public function transferToRegency(Request $request, StrawInventory $inventory)
+    {
+        abort_unless($request->user()?->isAdminProvinsi(), 403);
+        $data = $request->validate([
+            'regency_id' => ['required', 'integer', 'exists:regencies,id'],
+            'stock_item' => ['required', 'string', 'max:120'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $inventory->transferFromProvince(
+            (int) $data['regency_id'],
+            $data['stock_item'],
+            (int) $data['quantity'],
+            $request->user(),
+            $data['notes'] ?? null
+        );
+
+        return back()->with('success', 'Penyaluran stok ke kabupaten/kota berhasil dicatat.');
+    }
+
+    public function transferToInseminator(Request $request, StrawInventory $inventory)
+    {
+        abort_unless($request->user()?->isAdminKabupaten(), 403);
+        $data = $request->validate([
+            'operator_id' => ['required', 'integer', 'exists:users,id'],
+            'stock_item' => ['required', 'string', 'max:120'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $inventory->transferFromRegency(
+            (int) $data['operator_id'],
+            $data['stock_item'],
+            (int) $data['quantity'],
+            $request->user(),
+            $data['notes'] ?? null
+        );
+
+        return back()->with('success', 'Penyaluran stok ke inseminator berhasil dicatat.');
     }
 
     public function audits(Request $request)
@@ -113,9 +179,18 @@ class BullStrawController extends Controller
             'notes' => $request->notes,
         ];
 
-        DB::transaction(function () use ($attributes) {
+        DB::transaction(function () use ($attributes, $request) {
             $straw = BullStraw::create($attributes);
             BullStrawAudit::record($straw, 'Stok awal');
+            if ($straw->stock > 0) {
+                app(StrawInventory::class)->recordProvinceMovement(
+                    'opening',
+                    $straw,
+                    $straw->stock,
+                    $request->user(),
+                    'Stok awal saat batch master dibuat.'
+                );
+            }
         });
 
         return back()->with('success', "Identitas Pejantan (Bull: {$request->kode_bull}) berhasil ditambahkan ke master straw Provinsi.");
@@ -160,6 +235,9 @@ class BullStrawController extends Controller
 
         DB::transaction(function () use ($request, $id) {
             $straw = BullStraw::query()->lockForUpdate()->findOrFail($id);
+            $originalStock = $straw->stock;
+            $originalBreed = $straw->breed;
+            $originalLabel = $straw->display_label;
             if ($request->filled('stock')) {
                 if ($request->integer('original_stock') !== $straw->stock) {
                     throw ValidationException::withMessages([
@@ -186,6 +264,39 @@ class BullStrawController extends Controller
                 'is_active' => $stock > 0 && $isActive,
                 'notes' => $request->notes,
             ]);
+            if ($originalBreed !== $straw->breed) {
+                if ($originalStock > 0) {
+                    app(StrawInventory::class)->recordProvinceMovement(
+                        'correction',
+                        $straw,
+                        $originalStock,
+                        $request->user(),
+                        "Rumpun batch diubah dari {$originalBreed}; stok lama dikeluarkan dari pencatatan provinsi.",
+                        false,
+                        $originalBreed,
+                        $originalLabel
+                    );
+                }
+                if ($stock > 0) {
+                    app(StrawInventory::class)->recordProvinceMovement(
+                        'correction',
+                        $straw,
+                        $stock,
+                        $request->user(),
+                        "Stok dicatat ulang pada rumpun {$straw->breed} setelah perubahan identitas.",
+                        true
+                    );
+                }
+            } elseif ($stock !== $originalStock) {
+                app(StrawInventory::class)->recordProvinceMovement(
+                    'correction',
+                    $straw,
+                    abs($stock - $originalStock),
+                    $request->user(),
+                    'Koreksi jumlah stok batch dari '.$originalStock.' menjadi '.$stock.'.',
+                    $stock > $originalStock
+                );
+            }
             $action = $request->filled('stock') ? 'Koreksi stok' : 'Tambah stok';
             BullStrawAudit::record($straw, $straw->wasChanged('stock') ? $action : 'Edit identitas');
         });
@@ -223,6 +334,13 @@ class BullStrawController extends Controller
                 $remaining = $locked->stock - (int) $data['quantity'];
                 $locked->update(['stock' => $remaining, 'is_active' => $remaining > 0]);
                 BullStrawAudit::record($locked, 'Straw rusak', $path, $data['reason']);
+                app(StrawInventory::class)->recordProvinceMovement(
+                    'damage',
+                    $locked,
+                    (int) $data['quantity'],
+                    request()->user(),
+                    $data['reason']
+                );
             });
         } catch (\Throwable $error) {
             Storage::disk('local')->delete($path);
@@ -259,6 +377,13 @@ class BullStrawController extends Controller
                 'is_active' => $locked->is_active || $locked->stock === 0,
             ]);
             BullStrawAudit::record($locked, 'Tambah stok');
+            app(StrawInventory::class)->recordProvinceMovement(
+                'restock',
+                $locked,
+                (int) $validated['stock_to_add'],
+                request()->user(),
+                'Penambahan stok melalui formulir tambah stok.'
+            );
 
             return $locked;
         });

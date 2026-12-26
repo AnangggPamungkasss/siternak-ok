@@ -359,10 +359,20 @@ class PregnancyController extends Controller
             $officerName = $operator?->name ?? (trim((string) $request->input('officer_name', '')) ?: $user->name);
 
             $personalStockId = null;
-            if ($request->boolean('use_personal_stock')) {
-                $personalStockId = InseminatorStock::reserve($operator, $strawData['straw_rumpun']);
+            $stockMovementId = null;
+            $usePersonalStock = $request->boolean('use_personal_stock')
+                || ($user->isOperator() && !$user->isAdmin());
+            if ($usePersonalStock) {
+                $reservation = InseminatorStock::reserve(
+                    $operator,
+                    $strawData['straw_rumpun'],
+                    $strawData['bull_straw_id'],
+                    $user
+                );
+                $personalStockId = $reservation['snapshot_id'];
+                $stockMovementId = $reservation['movement_id'];
             } elseif ($strawData['bull_straw_id'] !== null) {
-                CowController::consumeMasterStraw((int) $strawData['bull_straw_id']);
+                $stockMovementId = CowController::consumeMasterStraw((int) $strawData['bull_straw_id'], $user);
             }
 
             $record = PregnancyRecord::create([
@@ -372,6 +382,7 @@ class PregnancyController extends Controller
                 'insemination_date' => $ibDate->format('Y-m-d'),
                 'semen_code' => $strawData['semen_code'],
                 'inseminator_stock_id' => $personalStockId,
+                'straw_stock_movement_id' => $stockMovementId,
                 'bull_straw_id' => $strawData['bull_straw_id'],
                 'straw_rumpun' => $strawData['straw_rumpun'],
                 'straw_kode_bull' => $strawData['straw_kode_bull'],
@@ -389,6 +400,11 @@ class PregnancyController extends Controller
                 'officer_name' => $officerName,
                 'notes' => $request->notes ?: "Input IB Lanjutan (IB ke-{$nextIbKe}).",
             ]);
+            if ($stockMovementId) {
+                DB::table('straw_stock_movements')
+                    ->where('id', $stockMovementId)
+                    ->update(['pregnancy_record_id' => $record->id]);
+            }
 
             $cow->update(['current_status' => 'Pasca IB']);
 

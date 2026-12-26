@@ -27,6 +27,7 @@ class PregnancyRecord extends Model
         'semen_code',
         'bull_straw_id',
         'inseminator_stock_id',
+        'straw_stock_movement_id',
         'straw_rumpun',
         'straw_kode_bull',
         'straw_kode_batch',

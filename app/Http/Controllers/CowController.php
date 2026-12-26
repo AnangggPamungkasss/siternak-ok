@@ -294,10 +294,20 @@ class CowController extends Controller
 
                     $strawData = self::resolveStrawPayload($request, $strawMode);
                     $personalStockId = null;
-                    if ($request->boolean('use_personal_stock')) {
-                        $personalStockId = InseminatorStock::reserve($operator, $strawData['straw_rumpun']);
+                    $stockMovementId = null;
+                    $usePersonalStock = $request->boolean('use_personal_stock')
+                        || ($user->isOperator() && !$user->isAdmin());
+                    if ($usePersonalStock) {
+                        $reservation = InseminatorStock::reserve(
+                            $operator,
+                            $strawData['straw_rumpun'],
+                            $strawData['bull_straw_id'],
+                            $user
+                        );
+                        $personalStockId = $reservation['snapshot_id'];
+                        $stockMovementId = $reservation['movement_id'];
                     } elseif (!empty($strawData['bull_straw_id'])) {
-                        self::consumeMasterStraw((int) $strawData['bull_straw_id']);
+                        $stockMovementId = self::consumeMasterStraw((int) $strawData['bull_straw_id'], $user);
                     }
 
                     $record = PregnancyRecord::create([
@@ -307,6 +317,7 @@ class CowController extends Controller
                         'insemination_date' => $ibDate->format('Y-m-d'),
                         'semen_code' => $strawData['semen_code'],
                         'inseminator_stock_id' => $personalStockId,
+                        'straw_stock_movement_id' => $stockMovementId,
                         'bull_straw_id' => $strawData['bull_straw_id'],
                         'straw_rumpun' => $strawData['straw_rumpun'],
                         'straw_kode_bull' => $strawData['straw_kode_bull'],
@@ -324,6 +335,11 @@ class CowController extends Controller
                         'officer_name' => $officerName,
                         'notes' => $request->notes ?: 'Pendaftaran sapi betina baru beserta laporan Inseminasi Buatan (IB ke-1).',
                     ]);
+                    if ($stockMovementId) {
+                        DB::table('straw_stock_movements')
+                            ->where('id', $stockMovementId)
+                            ->update(['pregnancy_record_id' => $record->id]);
+                    }
 
                     // Jika input backdate, otomatis sesuaikan tahap berdasarkan tanggal_inseminasi
                     $record->checkAndAutoAdvance();
@@ -354,9 +370,9 @@ class CowController extends Controller
             ->with('success', "Sapi betina '{$cow->name}' berhasil didaftarkan dengan NIK Otomatis: {$cow->cow_nik}");
     }
 
-    public static function consumeMasterStraw(int $bullStrawId): void
+    public static function consumeMasterStraw(int $bullStrawId, User $actor): int
     {
-        DB::transaction(function () use ($bullStrawId) {
+        return DB::transaction(function () use ($bullStrawId, $actor) {
             $straw = BullStraw::whereKey($bullStrawId)->lockForUpdate()->firstOrFail();
 
             if ((int) $straw->stock < 1) {
@@ -377,6 +393,14 @@ class CowController extends Controller
                 'is_active' => $remainingStock > 0,
             ]);
             BullStrawAudit::record($straw, 'Pemakaian IB');
+
+            return app(\App\Services\StrawInventory::class)->recordProvinceMovement(
+                'usage',
+                $straw,
+                1,
+                $actor,
+                'Pemakaian IB langsung dari gudang provinsi.'
+            );
         });
     }
 

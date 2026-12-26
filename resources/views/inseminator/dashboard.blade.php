@@ -379,7 +379,12 @@
                     <p class="form-hint">Bisa pilih tanggal mundur (backdate). Jadwal kontrol Hari ke-90, 180, dan 270 dihitung dari tanggal ini.</p>
                 </div>
 
-                <label class="form-label"><input type="checkbox" name="use_personal_stock" value="1" @checked(old('use_personal_stock'))> Gunakan 1 dosis dari stok distribusi inseminator yang dipilih</label>
+                @if(auth()->user()?->isOperator() && !auth()->user()->isAdmin())
+                    <input type="hidden" name="use_personal_stock" value="1">
+                    <p class="form-hint">Stok pribadi inseminator akan berkurang 1 dosis saat IB disimpan.</p>
+                @else
+                    <label class="form-label"><input type="checkbox" name="use_personal_stock" value="1" @checked(old('use_personal_stock'))> Gunakan 1 dosis dari stok distribusi inseminator yang dipilih</label>
+                @endif
                 <div x-show="strawMode === 'master'" class="stack-xs">
                     <div>
                         <label for="ins-straw-rumpun" class="form-label">Rumpun Pejantan <span class="req">*</span></label>
@@ -576,7 +581,12 @@
                         </div>
                     </div>
 
-                    <label class="form-label"><input type="checkbox" name="use_personal_stock" value="1" @checked(old('use_personal_stock'))> Gunakan 1 dosis dari stok distribusi inseminator yang dipilih</label>
+                    @if(auth()->user()?->isOperator() && !auth()->user()->isAdmin())
+                        <input type="hidden" name="use_personal_stock" value="1">
+                        <p class="form-hint">Stok pribadi inseminator akan berkurang 1 dosis saat IB disimpan.</p>
+                    @else
+                        <label class="form-label"><input type="checkbox" name="use_personal_stock" value="1" @checked(old('use_personal_stock'))> Gunakan 1 dosis dari stok distribusi inseminator yang dipilih</label>
+                    @endif
                     <div x-show="nextIbStrawMode === 'master'">
                         <label class="form-label">Rumpun Pejantan <span class="req">*</span></label>
                         <select x-model="nextIbSelectedStrawBreed" @change="nextIbSelectedStrawId = ''" class="form-select">

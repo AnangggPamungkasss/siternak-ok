@@ -131,11 +131,15 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota'])->group(f
         Route::put('/farmers/{id}', [FarmerController::class, 'update'])->name('farmers.update');
         Route::patch('/farmers/{id}/status', [FarmerController::class, 'toggleStatus'])->name('farmers.toggle-status');
     });
+        Route::post('/straws/distribusi/inseminator', [BullStrawController::class, 'transferToInseminator'])
+            ->name('straws.distribution.inseminator');
 
 });
 
 // Pengelolaan master straw dan wilayah hanya untuk Admin Provinsi.
 Route::middleware(['auth', 'role:admin_provinsi', 'permission:manage-straws'])->group(function () {
+    Route::post('/straws/distribusi/kabupaten', [BullStrawController::class, 'transferToRegency'])
+        ->name('straws.distribution.regency');
     Route::post('/straws/{straw}/damage', [BullStrawController::class, 'damage'])->name('straws.damage');
     Route::get('/straws/audit/{audit}/photo', [BullStrawController::class, 'photo'])->name('straws.photo');
     Route::get('/straws/audit', [BullStrawController::class, 'audits'])->name('straws.audits');

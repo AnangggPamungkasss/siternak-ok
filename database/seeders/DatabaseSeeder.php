@@ -283,6 +283,9 @@ class DatabaseSeeder extends Seeder
         // 9. Buat akun inseminator dari daftar penerima distribusi.
         $this->call(InseminatorAccountsSeeder::class);
 
+        // 10. Susun saldo berjenjang dan riwayat transaksi dari data 2026.
+        $this->call(StrawInventorySeeder::class);
+
         // Sinkronkan akun legacy ke role dan permission Spatie.
 
         $this->command->info('Seeding database Gorontalo selesai dengan sukses!');

@@ -34,26 +34,28 @@ class InseminatorStock
     }
 
     // Kedua alur input IB memanggil ini di dalam transaksi yang juga menyimpan rekam IB.
-    public static function reserve(?User $operator, ?string $breed): int
+    public static function reserve(?User $operator, ?string $breed, ?int $bullStrawId, User $actor): array
     {
-        if (!$operator || !$operator->isOperator() || !self::regency($operator)) {
-            throw ValidationException::withMessages(['use_personal_stock' => 'Pilih inseminator dengan wilayah penugasan.']);
+        if (!$operator || !$operator->isOperator()) {
+            throw ValidationException::withMessages(['use_personal_stock' => 'Pilih inseminator yang memiliki akun aktif.']);
         }
-        $breed = match (strtolower(trim((string) $breed))) {
+
+        $movementId = app(StrawInventory::class)->consumeForInsemination($operator, $breed, $bullStrawId, $actor);
+        $normalizedBreed = match (strtolower(trim((string) $breed))) {
             'limosin', 'limousin' => 'limousin',
             'po (peranakan ongole)' => 'po',
             default => strtolower(trim((string) $breed)),
         };
         $stock = DB::table('inseminator_stocks')->where('report_year', 2026)
-            ->where('regency', self::regency($operator))->where('recipient_type', 'perorangan')
+            ->where('recipient_type', 'perorangan')
             ->whereRaw('LOWER(recipient) = ?', [strtolower(trim($operator->name))])
-            ->whereRaw('LOWER(breed) = ?', [$breed])->lockForUpdate()->first();
-        if (!$stock || $stock->received <= $stock->historical_usage + $stock->new_usage) {
-            throw ValidationException::withMessages(['use_personal_stock' => 'Saldo distribusi rumpun ini untuk inseminator yang dipilih tidak mencukupi.']);
+            ->whereRaw('LOWER(breed) = ?', [$normalizedBreed])
+            ->orderBy('id')
+            ->first();
+        if ($stock) {
+            DB::table('inseminator_stocks')->where('id', $stock->id)->increment('new_usage');
         }
 
-        DB::table('inseminator_stocks')->where('id', $stock->id)->increment('new_usage');
-
-        return $stock->id;
+        return ['snapshot_id' => $stock?->id, 'movement_id' => $movementId];
     }
 }
