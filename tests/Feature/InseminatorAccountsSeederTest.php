@@ -49,7 +49,7 @@ class InseminatorAccountsSeederTest extends TestCase
         $payload = [
             'name' => 'Akun Uji Inseminator',
             'email' => 'akun.uji@siternak.go.id',
-            'role' => 'operator',
+            'roles' => ['inseminator'],
             'regency_id' => $regency->id,
         ];
 

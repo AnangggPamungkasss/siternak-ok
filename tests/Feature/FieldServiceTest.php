@@ -3,12 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\BullStraw;
-use App\Models\StrawStockBalance;
-use App\Models\StrawStockMovement;
 use App\Models\Calf;
 use App\Models\Cow;
 use App\Models\Farmer;
 use App\Models\Regency;
+use App\Models\StrawStockBalance;
+use App\Models\StrawStockMovement;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,7 +60,7 @@ class FieldServiceTest extends TestCase
         $admin = User::role('admin_provinsi')->firstOrFail();
         $regional = User::role('admin_kabupaten_kota')->firstOrFail();
         $this->actingAs($admin)->put(route('users.update', $regional),
-            $regional->only('name', 'email', 'regency_id') + ['role' => 'admin_operator']
+            $regional->only('name', 'email', 'regency_id') + ['roles' => ['admin_kabupaten_kota', 'inseminator']]
         )->assertSessionHasNoErrors();
         $regional->refresh();
         $this->assertTrue($regional->isAdminKabupaten() && $regional->isOperator());

@@ -2,18 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\User;
 use App\Models\Regency;
+use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Controller Manajemen Pengguna & Role
  * SiTernak-OK (Sistem Pemantauan Kebuntingan Sapi)
- * Mengelola pendaftaran dan hak akses role Pengguna (Administrasi Provinsi, Admin Kabupaten, Operator, Tamu).
+ * Mengelola pendaftaran dan hak akses multi-role pengguna.
  */
 class UserController extends Controller
 {
@@ -45,8 +46,14 @@ class UserController extends Controller
         $regencies = ($user && $user->isAdminKabupaten())
             ? Regency::where('id', $user->regency_id)->get()
             : Regency::all();
+        $roleOptions = [
+            ['value' => 'admin_provinsi', 'label' => 'Admin Provinsi'],
+            ['value' => 'admin_kabupaten_kota', 'label' => 'Admin Kabupaten/Kota'],
+            ['value' => 'inseminator', 'label' => 'Inseminator'],
+            ['value' => 'guest', 'label' => 'Tamu'],
+        ];
 
-        return view('users.index', compact('users', 'regencies', 'search'));
+        return view('users.index', compact('users', 'regencies', 'search', 'roleOptions'));
     }
 
     public function store(Request $request)
@@ -55,28 +62,30 @@ class UserController extends Controller
 
         $user = auth()->user();
 
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email',
-            'role' => 'required|in:admin,operator,admin_operator',
+            'roles' => 'required|array|min:1',
+            'roles.*' => 'required|string|distinct|in:admin_provinsi,admin_kabupaten_kota,inseminator,guest',
             'regency_id' => 'nullable|exists:regencies,id',
             'password' => 'required|string|min:8|max:72',
-            'phone' => 'nullable|string',
+            'phone' => 'nullable|string|max:30',
         ]);
 
-        $regencyId = $request->regency_id ?: null;
-        if ($user && $user->isAdminKabupaten()) {
+        $roles = $this->validatedRoles($data['roles']);
+        $regencyId = $this->resolveRegencyId($roles, $data['regency_id'] ?? null, $user);
+        if ($user && $user->isAdminKabupaten() && ! in_array('admin_provinsi', $roles, true)) {
             $regencyId = $user->regency_id; // Lock otomatis ke Kabupaten Admin terkait
         }
 
         DB::transaction(fn () => User::create([
-            'name' => $request->name,
-            'email' => $request->email,
+            'name' => $data['name'],
+            'email' => $data['email'],
             'regency_id' => $regencyId,
-            'password' => Hash::make($request->password),
-            'phone' => $request->phone,
+            'password' => Hash::make($data['password']),
+            'phone' => $data['phone'] ?? null,
             'is_active' => true,
-        ])->assignRole($this->assignedRoles($request->role, $regencyId)));
+        ])->syncRoles($roles));
 
         return back()->with('success', 'Pengguna baru berhasil ditambahkan.');
     }
@@ -92,41 +101,43 @@ class UserController extends Controller
             return back()->with('error', 'Anda tidak memiliki hak akses untuk mengubah data user dari wilayah lain.');
         }
 
-        $request->validate([
+        $data = $request->validate([
             'name' => 'required|string|max:100',
-            'email' => 'required|email|unique:users,email,' . $id,
-            'role' => 'required|in:admin,operator,admin_operator',
+            'email' => 'required|email|unique:users,email,'.$id,
+            'roles' => 'required|array|min:1',
+            'roles.*' => 'required|string|distinct|in:admin_provinsi,admin_kabupaten_kota,inseminator,guest',
             'regency_id' => 'nullable|exists:regencies,id',
             'password' => 'nullable|string|min:8|max:72',
-            'phone' => 'nullable|string',
+            'phone' => 'nullable|string|max:30',
         ]);
 
-        $regencyId = $request->regency_id ?: null;
-        if ($currentUser && $currentUser->isAdminKabupaten()) {
+        $roles = $this->validatedRoles($data['roles']);
+        $regencyId = $this->resolveRegencyId($roles, $data['regency_id'] ?? null, $currentUser);
+        if ($currentUser && $currentUser->isAdminKabupaten() && ! in_array('admin_provinsi', $roles, true)) {
             $regencyId = $currentUser->regency_id;
         }
 
         $data = [
-            'name' => $request->name,
-            'email' => $request->email,
+            'name' => $data['name'],
+            'email' => $data['email'],
             'regency_id' => $regencyId,
-            'phone' => $request->phone,
+            'phone' => $data['phone'] ?? null,
         ];
 
         if ($request->filled('password')) {
-            $data['password'] = Hash::make($request->password);
+            $data['password'] = Hash::make($request->input('password'));
         }
 
-        DB::transaction(function () use ($targetUser, $data, $request, $regencyId) {
+        DB::transaction(function () use ($targetUser, $data, $roles) {
             $locked = User::query()->lockForUpdate()->findOrFail($targetUser->id);
-            $roles = $this->assignedRoles($request->role, $regencyId);
-            if (!in_array('inseminator', $roles, true) || User::normalizeWhatsappPhone($locked->phone) !== User::normalizeWhatsappPhone($data['phone'])) {
+            if (! in_array('inseminator', $roles, true) || User::normalizeWhatsappPhone($locked->phone) !== User::normalizeWhatsappPhone($data['phone'])) {
                 $data['whatsapp_notifications_enabled'] = false;
                 $data['whatsapp_opt_in_at'] = null;
             }
             $locked->update($data);
             $locked->syncRoles($roles);
         });
+
         return back()->with('success', 'Data pengguna berhasil diperbarui.');
     }
 
@@ -143,7 +154,7 @@ class UserController extends Controller
 
         $deactivate = (bool) $targetUser->is_active;
         $targetUser->update([
-            'is_active' => !$deactivate,
+            'is_active' => ! $deactivate,
             'login_expires_at' => $deactivate ? null : $targetUser->login_expires_at,
             'remember_token' => $deactivate ? Str::random(60) : $targetUser->remember_token,
         ]);
@@ -157,14 +168,45 @@ class UserController extends Controller
             : 'Akun pengguna berhasil diaktifkan kembali.');
     }
 
-    private function assignedRoles(string $role, ?int $regencyId): array
+    private function validatedRoles(array $roles): array
     {
-        $admin = $regencyId === null ? 'admin_provinsi' : 'admin_kabupaten_kota';
+        $roles = array_values($roles);
 
-        return match ($role) {
-            'admin' => [$admin],
-            'operator' => ['inseminator'],
-            'admin_operator' => [$admin, 'inseminator'],
-        };
+        if (in_array('guest', $roles, true) && count($roles) > 1) {
+            throw ValidationException::withMessages([
+                'roles' => 'Role Tamu tidak dapat digabung dengan role lain.',
+            ]);
+        }
+
+        if (in_array('admin_provinsi', $roles, true) && in_array('admin_kabupaten_kota', $roles, true)) {
+            throw ValidationException::withMessages([
+                'roles' => 'Pilih salah satu cakupan admin: provinsi atau kabupaten/kota.',
+            ]);
+        }
+
+        return $roles;
+    }
+
+    private function resolveRegencyId(array $roles, int|string|null $requestedRegencyId, ?User $currentUser): ?int
+    {
+        if (in_array('admin_provinsi', $roles, true)) {
+            return null;
+        }
+
+        if ($currentUser?->isAdminKabupaten()) {
+            return (int) $currentUser->regency_id;
+        }
+
+        $regencyId = $requestedRegencyId !== null && $requestedRegencyId !== ''
+            ? (int) $requestedRegencyId
+            : null;
+
+        if (in_array('admin_kabupaten_kota', $roles, true) && $regencyId === null) {
+            throw ValidationException::withMessages([
+                'regency_id' => 'Pilih satu kabupaten/kota untuk role Admin Kabupaten/Kota.',
+            ]);
+        }
+
+        return $regencyId;
     }
 }

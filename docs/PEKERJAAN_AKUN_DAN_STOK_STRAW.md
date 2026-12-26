@@ -11,6 +11,7 @@
 - Jika seeder menemukan akun lama dengan nama yang sama, email diperbarui pada akun itu tanpa mengganti ID atau kata sandinya.
 - Lokasi akun ditentukan dari data wilayah yang tersedia. Jika penerima tercatat di beberapa wilayah atau wilayahnya tidak pasti, lokasi tidak dipaksakan.
 - Akun baru memakai pola kata sandi awal dari seeder; ganti kata sandi awal sebelum akun digunakan untuk operasional. Seeder tidak mereset kata sandi akun yang sudah ada.
+- Form manajemen user memakai Vue multi-select untuk memberi beberapa role pada satu akun; lokasi kabupaten/kota tetap satu. Admin provinsi dan admin kabupaten/kota tidak dapat dipilih bersamaan, begitu juga Tamu dengan role lain.
 
 ### Saldo awal dan riwayat Excel 2026
 

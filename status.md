@@ -5,6 +5,7 @@
 ## Selesai
 
 - Seeder akun inseminator untuk 37 penerima distribusi perorangan; email memakai nama depan dan diperpanjang jika ada bentrok.
+- Form manajemen user Vue mendukung multi-role per akun dengan satu cakupan kabupaten/kota.
 - Ledger stok berjenjang: gudang provinsi, kabupaten/kota, dan stok pribadi inseminator.
 - Impor saldo awal `DASHBOARD SAPRAS` sebanyak 40.754 dosis dan riwayat distribusi sebanyak 21.140 dosis.
 - Debit satu dosis saat IB dicatat; mutasi terhubung dengan rekam IB.
@@ -16,6 +17,7 @@ Rincian pekerjaan: [docs/PEKERJAAN_AKUN_DAN_STOK_STRAW.md](docs/PEKERJAAN_AKUN_D
 
 ## Verifikasi
 
+- Uji terarah terbaru untuk multi-role, cakupan wilayah, dan alur akun: **9 lulus (80 assertion)**; `npm run build`, Pint, dan `git diff --check` lulus.
 - Skenario 1.000 dosis Bali dari provinsi ke Gorontalo Utara dan Kota Gorontalo, lalu ke Reza dan Ratna, lulus. Gorontalo Utara membagi 200 dosis kepada Reza dan Ratna. Setelah satu IB masing-masing dan satu debit tambahan Reza, saldo Reza 98, Ratna 99, Gorontalo Utara 0 dan Kota Gorontalo 800.
 - Uji penuh terakhir: **65 lulus, 1 gagal**. Tes daftar sapi keluar masih gagal pada ekspektasi teks “Inseminator Terakhir” (`test_cow_list_shows_exited_cows_after_active_cows`); masalah ini tidak terkait stok dan sudah ada sebelum perubahan ini.
 - Pemeriksaan Pint untuk file ledger baru dan `git diff --check` lulus.

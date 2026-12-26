@@ -10,6 +10,7 @@ import Navigation from './Pages/Navigation.vue'
 import FilterBar from './Pages/FilterBar.vue'
 import ServiceSteps from './Pages/ServiceSteps.vue'
 import RegionSearch from './Pages/RegionSearch.vue'
+import UserRolePicker from './Pages/UserRolePicker.vue'
 
 window.Alpine = Alpine
 window.flatpickr = flatpickr
@@ -37,6 +38,15 @@ if (steps) {
 }
 const directory = document.querySelector('[data-region-search]')
 if (directory) createApp(RegionSearch).mount(directory)
+
+document.querySelectorAll('[data-user-role-picker]').forEach((element) => {
+    createApp(UserRolePicker, {
+        pickerId: element.dataset.pickerId,
+        inputName: element.dataset.inputName,
+        initialRoles: JSON.parse(element.dataset.initialRoles),
+        options: JSON.parse(element.dataset.roleOptions),
+    }).mount(element)
+})
 
 const meetings = document.getElementById('meetings')
 if (meetings) {

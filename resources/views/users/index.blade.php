@@ -3,9 +3,29 @@
 @section('title', 'Manajemen Pengguna & Scope Regional')
 
 @section('content')
+@php
+    $roleLabels = array_column($roleOptions, 'label', 'value');
+@endphp
 <div class="stack"
-     x-data="{ openAddUserModal: false, openEditUserModal: false, selectedRole: 'operator', editUserData: { id: '', name: '', email: '', role: 'operator', regency_id: '', phone: '' } }"
+     x-data="{
+        openAddUserModal: false,
+        openEditUserModal: false,
+        editUserData: { id: '', name: '', email: '', regency_id: '', phone: '' }
+     }"
      @keydown.escape.window="openAddUserModal = false; openEditUserModal = false">
+
+    @if($errors->any())
+        <div role="alert" class="alert alert-danger">
+            <div class="alert-body">
+                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                <ul style="margin: 0; padding-left: 18px;">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        </div>
+    @endif
 
     <div class="page-header">
         <div>
@@ -39,8 +59,8 @@
             <input class="form-control" name="search" type="search" value="{{ $search }}" maxlength="150" placeholder="Cari nama atau email…">
             <select class="form-select" name="role" aria-label="Peran pengguna">
                 <option value="">Semua peran</option>
-                @foreach(['admin_provinsi' => 'Admin provinsi', 'admin_kabupaten_kota' => 'Admin kabupaten/kota', 'inseminator' => 'Inseminator'] as $key => $label)
-                    <option value="{{ $key }}" @selected(request('role') === $key)>{{ $label }}</option>
+                @foreach($roleOptions as $option)
+                    <option value="{{ $option['value'] }}" @selected(request('role') === $option['value'])>{{ $option['label'] }}</option>
                 @endforeach
             </select>
             <button class="btn btn-primary" type="submit">Terapkan filter</button>
@@ -51,16 +71,12 @@
         <div class="mobile-list">
             @forelse($users as $u)
                 @php
-                    $roleBadge = match($u->roleName()) {
-                        'admin' => $u->isAdminProvinsi() ? 'badge-success' : ($u->isAdminKota() ? 'badge-teal' : 'badge-info'),
-                        'operator' => 'badge-warning',
-                        default => 'badge-neutral',
-                    };
-                    $roleName = match($u->roleName()) {
-                        'admin' => $u->isAdminProvinsi() ? 'ADMIN PROVINSI' : 'ADMIN KAB/KOTA',
-                        'operator' => 'INSEMINATOR',
-                        default => 'PENGGUNA',
-                    };
+                    $roleBadges = [
+                        'admin_provinsi' => 'badge-success',
+                        'admin_kabupaten_kota' => 'badge-info',
+                        'inseminator' => 'badge-warning',
+                        'guest' => 'badge-neutral',
+                    ];
                 @endphp
                 <div class="mobile-row stack-sm">
                     <div class="mobile-row-top">
@@ -73,7 +89,7 @@
                                     <div class="action-popover" role="menu">
                                         @can('manage-users')
                                         <button type="button" class="action-item action-item-warning" role="menuitem"
-                                            @click="editUserData = @js($u->only(['id', 'name', 'email', 'regency_id', 'phone']) + ['role' => $u->isAdmin() && $u->isOperator() ? 'admin_operator' : $u->roleName()]); openEditUserModal = true">
+                                            @click="editUserData = @js($u->only(['id', 'name', 'email', 'regency_id', 'phone'])); window.dispatchEvent(new CustomEvent('user-role-picker:set', { detail: { pickerId: 'edit-user-roles', roles: @js($u->getRoleNames()->values()->all()) } })); openEditUserModal = true">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit User
                                         </button>
                                         <div class="action-divider"></div>
@@ -103,7 +119,16 @@
                             </div>
                         </div>
 
-                        <div class="stack-xs"><span class="badge {{ $roleBadge }}">{{ $roleName }}{{ $u->isAdmin() && $u->isOperator() ? ' + INSEMINATOR' : '' }}</span><span class="badge {{ $u->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $u->is_active ? 'AKTIF' : 'NONAKTIF' }}</span></div>
+                        <div class="stack-xs">
+                            <div class="flex-row flex-wrap">
+                                @forelse($u->roles as $role)
+                                    <span class="badge {{ $roleBadges[$role->name] ?? 'badge-neutral' }}">{{ $roleLabels[$role->name] ?? $role->name }}</span>
+                                @empty
+                                    <span class="badge badge-neutral">Belum ada role</span>
+                                @endforelse
+                            </div>
+                            <span class="badge {{ $u->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $u->is_active ? 'AKTIF' : 'NONAKTIF' }}</span>
+                        </div>
                     </div>
                 </div>
             @empty
@@ -127,16 +152,12 @@
                 <tbody>
                     @forelse($users as $u)
                     @php
-                        $roleBadge = match($u->roleName()) {
-                            'admin' => $u->isAdminProvinsi() ? 'badge-success' : ($u->isAdminKota() ? 'badge-teal' : 'badge-info'),
-                            'operator' => 'badge-warning',
-                            default => 'badge-neutral',
-                        };
-                        $roleName = match($u->roleName()) {
-                            'admin' => $u->isAdminProvinsi() ? 'ADMIN PROVINSI' : ($u->isAdminKota() ? 'ADMIN KOTA' : 'ADMIN KABUPATEN'),
-                            'operator' => 'OPERATOR / INSEMINATOR',
-                            default => 'PENGGUNA',
-                        };
+                        $roleBadges = [
+                            'admin_provinsi' => 'badge-success',
+                            'admin_kabupaten_kota' => 'badge-info',
+                            'inseminator' => 'badge-warning',
+                            'guest' => 'badge-neutral',
+                        ];
                     @endphp
                     <tr>
                         <td class="col-action">
@@ -148,7 +169,7 @@
                                     <div class="action-popover" role="menu">
                                         @can('manage-users')
                                         <button type="button" class="action-item action-item-warning" role="menuitem"
-                                            @click="editUserData = @js($u->only(['id', 'name', 'email', 'regency_id', 'phone']) + ['role' => $u->isAdmin() && $u->isOperator() ? 'admin_operator' : $u->roleName()]); openEditUserModal = true">
+                                            @click="editUserData = @js($u->only(['id', 'name', 'email', 'regency_id', 'phone'])); window.dispatchEvent(new CustomEvent('user-role-picker:set', { detail: { pickerId: 'edit-user-roles', roles: @js($u->getRoleNames()->values()->all()) } })); openEditUserModal = true">
                                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit User
                                         </button>
                                         <div class="action-divider"></div>
@@ -191,7 +212,13 @@
                             @endif
                         </td>
                         <td class="nowrap">
-                            <span class="badge {{ $roleBadge }}">{{ $roleName }}{{ $u->isAdmin() && $u->isOperator() ? ' + INSEMINATOR' : '' }}</span>
+                            <div class="flex-row flex-wrap">
+                                @forelse($u->roles as $role)
+                                    <span class="badge {{ $roleBadges[$role->name] ?? 'badge-neutral' }}">{{ $roleLabels[$role->name] ?? $role->name }}</span>
+                                @empty
+                                    <span class="badge badge-neutral">Belum ada role</span>
+                                @endforelse
+                            </div>
                         </td>
                         <td class="nowrap"><span class="badge {{ $u->is_active ? 'badge-success' : 'badge-neutral' }}">{{ $u->is_active ? 'AKTIF' : 'NONAKTIF' }}</span></td>
                     </tr>
@@ -228,12 +255,15 @@
                         <input id="add-user-email" type="email" name="email" required placeholder="admin.gorontalo@siternak.go.id" class="form-control">
                     </div>
                     <div>
-                        <label for="add-user-role" class="form-label">Pilih Role Hak Akses <span class="req">*</span></label>
-                        <select id="add-user-role" name="role" x-model="selectedRole" required class="form-select">
-                            <option value="admin">Admin Provinsi / Admin Kabupaten/Kota (Recorder Dinas)</option>
-                            <option value="operator">Inseminator (Petugas Lapangan)</option>
-                            <option value="admin_operator">Admin sekaligus Inseminator</option>
-                        </select>
+                        <label class="form-label">Pilih Role Hak Akses <span class="req">*</span></label>
+                        <div
+                            data-user-role-picker
+                            data-picker-id="add-user-roles"
+                            data-input-name="roles[]"
+                            data-initial-roles="{{ json_encode(['inseminator']) }}"
+                            data-role-options="{{ json_encode($roleOptions, JSON_HEX_APOS | JSON_HEX_QUOT) }}"
+                        ></div>
+                        <p class="form-hint">Pilih satu atau beberapa role. Cakupan kabupaten/kota tetap satu lokasi.</p>
                     </div>
                     <div>
                         <label for="add-user-regency" class="form-label">Wilayah Kabupaten/Kota</label>
@@ -294,12 +324,15 @@
                         <input id="edit-user-email" type="email" name="email" x-model="editUserData.email" required class="form-control">
                     </div>
                     <div>
-                        <label for="edit-user-role" class="form-label">Pilih Role Hak Akses <span class="req">*</span></label>
-                        <select id="edit-user-role" name="role" x-model="editUserData.role" required class="form-select">
-                            <option value="admin">Admin Provinsi / Admin Kabupaten/Kota (Recorder Dinas)</option>
-                            <option value="operator">Inseminator (Petugas Lapangan)</option>
-                            <option value="admin_operator">Admin sekaligus Inseminator</option>
-                        </select>
+                        <label class="form-label">Pilih Role Hak Akses <span class="req">*</span></label>
+                        <div
+                            data-user-role-picker
+                            data-picker-id="edit-user-roles"
+                            data-input-name="roles[]"
+                            data-initial-roles="[]"
+                            data-role-options="{{ json_encode($roleOptions, JSON_HEX_APOS | JSON_HEX_QUOT) }}"
+                        ></div>
+                        <p class="form-hint">Pilih satu atau beberapa role. Cakupan kabupaten/kota tetap satu lokasi.</p>
                     </div>
                     <div>
                         <label for="edit-user-regency" class="form-label">Wilayah Kabupaten/Kota</label>
