@@ -62,6 +62,22 @@ class AccountManagementTest extends TestCase
         $this->assertSame($oldPasswordHash, $user->fresh()->password);
     }
 
+    public function test_new_password_must_have_at_least_eight_characters(): void
+    {
+        $user = User::factory()->create(['is_active' => true]);
+
+        $this->actingAs($user)->put(route('account.update'), [
+            'password' => 'abc1234',
+            'password_confirmation' => 'abc1234',
+        ])->assertSessionHasErrors('password');
+
+        $this->put(route('account.update'), [
+            'password' => 'abc12345',
+            'password_confirmation' => 'abc12345',
+        ])->assertSessionHasNoErrors();
+        $this->assertTrue(Hash::check('abc12345', $user->fresh()->password));
+    }
+
     public function test_account_page_requires_authentication(): void
     {
         $this->get(route('account.edit'))->assertRedirect(route('login'));

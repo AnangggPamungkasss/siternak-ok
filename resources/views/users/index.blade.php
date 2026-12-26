@@ -255,7 +255,7 @@
                     </div>
                     <div>
                         <label for="add-user-password" class="form-label">Kata Sandi (Password) <span class="req">*</span></label>
-                        <input id="add-user-password" type="password" name="password" required placeholder="Minimal 12 karakter" class="form-control">
+                        <input id="add-user-password" type="password" name="password" minlength="8" required placeholder="Minimal 8 karakter" class="form-control">
                     </div>
                     <div>
                         <label for="add-user-phone" class="form-label">No. Telepon / WhatsApp</label>

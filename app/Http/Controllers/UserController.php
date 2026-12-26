@@ -60,7 +60,7 @@ class UserController extends Controller
             'email' => 'required|email|unique:users,email',
             'role' => 'required|in:admin,operator,admin_operator',
             'regency_id' => 'nullable|exists:regencies,id',
-            'password' => 'required|string|min:12|max:72',
+            'password' => 'required|string|min:8|max:72',
             'phone' => 'nullable|string',
         ]);
 
@@ -97,7 +97,7 @@ class UserController extends Controller
             'email' => 'required|email|unique:users,email,' . $id,
             'role' => 'required|in:admin,operator,admin_operator',
             'regency_id' => 'nullable|exists:regencies,id',
-            'password' => 'nullable|string|min:12|max:72',
+            'password' => 'nullable|string|min:8|max:72',
             'phone' => 'nullable|string',
         ]);
 

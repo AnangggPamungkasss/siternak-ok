@@ -52,9 +52,9 @@ class AccountController extends Controller
             'name' => ['sometimes', 'required', 'string', 'max:100'],
             'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users')->ignore($user)],
             'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
-            'password' => ['nullable', 'string', 'min:6', 'confirmed'],
+            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ], [
-            'password.min' => 'Kata sandi baru minimal 6 karakter.',
+            'password.min' => 'Kata sandi baru minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak sama.',
         ]);
 

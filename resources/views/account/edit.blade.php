@@ -30,8 +30,8 @@
 
             <div>
                 <label for="account-password" class="form-label">Kata Sandi Baru</label>
-                <input id="account-password" type="password" name="password" minlength="6" autocomplete="new-password" class="form-control @error('password') is-invalid @enderror" aria-describedby="password-help password-error">
-                <small id="password-help" class="text-muted">Kosongkan jika tidak ingin mengganti kata sandi. Minimal 6 karakter.</small>
+                <input id="account-password" type="password" name="password" minlength="8" autocomplete="new-password" class="form-control @error('password') is-invalid @enderror" aria-describedby="password-help password-error">
+                <small id="password-help" class="text-muted">Kosongkan jika tidak ingin mengganti kata sandi. Minimal 8 karakter.</small>
                 @error('password')
                     <div id="password-error" class="text-danger text-sm" role="alert">{{ $message }}</div>
                 @enderror
@@ -39,7 +39,7 @@
 
             <div>
                 <label for="account-password-confirmation" class="form-label">Konfirmasi Kata Sandi Baru</label>
-                <input id="account-password-confirmation" type="password" name="password_confirmation" minlength="6" autocomplete="new-password" class="form-control">
+                <input id="account-password-confirmation" type="password" name="password_confirmation" minlength="8" autocomplete="new-password" class="form-control">
             </div>
 
             <div class="flex-row" style="justify-content: flex-end; padding-top: 10px; border-top: 1px solid var(--border);">
