@@ -6,22 +6,48 @@
     <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
 @endif
 @if($user->isAdminKabupaten())
+    <style>
+        .st-module .form-section.proposal-line {
+            display: grid;
+            grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(10rem, .75fr) auto;
+            align-items: end;
+            gap: 10px;
+            padding: 10px 14px;
+        }
+        .st-module .stack > .proposal-line + .proposal-line { margin-top: 8px; }
+        .proposal-line label { min-width: 0; }
+        .proposal-line .remove-line {
+            width: 40px;
+            height: 46px;
+            border: 0;
+            border-radius: 10px;
+            background: transparent;
+            color: var(--danger);
+            font-size: 26px;
+            cursor: pointer;
+        }
+        .proposal-line .remove-line:hover { background: #dc354516; }
+        @media (max-width: 900px) {
+            .st-module .form-section.proposal-line { grid-template-columns: minmax(0, 1fr) auto; }
+            .proposal-line label:nth-child(-n+2) { grid-column: 1 / -1; }
+        }
+    </style>
     <form class="card card-pad stack" method="post" action="{{ route('straws.proposals.store') }}"
           x-data="{ lines: @js(array_values((array) old('items', [['operator_id' => '', 'breed' => '', 'quantity' => '']]))) }">
         @csrf
         <h2 class="card-title">Ajukan permintaan kabupaten/kota</h2>
         <p class="text-muted">Sistem membuat ID saat pengajuan dikirim. Nomor urut berlaku untuk seluruh provinsi dan dimulai dari 001 setiap bulan.</p>
         <template x-for="(line, i) in lines" :key="i">
-            <div class="form-section">
-                <div class="grid-3">
-                    <label><span class="form-label">Inseminator</span><select class="form-select" :name="'items['+i+'][operator_id]'" x-model="line.operator_id" required>
-                        <option value="">Pilih penerima</option>
-                        @foreach($operators as $operator)<option value="{{ $operator->id }}">{{ $operator->name }}</option>@endforeach
-                    </select></label>
-                    <label><span class="form-label">Rumpun straw</span><input class="form-control" list="proposal-breeds" :name="'items['+i+'][breed]'" x-model="line.breed" required maxlength="80"></label>
-                    <label><span class="form-label">Permintaan (dosis)</span><input class="form-control" type="number" min="1" max="1000000" :name="'items['+i+'][quantity]'" x-model="line.quantity" required></label>
-                </div>
-                <button class="btn btn-secondary btn-sm" type="button" x-show="lines.length > 1" @click="lines.splice(i, 1)">Hapus baris</button>
+            <div class="form-section proposal-line">
+                <label><span class="form-label">Inseminator</span><select class="form-select" :name="'items['+i+'][operator_id]'" x-model="line.operator_id" required>
+                    <option value="">Pilih penerima</option>
+                    @foreach($operators as $operator)<option value="{{ $operator->id }}">{{ $operator->name }}</option>@endforeach
+                </select></label>
+                <label><span class="form-label">Rumpun straw</span><input class="form-control" list="proposal-breeds" :name="'items['+i+'][breed]'" x-model="line.breed" required maxlength="80"></label>
+                <label><span class="form-label">Permintaan (dosis)</span><input class="form-control" type="number" min="1" max="1000000" :name="'items['+i+'][quantity]'" x-model="line.quantity" required></label>
+                <button type="button" class="remove-line" x-show="lines.length > 1"
+                        :aria-label="'Hapus baris ' + (i + 1)" title="Hapus baris"
+                        @click="lines.splice(i, 1)">&times;</button>
             </div>
         </template>
         <datalist id="proposal-breeds">@foreach($breeds as $breed)<option value="{{ $breed }}">@endforeach</datalist>
