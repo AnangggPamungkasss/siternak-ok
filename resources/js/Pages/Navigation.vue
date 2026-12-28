@@ -93,7 +93,7 @@ const groups = computed(() => {
                         (k === 'Dashboard klasik'
                             ? location.href === url
                             : location.pathname === path ||
-                              (k !== 'Master Straw' && path !== '/' && location.pathname.startsWith(path + '/'))),
+                              (!['Master Straw', 'Distribusi Stok'].includes(k) && path !== '/' && location.pathname.startsWith(path + '/'))),
                 }
             })
         if (items.length) groups.push({ name, items })
