@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\BullStraw;
 use App\Models\District;
 use App\Models\PregnancyRecord;
 use App\Models\Regency;
+use App\Models\StrawProposal;
 use App\Models\StrawStockBalance;
 use App\Models\StrawStockMovement;
 use App\Models\User;
@@ -54,10 +56,9 @@ class StrawInventoryTest extends TestCase
         foreach ([[$northAdmin, $reza, 200], [$cityAdmin, $cityOperator, 800]] as [$applicant, $recipient, $allocation]) {
             $this->actingAs($applicant)->get(route('straws.proposals'))->assertOk()->assertSee('Ajukan permintaan');
             $this->post(route('straws.proposals.store'), [
-                'letter' => 'IB/01', 'letter_date' => '2026-12-28',
                 'items' => [['operator_id' => $recipient->id, 'breed' => 'Bali', 'quantity' => $allocation + 20]],
             ])->assertRedirect()->assertSessionHasNoErrors();
-            $proposal = \App\Models\StrawProposal::where('regency_id', $applicant->regency_id)->sole();
+            $proposal = StrawProposal::where('regency_id', $applicant->regency_id)->sole();
             $url = route('straws.proposals.process', $proposal);
             $this->actingAs($head)->post($url, ['action' => 'approve'])->assertStatus(409);
             $this->actingAs($provinceAdmin)->post($url, ['action' => 'verify', 'allocated' => [$allocation + 21]])->assertSessionHasErrors('allocated');
@@ -156,6 +157,30 @@ class StrawInventoryTest extends TestCase
         }
     }
 
+    public function test_proposal_numbers_follow_the_wita_month_across_districts(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        foreach ([
+            ['2026-12-01 00:01', 'IB-20261201-001'],
+            ['2026-12-31 23:59', 'IB-20261231-002'],
+            ['2027-01-01 00:00', 'IB-20270101-001'],
+        ] as $index => [$date, $number]) {
+            $this->travelTo(Carbon::parse($date, 'Asia/Makassar'));
+            $region = Regency::create(['code' => 'T'.$index, 'name' => 'Wilayah '.$index]);
+            $admin = User::factory()->create(['regency_id' => $region->id])->assignRole('admin_kabupaten_kota');
+            $operator = User::factory()->create(['regency_id' => $region->id])->assignRole('inseminator');
+            $this->actingAs($admin)->post(route('straws.proposals.store'), [
+                'letter' => 'manual', 'letter_date' => '2020-01-01',
+                'items' => [['operator_id' => $operator->id, 'breed' => 'Bali', 'quantity' => 50]],
+            ])->assertRedirect(route('straws.proposals'))->assertSessionHasNoErrors();
+            $this->assertDatabaseHas('straw_proposals', [
+                'regency_id' => $region->id, 'letter' => $number, 'letter_date' => substr($date, 0, 10),
+            ]);
+            $this->get(route('straws.proposals'))->assertOk()->assertSee('ID pengajuan '.$number)
+                ->assertDontSee('name="letter"', false)->assertDontSee('name="letter_date"', false);
+        }
+    }
+
     public function test_partial_allocation_must_be_reverified_if_stock_changes_before_approval(): void
     {
         $this->seed(RolePermissionSeeder::class);
@@ -170,10 +195,9 @@ class StrawInventoryTest extends TestCase
             'to' => StrawInventory::provinceOwner(), 'breed' => 'Bali', 'quantity' => 30,
         ]);
         $this->actingAs($local)->post(route('straws.proposals.store'), [
-            'letter' => 'IB/50', 'letter_date' => '2026-12-28',
             'items' => [['operator_id' => $operator->id, 'breed' => 'Bali', 'quantity' => 50]],
         ])->assertSessionHasNoErrors();
-        $proposal = \App\Models\StrawProposal::sole();
+        $proposal = StrawProposal::sole();
         $url = route('straws.proposals.process', $proposal);
         $this->actingAs($province)->post($url, ['action' => 'verify', 'allocated' => [50]])->assertSessionHasErrors('allocated');
         $this->post($url, ['action' => 'verify', 'allocated' => [30]])->assertSessionHasNoErrors();
@@ -214,7 +238,7 @@ class StrawInventoryTest extends TestCase
         );
 
         $warehouse = fn () => (int) StrawStockBalance::where('owner_key', 'province')->sum('quantity')
-            + (int) \App\Models\BullStraw::sum('stock');
+            + (int) BullStraw::sum('stock');
         $this->assertSame(40754 - 21140, $warehouse());
         $movementCount = StrawStockMovement::query()->count();
         $balanceTotal = StrawStockBalance::query()->sum('quantity');

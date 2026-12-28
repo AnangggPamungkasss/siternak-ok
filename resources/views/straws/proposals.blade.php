@@ -10,10 +10,7 @@
           x-data="{ lines: @js(array_values((array) old('items', [['operator_id' => '', 'breed' => '', 'quantity' => '']]))) }">
         @csrf
         <h2 class="card-title">Ajukan permintaan kabupaten/kota</h2>
-        <div class="grid-2">
-            <label><span class="form-label">Nomor surat</span><input class="form-control" name="letter" required maxlength="100" value="{{ old('letter') }}"></label>
-            <label><span class="form-label">Tanggal surat</span><input class="form-control" type="date" name="letter_date" required value="{{ old('letter_date', now()->toDateString()) }}"></label>
-        </div>
+        <p class="text-muted">Sistem membuat ID saat pengajuan dikirim. Nomor urut berlaku untuk seluruh provinsi dan dimulai dari 001 setiap bulan.</p>
         <template x-for="(line, i) in lines" :key="i">
             <div class="form-section">
                 <div class="grid-3">
@@ -43,7 +40,8 @@
     @endphp
     <article class="card card-pad stack">
         <header>
-            <h2 class="card-title">{{ $proposal->regency->name }} · {{ $proposal->letter }}</h2>
+            <h2 class="card-title">{{ $proposal->regency->name }}</h2>
+            <p>{{ preg_match('/^IB-[0-9]{8}-[0-9]{3,}$/', $proposal->letter) ? 'ID pengajuan' : 'Referensi' }} {{ $proposal->letter }}</p>
             <p>{{ $proposal->letter_date }} · {{ ucfirst(str_replace('_', ' ', $proposal->status)) }}</p>
         </header>
         <form method="post" action="{{ route('straws.proposals.process', $proposal) }}">

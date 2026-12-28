@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\BullStraw;
+use App\Models\Regency;
 use App\Models\StrawProposal;
 use App\Models\StrawStockBalance;
 use App\Models\User;
 use App\Services\StrawInventory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class StrawProposalController extends Controller
@@ -37,8 +37,6 @@ class StrawProposalController extends Controller
         $user = $request->user();
         abort_unless($user->isAdminKabupaten(), 403);
         $data = $request->validate([
-            'letter' => ['required', 'string', 'max:100', Rule::unique('straw_proposals')->where('regency_id', $user->regency_id)],
-            'letter_date' => 'required|date_format:Y-m-d',
             'items' => 'required|array|min:1|max:200',
             'items.*.operator_id' => 'required|integer',
             'items.*.breed' => 'required|string|max:80',
@@ -58,12 +56,37 @@ class StrawProposalController extends Controller
             ];
         }
 
-        StrawProposal::create([
-            'regency_id' => $user->regency_id, 'letter' => $data['letter'], 'letter_date' => $data['letter_date'],
-            'items' => $items, 'status' => 'diajukan', 'history' => [$this->event($user, 'Diajukan')],
-        ]);
+        $proposal = DB::transaction(function () use ($user, $items) {
+            // All districts lock the same row before counting, including the first submission of a month.
+            Regency::query()->orderBy('id')->lockForUpdate()->firstOrFail();
+            $submitted = now('Asia/Makassar')->toImmutable();
+            $start = $submitted->startOfMonth();
+            $timezone = config('app.timezone');
+            $sequence = StrawProposal::where('created_at', '>=', $start->setTimezone($timezone))
+                ->where('created_at', '<', $start->addMonth()->setTimezone($timezone))
+                ->count() + 1;
 
-        return back()->with('success', 'Usulan dikirim untuk diverifikasi provinsi.');
+            // Older manually entered numbers can already use this format.
+            do {
+                $number = sprintf('IB-%s-%03d', $submitted->format('Ymd'), $sequence++);
+            } while (StrawProposal::where('letter', $number)->exists());
+
+            $proposal = new StrawProposal([
+                'regency_id' => $user->regency_id,
+                'letter' => $number,
+                'letter_date' => $submitted->toDateString(),
+                'items' => $items,
+                'status' => 'diajukan',
+                'history' => [$this->event($user, 'Diajukan')],
+            ]);
+            $proposal->created_at = $submitted->setTimezone($timezone);
+            $proposal->save();
+
+            return $proposal;
+        }, 3);
+
+        return redirect()->route('straws.proposals')
+            ->with('success', "Pengajuan {$proposal->letter} dikirim untuk diverifikasi provinsi.");
     }
 
     public function process(Request $request, StrawProposal $proposal, StrawInventory $inventory)
