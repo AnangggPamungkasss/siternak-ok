@@ -44,17 +44,32 @@ class StrawInventoryTest extends TestCase
 
         $provinceBalance = StrawStockBalance::query()->where('owner_key', 'province')->sole();
         $this->actingAs($provinceAdmin)->get(route('straws.distribution'))->assertOk()
-            ->assertSee('Salurkan stok provinsi ke kabupaten/kota');
-        $this->post(route('straws.distribution.regency'), [
-            'regency_id' => $north->id,
-            'stock_item' => 'balance:'.$provinceBalance->id,
-            'quantity' => 200,
-        ])->assertRedirect()->assertSessionHasNoErrors();
-        $this->post(route('straws.distribution.regency'), [
-            'regency_id' => $city->id,
-            'stock_item' => 'balance:'.$provinceBalance->id,
-            'quantity' => 800,
-        ])->assertRedirect()->assertSessionHasNoErrors();
+            ->assertSee('Usulan distribusi straw');
+        $this->post('/straws/distribusi/kabupaten')->assertNotFound();
+        $kabid = User::factory()->create()->assignRole('kabid');
+        $head = User::factory()->create()->assignRole('kepala_dinas');
+        $cityAdmin = User::factory()->create(['regency_id' => $city->id])->assignRole('admin_kabupaten_kota');
+        $cityOperator = User::factory()->create(['regency_id' => $city->id])->assignRole('inseminator');
+
+        foreach ([[$northAdmin, $reza, 200], [$cityAdmin, $cityOperator, 800]] as [$applicant, $recipient, $allocation]) {
+            $this->actingAs($applicant)->get(route('straws.proposals'))->assertOk()->assertSee('Ajukan permintaan');
+            $this->post(route('straws.proposals.store'), [
+                'letter' => 'IB/01', 'letter_date' => '2026-12-28',
+                'items' => [['operator_id' => $recipient->id, 'breed' => 'Bali', 'quantity' => $allocation + 20]],
+            ])->assertRedirect()->assertSessionHasNoErrors();
+            $proposal = \App\Models\StrawProposal::where('regency_id', $applicant->regency_id)->sole();
+            $url = route('straws.proposals.process', $proposal);
+            $this->actingAs($head)->post($url, ['action' => 'approve'])->assertStatus(409);
+            $this->actingAs($provinceAdmin)->post($url, ['action' => 'verify', 'allocated' => [$allocation + 21]])->assertSessionHasErrors('allocated');
+            $before = $provinceBalance->fresh()->quantity;
+            $this->post($url, ['action' => 'verify', 'allocated' => [$allocation]])->assertRedirect()->assertSessionHasNoErrors();
+            $this->actingAs($kabid)->get(route('straws.proposals'))->assertOk()->assertSee('Paraf Kabid');
+            $this->post($url, ['action' => 'initial'])->assertRedirect()->assertSessionHasNoErrors();
+            $this->assertSame($before, $provinceBalance->fresh()->quantity);
+            $this->actingAs($head)->post($url, ['action' => 'approve'])->assertRedirect()->assertSessionHasNoErrors();
+            $this->post($url, ['action' => 'approve'])->assertStatus(409);
+            $this->assertEquals($allocation + 20, $proposal->fresh()->items[0]['quantity']);
+        }
 
         $northBalance = StrawStockBalance::query()->where('owner_key', 'regency:'.$north->id)->sole();
         $cityBalance = StrawStockBalance::query()->where('owner_key', 'regency:'.$city->id)->sole();
@@ -139,6 +154,47 @@ class StrawInventoryTest extends TestCase
         } catch (ValidationException) {
             $this->assertDatabaseMissing('straw_stock_balances', ['owner_key' => 'user:'.$emptyOperator->id]);
         }
+    }
+
+    public function test_partial_allocation_must_be_reverified_if_stock_changes_before_approval(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $region = Regency::create(['code' => 'TEST', 'name' => 'Kabupaten uji']);
+        $local = User::factory()->create(['regency_id' => $region->id])->assignRole('admin_kabupaten_kota');
+        $operator = User::factory()->create(['regency_id' => $region->id])->assignRole('inseminator');
+        $province = User::factory()->create()->assignRole('admin_provinsi');
+        $kabid = User::factory()->create()->assignRole('kabid');
+        $head = User::factory()->create()->assignRole('kepala_dinas');
+        app(StrawInventory::class)->importMovement([
+            'movement_type' => 'opening', 'source_reference' => 'test:30', 'from' => null,
+            'to' => StrawInventory::provinceOwner(), 'breed' => 'Bali', 'quantity' => 30,
+        ]);
+        $this->actingAs($local)->post(route('straws.proposals.store'), [
+            'letter' => 'IB/50', 'letter_date' => '2026-12-28',
+            'items' => [['operator_id' => $operator->id, 'breed' => 'Bali', 'quantity' => 50]],
+        ])->assertSessionHasNoErrors();
+        $proposal = \App\Models\StrawProposal::sole();
+        $url = route('straws.proposals.process', $proposal);
+        $this->actingAs($province)->post($url, ['action' => 'verify', 'allocated' => [50]])->assertSessionHasErrors('allocated');
+        $this->post($url, ['action' => 'verify', 'allocated' => [30]])->assertSessionHasNoErrors();
+        $this->post($url, ['action' => 'initial'])->assertForbidden();
+        $this->actingAs($kabid)->post($url, ['action' => 'initial'])->assertSessionHasNoErrors();
+        $balance = StrawStockBalance::where('owner_key', 'province')->sole();
+        $balance->update(['quantity' => 29]);
+        $this->actingAs($head)->post($url, ['action' => 'approve'])->assertSessionHasErrors('stock');
+        $this->assertDatabaseMissing('straw_stock_movements', ['movement_type' => 'transfer']);
+        $this->post($url, ['action' => 'return', 'note' => 'Periksa saldo terbaru'])->assertSessionHasNoErrors();
+        $this->assertSame('diajukan', $proposal->fresh()->status);
+        $this->assertEquals(50, $proposal->fresh()->items[0]['quantity']);
+    }
+
+    public function test_official_signs_in_through_the_provincial_portal_and_reaches_proposals(): void
+    {
+        $official = User::factory()->create(['password' => bcrypt('contoh-pengujian-123')])->assignRole('kabid');
+        $this->post('/login', ['login_role' => 'admin_provinsi', 'email' => $official->email, 'password' => 'contoh-pengujian-123'])
+            ->assertRedirect(route('dashboard'));
+        $this->get(route('dashboard'))->assertRedirect(route('straws.proposals'));
+        $this->get(route('straws.proposals'))->assertOk()->assertSee('Usulan distribusi straw');
     }
 
     public function test_unmapped_historical_usage_is_recorded_without_changing_stock_balances(): void

@@ -147,7 +147,7 @@ class AuthController extends Controller
     private function loginPortal(User $user): ?string
     {
         return match (true) {
-            $user->isAdminProvinsi() => 'admin_provinsi',
+            $user->isAdminProvinsi(), $user->hasAnyRole(['kabid', 'kepala_dinas']) => 'admin_provinsi',
             $user->isAdminKabupaten() => 'admin_kabupaten',
             $user->isOperator() => 'inseminator',
             default => null,

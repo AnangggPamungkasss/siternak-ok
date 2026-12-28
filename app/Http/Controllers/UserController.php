@@ -32,7 +32,7 @@ class UserController extends Controller
 
         $search = trim($request->validate([
             'search' => 'nullable|string|max:150',
-            'role' => 'nullable|in:admin_provinsi,admin_kabupaten_kota,inseminator,guest',
+            'role' => 'nullable|in:admin_provinsi,admin_kabupaten_kota,inseminator,guest,kabid,kepala_dinas',
         ])['search'] ?? '');
         if ($search !== '') {
             $query->where(fn ($q) => $q->where('name', 'like', "%{$search}%")
@@ -50,6 +50,8 @@ class UserController extends Controller
             ['value' => 'admin_provinsi', 'label' => 'Admin Provinsi'],
             ['value' => 'admin_kabupaten_kota', 'label' => 'Admin Kabupaten/Kota'],
             ['value' => 'inseminator', 'label' => 'Inseminator'],
+            ['value' => 'kabid', 'label' => 'Kepala Bidang'],
+            ['value' => 'kepala_dinas', 'label' => 'Kepala Dinas'],
             ['value' => 'guest', 'label' => 'Tamu'],
         ];
 
@@ -66,7 +68,7 @@ class UserController extends Controller
             'name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email',
             'roles' => 'required|array|min:1',
-            'roles.*' => 'required|string|distinct|in:admin_provinsi,admin_kabupaten_kota,inseminator,guest',
+            'roles.*' => 'required|string|distinct|in:admin_provinsi,admin_kabupaten_kota,inseminator,guest,kabid,kepala_dinas',
             'regency_id' => 'nullable|exists:regencies,id',
             'password' => 'required|string|min:8|max:72',
             'phone' => 'nullable|string|max:30',
@@ -105,7 +107,7 @@ class UserController extends Controller
             'name' => 'required|string|max:100',
             'email' => 'required|email|unique:users,email,'.$id,
             'roles' => 'required|array|min:1',
-            'roles.*' => 'required|string|distinct|in:admin_provinsi,admin_kabupaten_kota,inseminator,guest',
+            'roles.*' => 'required|string|distinct|in:admin_provinsi,admin_kabupaten_kota,inseminator,guest,kabid,kepala_dinas',
             'regency_id' => 'nullable|exists:regencies,id',
             'password' => 'nullable|string|min:8|max:72',
             'phone' => 'nullable|string|max:30',
@@ -184,12 +186,16 @@ class UserController extends Controller
             ]);
         }
 
+        if (array_intersect($roles, ['kabid', 'kepala_dinas']) && count($roles) > 1) {
+            throw ValidationException::withMessages(['roles' => 'Gunakan satu peran khusus untuk pejabat persetujuan.']);
+        }
+
         return $roles;
     }
 
     private function resolveRegencyId(array $roles, int|string|null $requestedRegencyId, ?User $currentUser): ?int
     {
-        if (in_array('admin_provinsi', $roles, true)) {
+        if (array_intersect($roles, ['admin_provinsi', 'kabid', 'kepala_dinas'])) {
             return null;
         }
 

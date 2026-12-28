@@ -98,23 +98,28 @@ class StrawInventory
             ->sortBy(['breed', 'batch_label'])->values();
     }
 
+    public function provinceOptions(): Collection
+    {
+        $knownBatches = BullStraw::query()->where('is_active', true)->where('stock', '>', 0)
+            ->orderBy('breed')->orderBy('kode_bull')->get()
+            ->map(fn (BullStraw $straw) => (object) [
+                'id' => null,
+                'bull_straw_id' => $straw->id,
+                'breed' => $straw->breed,
+                'quantity' => $straw->stock,
+                'batch_label' => $straw->display_label,
+                'item_key' => 'bull:'.$straw->id,
+            ]);
+        $unidentified = $this->balanceQuery('province')->where('quantity', '>', 0)->get()
+            ->map(fn (StrawStockBalance $balance) => $this->presentBalance($balance));
+
+        return $knownBatches->concat($unidentified)->sortBy(['breed', 'batch_label'])->values();
+    }
+
     public function transferOptionsFor(User $user): Collection
     {
         if ($user->isAdminProvinsi()) {
-            $knownBatches = BullStraw::query()->where('is_active', true)->where('stock', '>', 0)
-                ->orderBy('breed')->orderBy('kode_bull')->get()
-                ->map(fn (BullStraw $straw) => (object) [
-                    'id' => null,
-                    'bull_straw_id' => $straw->id,
-                    'breed' => $straw->breed,
-                    'quantity' => $straw->stock,
-                    'batch_label' => $straw->display_label,
-                    'item_key' => 'bull:'.$straw->id,
-                ]);
-            $unidentified = $this->balanceQuery('province')->where('quantity', '>', 0)->get()
-                ->map(fn (StrawStockBalance $balance) => $this->presentBalance($balance));
-
-            return $knownBatches->concat($unidentified)->sortBy(['breed', 'batch_label'])->values();
+            return $this->provinceOptions();
         }
         if ($user->isAdminKabupaten()) {
             return $this->balanceQuery('regency:'.$user->regency_id)->where('quantity', '>', 0)->get()

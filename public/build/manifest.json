@@ -14,8 +14,8 @@
     "file": "assets/AttendanceTable-CsTh3TSA.css",
     "src": "_AttendanceTable-CsTh3TSA.css"
   },
-  "_Navigation-CwEvR6nF.js": {
-    "file": "assets/Navigation-CwEvR6nF.js",
+  "_Navigation-B1PaBSqL.js": {
+    "file": "assets/Navigation-B1PaBSqL.js",
     "name": "Navigation",
     "imports": [
       "_runtime-dom.esm-bundler-DWgINDqO.js"
@@ -155,14 +155,14 @@
     ]
   },
   "resources/js/dashboard.js": {
-    "file": "assets/dashboard-CMwuzx4L.js",
+    "file": "assets/dashboard-kGB2t0fp.js",
     "name": "dashboard",
     "src": "resources/js/dashboard.js",
     "isEntry": true,
     "imports": [
       "_runtime-dom.esm-bundler-DWgINDqO.js",
       "_index-DFWL9OpR.js",
-      "_Navigation-CwEvR6nF.js"
+      "_Navigation-B1PaBSqL.js"
     ],
     "css": [
       "assets/dashboard-C0agQKf_.css"
@@ -181,13 +181,13 @@
     ]
   },
   "resources/js/modules.js": {
-    "file": "assets/modules-QaTBwxn8.js",
+    "file": "assets/modules-DvxbPyr2.js",
     "name": "modules",
     "src": "resources/js/modules.js",
     "isEntry": true,
     "imports": [
       "_runtime-dom.esm-bundler-DWgINDqO.js",
-      "_Navigation-CwEvR6nF.js",
+      "_Navigation-B1PaBSqL.js",
       "_all.min-CkMZ9748.js",
       "__plugin-vue_export-helper-DlAUqK2U.js"
     ],

@@ -38,7 +38,12 @@ final class WorkspaceNavigation
             if (! $user) {
                 unset($links['Akun saya']);
             }
-            $links['Masuk akun'] = 'login';
+            if (! $user || ! $user->hasAnyRole(['kabid', 'kepala_dinas'])) {
+                $links['Masuk akun'] = 'login';
+            }
+        }
+        if ($user?->hasAnyRole(['admin_provinsi', 'admin_kabupaten_kota', 'kabid', 'kepala_dinas'])) {
+            $links['Usulan distribusi'] = 'straws.proposals';
         }
         $links = array_map(fn ($route) => route($route), $links);
         if ($staff) {

@@ -11,6 +11,7 @@ use App\Http\Controllers\FarmerController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\CalfController;
 use App\Http\Controllers\BullStrawController;
+use App\Http\Controllers\StrawProposalController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\LandingPageSettingController;
 use App\Http\Controllers\AccountController;
@@ -122,6 +123,12 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|inseminator
     Route::post('/calves/{id}/promote', [CalfController::class, 'promoteToCow'])->name('calves.promote');
 });
 
+Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|kabid|kepala_dinas'])->group(function () {
+    Route::get('/straws/distribusi/usulan', [StrawProposalController::class, 'index'])->name('straws.proposals');
+    Route::post('/straws/distribusi/usulan', [StrawProposalController::class, 'store'])->name('straws.proposals.store');
+    Route::post('/straws/distribusi/usulan/{proposal}', [StrawProposalController::class, 'process'])->whereNumber('proposal')->name('straws.proposals.process');
+});
+
 // Administrasi Only Routes (Admin Provinsi & Admin Kabupaten/Kota)
 Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota'])->group(function () {
     Route::get('/pengaturan/landing-page', [LandingPageSettingController::class, 'edit'])->name('settings.landing.edit');
@@ -143,8 +150,7 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota'])->group(f
 
 // Pengelolaan master straw dan wilayah hanya untuk Admin Provinsi.
 Route::middleware(['auth', 'role:admin_provinsi', 'permission:manage-straws'])->group(function () {
-    Route::post('/straws/distribusi/kabupaten', [BullStrawController::class, 'transferToRegency'])
-        ->name('straws.distribution.regency');
+
     Route::get('/straws/audit/{audit}/photo', [BullStrawController::class, 'photo'])->name('straws.photo');
     Route::get('/straws/audit', [BullStrawController::class, 'audits'])->name('straws.audits');
     Route::post('/straws', [BullStrawController::class, 'store'])->name('straws.store');

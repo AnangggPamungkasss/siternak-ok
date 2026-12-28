@@ -28,15 +28,18 @@
             'photo' => $movement->damage_photo ? route('straws.damage-photo', $movement) : null,
         ]),
     ];
-    if ($canTransferToRegency || $canTransferToInseminator) {
+    if ($canTransferToInseminator) {
         $data['transfer'] = [
-            'url' => route($canTransferToRegency ? 'straws.distribution.regency' : 'straws.distribution.inseminator'),
-            'title' => $canTransferToRegency ? 'Salurkan stok provinsi ke kabupaten/kota' : 'Salurkan stok kabupaten/kota ke inseminator',
-            'field' => $canTransferToRegency ? 'regency_id' : 'operator_id',
-            'destinations' => ($canTransferToRegency ? $regencies : $operators)->map->only(['id', 'name']),
+            'url' => route('straws.distribution.inseminator'),
+            'title' => 'Salurkan stok kabupaten/kota ke inseminator',
+            'field' => 'operator_id',
+            'destinations' => $operators->map->only(['id', 'name']),
             'options' => $transferOptions->values(),
         ];
     }
 @endphp
+@if($operator->isAdminProvinsi() || $operator->isAdminKabupaten())
+    <a class="btn btn-primary" href="{{ route('straws.proposals') }}">Usulan distribusi straw</a>
+@endif
 @include('straws.panel', ['pager' => $movements])
 @endsection

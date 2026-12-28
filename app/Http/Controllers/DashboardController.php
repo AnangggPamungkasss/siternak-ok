@@ -18,6 +18,10 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
+        if ($user?->hasAnyRole(['kabid', 'kepala_dinas'])) {
+            return redirect()->route('straws.proposals');
+        }
+
         $isPureOperator = $user && $user->isOperator() && !$user->isAdmin();
         $isAdminKabupaten = $user && $user->isAdminKabupaten();
 

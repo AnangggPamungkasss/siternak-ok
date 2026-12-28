@@ -98,7 +98,7 @@
                             <i class="fa-solid fa-building-shield" aria-hidden="true"></i>
                             <span>Role 1</span>
                         </span>
-                        <span class="auth-role-tab-title">Admin Provinsi</span>
+                        <span class="auth-role-tab-title">Admin Provinsi / Pejabat</span>
                         <span class="auth-role-tab-sub">Prov. Gorontalo</span>
                     </button>
 

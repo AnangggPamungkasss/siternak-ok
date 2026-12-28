@@ -214,46 +214,21 @@ class BullStrawController extends Controller
                 "{$balance->location_label} {$balance->breed} {$balance->batch_label}"
             ), $term))->values();
         }
-        $transferOptions = $inventory->transferOptionsFor($user);
+        $transferOptions = $user->isAdminKabupaten() ? $inventory->transferOptionsFor($user) : collect();
         $movements = $inventory->movementsFor($user)->with('performer')->paginate(30)->withQueryString();
-        $regencies = $user->isAdminProvinsi() ? Regency::query()->orderBy('name')->get() : collect();
         $operators = $user->isAdminKabupaten()
             ? User::role('inseminator')->where('is_active', true)->where('regency_id', $user->regency_id)->orderBy('name')->get()
             : collect();
-        $canTransferToRegency = $user->isAdminProvinsi();
         $canTransferToInseminator = $user->isAdminKabupaten();
 
         return view('straws.distribution', compact(
             'balances',
             'transferOptions',
             'movements',
-            'regencies',
             'operators',
             'search',
-            'canTransferToRegency',
             'canTransferToInseminator',
         ));
-    }
-
-    public function transferToRegency(Request $request, StrawInventory $inventory)
-    {
-        abort_unless($request->user()?->isAdminProvinsi(), 403);
-        $data = $request->validate([
-            'regency_id' => ['required', 'integer', 'exists:regencies,id'],
-            'stock_item' => ['required', 'string', 'max:120'],
-            'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
-            'notes' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $inventory->transferFromProvince(
-            (int) $data['regency_id'],
-            $data['stock_item'],
-            (int) $data['quantity'],
-            $request->user(),
-            $data['notes'] ?? null
-        );
-
-        return back()->with('success', 'Penyaluran stok ke kabupaten/kota berhasil dicatat.');
     }
 
     public function transferToInseminator(Request $request, StrawInventory $inventory)

@@ -115,6 +115,12 @@ class User extends Authenticatable
         if ($this->isOperator()) {
             return 'Inseminator';
         }
+        if ($this->hasRole('kabid')) {
+            return 'Kepala Bidang';
+        }
+        if ($this->hasRole('kepala_dinas')) {
+            return 'Kepala Dinas';
+        }
         return 'Tamu';
     }
 

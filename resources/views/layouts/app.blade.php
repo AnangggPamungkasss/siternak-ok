@@ -67,7 +67,7 @@
     <div id="st-navigation" x-ignore data-navigation="{{ json_encode(\App\Support\WorkspaceNavigation::forUser(auth()->user())) }}"></div>
     <div class="module-area">
             <main id="main-content" class="app-content stack">
-                @if(!auth()->check() || auth()->user()->isGuest())
+                @if(!auth()->check() || (auth()->user()->isGuest() && !auth()->user()->hasAnyRole(['kabid', 'kepala_dinas'])))
                     <div class="alert alert-info">
                         <div class="alert-body">
                             <i class="fa-solid fa-eye" style="margin-top: 2px;" aria-hidden="true"></i>
