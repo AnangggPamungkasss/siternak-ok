@@ -14,8 +14,8 @@ use App\Models\StrawStockBalance;
 use App\Models\StrawStockMovement;
 use App\Models\User;
 use App\Models\Village;
-use App\Services\StrawInventory;
 use App\Services\NonIbInventory;
+use App\Services\StrawInventory;
 use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RolePermissionSeeder;
@@ -280,6 +280,60 @@ class StrawInventoryTest extends TestCase
         ]);
         $this->actingAs($operator)->get(route('straws.non-ib.index'))->assertOk()
             ->assertSee('Catat pemakaian berkala')->assertSee('N2');
+    }
+
+    public function test_proposal_matrix_saves_multiple_breeds_and_supplies_for_each_operator(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $region = Regency::create(['code' => 'UJI-MATRIX', 'name' => 'Kabupaten Matriks']);
+        $local = User::factory()->create(['regency_id' => $region->id])->assignRole('admin_kabupaten_kota');
+        $operator = User::factory()->create(['regency_id' => $region->id])->assignRole('inseminator');
+        $inventory = app(StrawInventory::class);
+
+        foreach (['Bali', 'Simental'] as $breed) {
+            $inventory->importMovement([
+                'movement_type' => 'opening',
+                'source_reference' => 'test:proposal-matrix:'.$breed,
+                'from' => null,
+                'to' => StrawInventory::provinceOwner(),
+                'breed' => $breed,
+                'quantity' => 100,
+            ]);
+        }
+
+        $breeds = BullStraw::distinct()->pluck('breed')
+            ->merge(StrawStockBalance::where('owner_key', 'province')->distinct()->pluck('breed'))
+            ->map(fn ($breed) => StrawInventory::canonicalBreed($breed))->unique()->sort()->values();
+        $plastic = NonIbItem::query()->where('name', 'Plastik sheet')->sole();
+        $glove = NonIbItem::query()->where('name', 'Glove')->sole();
+
+        $this->actingAs($local)->get(route('straws.proposals'))->assertOk()
+            ->assertSee('Nama inseminator')->assertSee('Plastik sheet')->assertSee('Glove');
+        $this->post(route('straws.proposals.store'), [
+            'operator_rows' => [[
+                'operator_id' => $operator->id,
+                'breeds' => [
+                    $breeds->search('Bali') => 25,
+                    $breeds->search('Simental') => 10,
+                ],
+                'supplies' => [
+                    $plastic->id => 2,
+                    $glove->id => 1,
+                ],
+            ]],
+        ])->assertRedirect(route('straws.proposals'))->assertSessionHasNoErrors();
+
+        $proposal = StrawProposal::query()->where('regency_id', $region->id)->sole();
+        $this->assertEqualsCanonicalizing([
+            ['ib', 'Bali', 25.0],
+            ['ib', 'Simental', 10.0],
+            ['non_ib', 'Plastik sheet', 2.0],
+            ['non_ib', 'Glove', 1.0],
+        ], collect($proposal->items)->map(fn ($item) => [
+            $item['type'],
+            $item['type'] === 'ib' ? $item['breed'] : $item['item'],
+            (float) $item['quantity'],
+        ])->all());
     }
 
     public function test_proposal_numbers_follow_the_wita_month_across_districts(): void

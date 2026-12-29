@@ -8,8 +8,8 @@ use App\Models\Regency;
 use App\Models\StrawProposal;
 use App\Models\StrawStockBalance;
 use App\Models\User;
-use App\Services\StrawInventory;
 use App\Services\NonIbInventory;
+use App\Services\StrawInventory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -32,8 +32,7 @@ class StrawProposalController extends Controller
             ->latest('id')->paginate(15);
         $operators = $local ? User::role('inseminator')->where('regency_id', $user->regency_id)
             ->where('is_active', true)->orderBy('name')->get() : collect();
-        $breeds = BullStraw::distinct()->pluck('breed')->merge(StrawStockBalance::where('owner_key', 'province')->distinct()->pluck('breed'))
-            ->map(fn ($breed) => StrawInventory::canonicalBreed($breed))->unique()->sort()->values();
+        $breeds = $this->proposalBreeds();
         $stock = $user->isAdminProvinsi() ? $inventory->provinceOptions()->groupBy(fn ($row) => StrawInventory::canonicalBreed($row->breed))
             ->map(fn ($items) => $items->sum('quantity')) : collect();
         $supplyItems = NonIbItem::query()->where('is_active', true)->orderBy('name')->get();
@@ -48,15 +47,17 @@ class StrawProposalController extends Controller
     {
         $user = $request->user();
         abort_unless($user->isAdminKabupaten(), 403);
-        $data = $request->validate([
-            'items' => 'required|array|min:1|max:200',
-            'items.*.type' => 'nullable|in:ib,non_ib',
-            'items.*.operator_id' => 'required|integer',
-            'items.*.breed' => 'nullable|string|max:80',
-            'items.*.supply_id' => 'nullable|integer',
-            'items.*.quantity' => 'required|numeric|min:0.001|max:1000000',
-        ]);
-        foreach ($data['items'] as $index => $line) {
+        $lines = $request->has('operator_rows')
+            ? $this->matrixItems($request, $user)
+            : $request->validate([
+                'items' => 'required|array|min:1|max:200',
+                'items.*.type' => 'nullable|in:ib,non_ib',
+                'items.*.operator_id' => 'required|integer',
+                'items.*.breed' => 'nullable|string|max:80',
+                'items.*.supply_id' => 'nullable|integer',
+                'items.*.quantity' => 'required|numeric|min:0.001|max:1000000',
+            ])['items'];
+        foreach ($lines as $index => $line) {
             if (($line['type'] ?? 'ib') === 'ib' && (float) $line['quantity'] !== floor((float) $line['quantity'])) {
                 throw ValidationException::withMessages(["items.{$index}.quantity" => 'Permintaan straw harus berupa jumlah dosis bulat.']);
             }
@@ -68,13 +69,13 @@ class StrawProposalController extends Controller
             }
         }
         $operators = User::role('inseminator')->where('is_active', true)->where('regency_id', $user->regency_id)
-            ->whereIn('id', array_column($data['items'], 'operator_id'))->pluck('name', 'id');
+            ->whereIn('id', array_column($lines, 'operator_id'))->pluck('name', 'id');
         $requestedSupplies = NonIbItem::query()->where('is_active', true)
-            ->whereIn('id', collect($data['items'])->where('type', 'non_ib')->pluck('supply_id')->filter())
+            ->whereIn('id', collect($lines)->where('type', 'non_ib')->pluck('supply_id')->filter())
             ->get()->keyBy('id');
 
         $items = [];
-        foreach ($data['items'] as $index => $line) {
+        foreach ($lines as $index => $line) {
             if (! isset($operators[$line['operator_id']])) {
                 throw ValidationException::withMessages(['items' => 'Pilih inseminator aktif dari kabupaten/kota Anda.']);
             }
@@ -205,6 +206,7 @@ class StrawProposalController extends Controller
                                 'Usulan #'.$proposal->id.' · '.$proposal->letter.' · '.$item['operator']
                             );
                         }
+
                         continue;
                     }
                     $remaining = $item['allocated'];
@@ -234,5 +236,90 @@ class StrawProposalController extends Controller
     private function event(User $actor, string $label, ?string $note = null): array
     {
         return ['actor_id' => $actor->id, 'actor' => $actor->name, 'label' => $label, 'note' => $note, 'time' => now()->toIso8601String()];
+    }
+
+    private function proposalBreeds()
+    {
+        return BullStraw::distinct()->pluck('breed')
+            ->merge(StrawStockBalance::where('owner_key', 'province')->distinct()->pluck('breed'))
+            ->map(fn ($breed) => StrawInventory::canonicalBreed($breed))->unique()->sort()->values();
+    }
+
+    private function matrixItems(Request $request, User $user): array
+    {
+        $breeds = $this->proposalBreeds();
+        $supplies = NonIbItem::query()->where('is_active', true)->orderBy('name')->get()->keyBy('id');
+        $rows = $request->validate([
+            'operator_rows' => ['required', 'array', 'min:1', 'max:100'],
+            'operator_rows.*.operator_id' => ['required', 'integer', 'distinct'],
+            'operator_rows.*.breeds' => ['nullable', 'array'],
+            'operator_rows.*.breeds.*' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'operator_rows.*.supplies' => ['nullable', 'array'],
+            'operator_rows.*.supplies.*' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+        ])['operator_rows'];
+        $operatorNames = User::role('inseminator')->where('is_active', true)
+            ->where('regency_id', $user->regency_id)
+            ->whereIn('id', collect($rows)->pluck('operator_id')->unique())
+            ->pluck('name', 'id');
+        $items = [];
+
+        foreach ($rows as $rowIndex => $row) {
+            $operatorId = (int) $row['operator_id'];
+            if (! isset($operatorNames[$operatorId])) {
+                throw ValidationException::withMessages([
+                    "operator_rows.{$rowIndex}.operator_id" => 'Pilih inseminator aktif dari kabupaten/kota Anda.',
+                ]);
+            }
+
+            foreach ($row['breeds'] ?? [] as $column => $quantity) {
+                $breedIndex = filter_var((string) $column, FILTER_VALIDATE_INT);
+                if ($breedIndex === false || ! $breeds->has($breedIndex)) {
+                    throw ValidationException::withMessages([
+                        "operator_rows.{$rowIndex}.breeds" => 'Rumpun straw yang dipilih tidak valid.',
+                    ]);
+                }
+                if ($quantity === null || (float) $quantity === 0.0) {
+                    continue;
+                }
+                if ((float) $quantity !== floor((float) $quantity)) {
+                    throw ValidationException::withMessages([
+                        "operator_rows.{$rowIndex}.breeds.{$column}" => 'Permintaan straw harus berupa jumlah dosis bulat.',
+                    ]);
+                }
+                $items[] = [
+                    'type' => 'ib',
+                    'operator_id' => $operatorId,
+                    'breed' => $breeds->get($breedIndex),
+                    'quantity' => $quantity,
+                ];
+            }
+
+            foreach ($row['supplies'] ?? [] as $supplyKey => $quantity) {
+                $supplyId = filter_var((string) $supplyKey, FILTER_VALIDATE_INT);
+                if ($supplyId === false || ! $supplies->has($supplyId)) {
+                    throw ValidationException::withMessages([
+                        "operator_rows.{$rowIndex}.supplies" => 'Barang non-IB yang dipilih tidak valid.',
+                    ]);
+                }
+                if ($quantity === null || (float) $quantity === 0.0) {
+                    continue;
+                }
+                $items[] = [
+                    'type' => 'non_ib',
+                    'operator_id' => $operatorId,
+                    'supply_id' => $supplyId,
+                    'quantity' => $quantity,
+                ];
+            }
+        }
+
+        if ($items === []) {
+            throw ValidationException::withMessages(['operator_rows' => 'Isi minimal satu jumlah barang untuk diajukan.']);
+        }
+        if (count($items) > 200) {
+            throw ValidationException::withMessages(['operator_rows' => 'Maksimal 200 jenis barang per usulan.']);
+        }
+
+        return $items;
     }
 }
