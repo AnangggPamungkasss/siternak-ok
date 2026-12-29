@@ -24,12 +24,33 @@ class StrawProposalController extends Controller
         $dateFilters = $request->validate([
             'start_date' => ['nullable', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'regency_id' => ['nullable', 'integer', 'exists:regencies,id'],
         ]);
+        $selectedRegencyId = $user->isAdminProvinsi() && $request->filled('regency_id')
+            ? (int) $dateFilters['regency_id']
+            : null;
+        $regencyCards = collect();
+        if ($user->isAdminProvinsi()) {
+            $proposalCounts = StrawProposal::query()
+                ->when($request->filled('start_date'), fn ($q) => $q->whereDate('letter_date', '>=', $request->input('start_date')))
+                ->when($request->filled('end_date'), fn ($q) => $q->whereDate('letter_date', '<=', $request->input('end_date')))
+                ->select('regency_id')
+                ->selectRaw('COUNT(*) as proposal_count')
+                ->groupBy('regency_id')
+                ->pluck('proposal_count', 'regency_id');
+            $regencyCards = Regency::query()->whereIn('id', $proposalCounts->keys())->orderBy('name')->get()
+                ->map(fn ($regency) => [
+                    'id' => $regency->id,
+                    'name' => $regency->name,
+                    'proposal_count' => (int) $proposalCounts->get($regency->id),
+                ]);
+        }
         $proposals = StrawProposal::with('regency')
             ->when($local, fn ($q) => $q->where('regency_id', $user->regency_id))
+            ->when($selectedRegencyId !== null, fn ($q) => $q->where('regency_id', $selectedRegencyId))
             ->when($request->filled('start_date'), fn ($q) => $q->whereDate('letter_date', '>=', $request->input('start_date')))
             ->when($request->filled('end_date'), fn ($q) => $q->whereDate('letter_date', '<=', $request->input('end_date')))
-            ->latest('id')->paginate(15);
+            ->latest('id')->paginate(15)->withQueryString();
         $operators = $local ? User::role('inseminator')->where('regency_id', $user->regency_id)
             ->where('is_active', true)->orderBy('name')->get() : collect();
         $breeds = $this->proposalBreeds();
@@ -40,7 +61,18 @@ class StrawProposalController extends Controller
             ? app(NonIbInventory::class)->provinceBalances()->keyBy('non_ib_item_id')->map(fn ($balance) => (float) $balance->quantity)
             : collect();
 
-        return view('straws.proposals', compact('user', 'proposals', 'operators', 'breeds', 'stock', 'supplyItems', 'supplyStock', 'dateFilters'));
+        return view('straws.proposals', compact(
+            'user',
+            'proposals',
+            'operators',
+            'breeds',
+            'stock',
+            'supplyItems',
+            'supplyStock',
+            'dateFilters',
+            'selectedRegencyId',
+            'regencyCards'
+        ));
     }
 
     public function store(Request $request)

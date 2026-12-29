@@ -308,7 +308,8 @@ class StrawInventoryTest extends TestCase
         $glove = NonIbItem::query()->where('name', 'Glove')->sole();
 
         $this->actingAs($local)->get(route('straws.proposals'))->assertOk()
-            ->assertSee('Nama inseminator')->assertSee('Plastik sheet')->assertSee('Glove');
+            ->assertSee('Tipe sapi / rumpun straw')->assertSee('Pilih tipe sapi')
+            ->assertSee('Plastik sheet')->assertSee('Glove')->assertSee('Tambah barang');
         $this->post(route('straws.proposals.store'), [
             'operator_rows' => [[
                 'operator_id' => $operator->id,
@@ -334,6 +335,32 @@ class StrawInventoryTest extends TestCase
             $item['type'] === 'ib' ? $item['breed'] : $item['item'],
             (float) $item['quantity'],
         ])->all());
+    }
+
+    public function test_province_proposal_cards_filter_the_list_by_regency(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $north = Regency::create(['code' => 'UJI-CARD-UT', 'name' => 'Kabupaten Utara']);
+        $city = Regency::create(['code' => 'UJI-CARD-KG', 'name' => 'Kota Gorontalo']);
+        $province = User::factory()->create()->assignRole('admin_provinsi');
+
+        foreach ([[$north, 'REQ-UTARA'], [$city, 'REQ-KOTA']] as [$region, $reference]) {
+            StrawProposal::create([
+                'regency_id' => $region->id,
+                'letter' => $reference,
+                'letter_date' => today()->toDateString(),
+                'items' => [],
+                'status' => 'diajukan',
+                'history' => [],
+            ]);
+        }
+
+        $this->actingAs($province)->get(route('straws.proposals'))->assertOk()
+            ->assertSee('Pengajuan per kabupaten/kota')
+            ->assertSee('Kabupaten Utara')->assertSee('Kota Gorontalo')
+            ->assertSee('REQ-UTARA')->assertSee('REQ-KOTA');
+        $this->get(route('straws.proposals', ['regency_id' => $north->id]))
+            ->assertOk()->assertSee('REQ-UTARA')->assertDontSee('REQ-KOTA');
     }
 
     public function test_proposal_numbers_follow_the_wita_month_across_districts(): void
