@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\BullStraw;
 use App\Models\Calf;
 use App\Models\Cow;
+use App\Models\NonIbItem;
 use App\Models\PregnancyRecord;
 use App\Models\Regency;
 use App\Models\User;
@@ -112,6 +113,12 @@ class WorkspaceController extends Controller
             'store' => route('pregnancy.store'),
             'straws' => $tab === 'ib' ? BullStraw::forInsemination($user)->map(fn ($s) => ['id' => $s->id, 'label' => $s->display_label.' · Stok '.$s->stock]) : [],
             'breeds' => \App\Services\InseminatorStock::strawBreeds(Cow::BREEDS),
+            'supply_items' => $tab === 'ib'
+                ? NonIbItem::query()->where('is_active', true)->where('usage_mode', 'per_ib')->orderBy('name')
+                    ->get(['id', 'name', 'unit'])->map(fn ($item) => [
+                        'id' => $item->id, 'name' => $item->name, 'unit' => $item->unit,
+                    ])->values()
+                : [],
             'previous' => $items->previousPageUrl(), 'next' => $items->nextPageUrl(),
             'items' => $items->getCollection()->map(function ($row) use ($tab) {
                 $cow = $tab === 'ib' ? $row : $row->cow;

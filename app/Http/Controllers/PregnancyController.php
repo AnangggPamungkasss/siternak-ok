@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\InseminatorStock;
+use App\Services\NonIbInventory;
 use Illuminate\Http\Request;
 use App\Models\Cow;
 use App\Models\PregnancyRecord;
@@ -319,6 +320,8 @@ class PregnancyController extends Controller
             'operator_id' => 'nullable|integer|exists:users,id',
             'officer_name' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
+            'supply_usage' => ['nullable', 'array'],
+            'supply_usage.*' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:1000000'],
         ];
 
         // B2: Rumpun Pejantan*, Kode Bull*, & Kode Batch* wajib diisi saat IB Lanjutan
@@ -404,6 +407,13 @@ class PregnancyController extends Controller
                 DB::table('straw_stock_movements')
                     ->where('id', $stockMovementId)
                     ->update(['pregnancy_record_id' => $record->id]);
+            }
+            $supplyUsage = array_filter(
+                (array) $request->input('supply_usage', []),
+                fn ($quantity) => is_numeric($quantity) && (float) $quantity > 0
+            );
+            if ($supplyUsage !== []) {
+                app(NonIbInventory::class)->consumeForInsemination($operator, $supplyUsage, $user, $record->id);
             }
 
             $cow->update(['current_status' => 'Pasca IB']);

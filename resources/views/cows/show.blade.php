@@ -337,6 +337,8 @@
                     <textarea id="show-ib-notes" name="notes" rows="2" placeholder="Catatan IB lanjutan..." class="form-textarea"></textarea>
                 </div>
 
+                @include('straws._ib-supply-usage')
+
                 <button type="submit" class="btn btn-primary btn-block">
                     <i class="fa-solid fa-plus" aria-hidden="true"></i>
                     <span>Simpan IB ke-{{ $nextIbNum }}</span>

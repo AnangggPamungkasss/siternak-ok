@@ -162,6 +162,21 @@ function search() {
                             <option v-for="s in data.straws" :key="s.id" :value="s.id">{{ s.label }}</option>
                         </select>
                     </label>
+                    <section v-if="data.supply_items?.length" class="supply-usage">
+                        <h3>Pemakaian barang non-IB pada pelayanan ini</h3>
+                        <p>Isi jumlah barang yang dipakai. Stok inseminator akan berkurang sesuai jumlah yang dicatat.</p>
+                        <label v-for="supply in data.supply_items" :key="supply.id">
+                            {{ supply.name }} dipakai ({{ supply.unit }})
+                            <input
+                                type="number"
+                                :name="`supply_usage[${supply.id}]`"
+                                min="0"
+                                max="1000000"
+                                step="0.001"
+                                value="0"
+                            />
+                        </label>
+                    </section>
                     <QBtn type="submit" :disable="saving" color="primary" no-caps unelevated class="submit"
                         >Simpan IB ulang</QBtn
                     >

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Models\Cow;
+use App\Models\NonIbItem;
 use App\Models\BullStraw;
 use App\Models\PregnancyRecord;
 use App\Models\Regency;
@@ -69,6 +70,7 @@ class DashboardController extends Controller
             // Wilayah bebas lintas kabupaten untuk Inseminator
             $regencies = Regency::with('districts.villages')->orderBy('name')->get();
             $straws = BullStraw::forInsemination($user);
+            $ibSupplyItems = NonIbItem::query()->where('is_active', true)->where('usage_mode', 'per_ib')->orderBy('name')->get();
             $breeds = Cow::BREEDS;
 
             // Sapi yang siap di-IB ulang (Gagal / Pasca Melahirkan) milik riwayat inseminator
@@ -93,6 +95,7 @@ class DashboardController extends Controller
                 'myTotalLahir',
                 'regencies',
                 'straws',
+                'ibSupplyItems',
                 'breeds',
                 'myCowsForNextIb',
                 'confirmationReminders',

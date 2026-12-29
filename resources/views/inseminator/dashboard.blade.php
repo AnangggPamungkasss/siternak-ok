@@ -439,6 +439,8 @@
                 </div>
             </div>
 
+            @include('straws._ib-supply-usage')
+
             <button type="submit" class="btn btn-primary btn-lg btn-block">
                 <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
                 <span>Simpan Laporan IB</span>
@@ -624,6 +626,8 @@
                         </div>
                     </div>
                 </div>
+
+                @include('straws._ib-supply-usage')
 
                 <div class="modal-footer">
                     <button type="button" @click="nextIbModalOpen = false" class="btn btn-secondary">Batal</button>

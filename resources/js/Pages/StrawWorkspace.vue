@@ -3,7 +3,7 @@ import { computed, onMounted, ref, nextTick } from 'vue'
 
 const { data } = defineProps({ data: { type: Object, required: true } })
 const csrf = document.querySelector('meta[name="csrf-token"]').content
-const tabs = { master: 'Master', distribution: 'Distribusi', audit: 'Audit' }
+const tabs = { master: 'Barang IB', distribution: 'Distribusi', non_ib: 'Barang Non-IB', audit: 'Audit' }
 const locations = { province: 'Provinsi', regency: 'Kabupaten/kota', inseminator: 'Inseminator' }
 const actions = {
     create: 'Tambah master straw', edit: 'Edit master straw', damage: 'Catat straw rusak',

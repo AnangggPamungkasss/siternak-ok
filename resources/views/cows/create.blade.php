@@ -192,6 +192,8 @@
                     <textarea id="next-ib-notes" name="notes" rows="2" placeholder="Catatan kondisi sapi saat IB lanjutan..." class="form-textarea"></textarea>
                 </div>
 
+                @include('straws._ib-supply-usage')
+
                 <div class="flex-row" style="justify-content: flex-end;">
                     <a href="{{ route('cows.show', $selectedCow->id) }}" class="btn btn-secondary">Batal</a>
                     <button type="submit" class="btn btn-primary">Simpan IB ke-{{ $selectedCow->getNextIbNumber() }}</button>
@@ -539,6 +541,8 @@
                     <label for="create-notes" class="form-label">Catatan (Opsional)</label>
                     <textarea id="create-notes" name="notes" rows="2" placeholder="Catatan kondisi sapi atau keterangan tambahan..." class="form-textarea">{{ old('notes') }}</textarea>
                 </div>
+
+                @include('straws._ib-supply-usage')
 
                 <div class="flex-row" style="justify-content: flex-end;">
                     <a href="{{ route('dashboard') }}" class="btn btn-secondary">Batal</a>

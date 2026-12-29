@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Services\InseminatorStock;
+use App\Services\NonIbInventory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use App\Models\Cow;
 use App\Models\Farmer;
+use App\Models\NonIbItem;
 use App\Models\Regency;
 use App\Models\District;
 use App\Models\Village;
@@ -133,6 +135,7 @@ class CowController extends Controller
             : User::role('inseminator')->orderBy('name')->get();
 
         $straws = BullStraw::forInsemination($user);
+        $ibSupplyItems = NonIbItem::query()->where('is_active', true)->where('usage_mode', 'per_ib')->orderBy('name')->get();
         $breeds = Cow::BREEDS;
 
         // Opsi IB Lanjutan (IB ke-2, dst.) jika datang dari tombol "Input IB Lanjutan"
@@ -150,6 +153,7 @@ class CowController extends Controller
             'districts',
             'operators',
             'straws',
+            'ibSupplyItems',
             'breeds',
             'selectedCow'
         ));
@@ -202,6 +206,8 @@ class CowController extends Controller
             'operator_id' => ['nullable', 'integer', 'exists:users,id'],
             'officer_name' => ['nullable', 'string', 'max:100'],
             'notes' => ['nullable', 'string'],
+            'supply_usage' => ['nullable', 'array'],
+            'supply_usage.*' => ['nullable', 'numeric', 'decimal:0,3', 'min:0', 'max:1000000'],
         ];
 
         if ($farmerMode === 'custom') {
@@ -339,6 +345,13 @@ class CowController extends Controller
                         DB::table('straw_stock_movements')
                             ->where('id', $stockMovementId)
                             ->update(['pregnancy_record_id' => $record->id]);
+                    }
+                    $supplyUsage = array_filter(
+                        (array) $request->input('supply_usage', []),
+                        fn ($quantity) => is_numeric($quantity) && (float) $quantity > 0
+                    );
+                    if ($supplyUsage !== []) {
+                        app(NonIbInventory::class)->consumeForInsemination($operator, $supplyUsage, $user, $record->id);
                     }
 
                     // Jika input backdate, otomatis sesuaikan tahap berdasarkan tanggal_inseminasi
@@ -487,12 +500,13 @@ class CowController extends Controller
         }
 
         $straws = BullStraw::forInsemination($user);
+        $ibSupplyItems = NonIbItem::query()->where('is_active', true)->where('usage_mode', 'per_ib')->orderBy('name')->get();
         $inseminators = ($user && $user->isAdminKabupaten())
             ? User::role('inseminator')->where('regency_id', $user->regency_id)->orderBy('name')->get()
             : User::role('inseminator')->orderBy('name')->get();
         $breeds = Cow::BREEDS;
 
-        return view('cows.show', compact('cow', 'straws', 'inseminators', 'breeds'));
+        return view('cows.show', compact('cow', 'straws', 'inseminators', 'breeds', 'ibSupplyItems'));
     }
 
     public function edit($id)

@@ -118,7 +118,7 @@
     ]
   },
   "resources/js/Pages/StrawWorkspace.vue": {
-    "file": "assets/StrawWorkspace-Ci95T88-.js",
+    "file": "assets/StrawWorkspace-Cfw8mD_Y.js",
     "name": "StrawWorkspace",
     "src": "resources/js/Pages/StrawWorkspace.vue",
     "isDynamicEntry": true,
@@ -127,7 +127,7 @@
       "__plugin-vue_export-helper-DlAUqK2U.js"
     ],
     "css": [
-      "assets/StrawWorkspace-DLAat2Pc.css"
+      "assets/StrawWorkspace-BURg7U2i.css"
     ]
   },
   "resources/js/app.js": {
@@ -155,7 +155,7 @@
     ]
   },
   "resources/js/dashboard.js": {
-    "file": "assets/dashboard-DY7Y8V0s.js",
+    "file": "assets/dashboard-18YhciAK.js",
     "name": "dashboard",
     "src": "resources/js/dashboard.js",
     "isEntry": true,
@@ -181,7 +181,7 @@
     ]
   },
   "resources/js/modules.js": {
-    "file": "assets/modules-CBa6DGWv.js",
+    "file": "assets/modules-Bh-2Cq-X.js",
     "name": "modules",
     "src": "resources/js/modules.js",
     "isEntry": true,

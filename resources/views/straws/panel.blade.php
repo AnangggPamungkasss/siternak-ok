@@ -1,5 +1,9 @@
 @php
-    $data['links'] = ['master' => route('straws.index'), 'distribution' => route('straws.distribution')];
+    $data['links'] = [
+        'master' => route('straws.index'),
+        'distribution' => route('straws.distribution'),
+        'non_ib' => route('straws.non-ib.index'),
+    ];
     if (auth()->user()->isAdminProvinsi() && auth()->user()->can('manage-straws')) {
         $data['links']['audit'] = route('straws.audits');
     }

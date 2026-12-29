@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\BullStraw;
+use App\Models\NonIbItem;
 use App\Models\Regency;
 use App\Models\StrawProposal;
 use App\Models\StrawStockBalance;
 use App\Models\User;
 use App\Services\StrawInventory;
+use App\Services\NonIbInventory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -19,8 +21,14 @@ class StrawProposalController extends Controller
         $user = $request->user();
         $local = $user->isAdminKabupaten();
         abort_unless($local || $user->isAdminProvinsi() || $user->hasAnyRole(['kabid', 'kepala_dinas']), 403);
+        $dateFilters = $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+        ]);
         $proposals = StrawProposal::with('regency')
             ->when($local, fn ($q) => $q->where('regency_id', $user->regency_id))
+            ->when($request->filled('start_date'), fn ($q) => $q->whereDate('letter_date', '>=', $request->input('start_date')))
+            ->when($request->filled('end_date'), fn ($q) => $q->whereDate('letter_date', '<=', $request->input('end_date')))
             ->latest('id')->paginate(15);
         $operators = $local ? User::role('inseminator')->where('regency_id', $user->regency_id)
             ->where('is_active', true)->orderBy('name')->get() : collect();
@@ -28,8 +36,12 @@ class StrawProposalController extends Controller
             ->map(fn ($breed) => StrawInventory::canonicalBreed($breed))->unique()->sort()->values();
         $stock = $user->isAdminProvinsi() ? $inventory->provinceOptions()->groupBy(fn ($row) => StrawInventory::canonicalBreed($row->breed))
             ->map(fn ($items) => $items->sum('quantity')) : collect();
+        $supplyItems = NonIbItem::query()->where('is_active', true)->orderBy('name')->get();
+        $supplyStock = $user->isAdminProvinsi()
+            ? app(NonIbInventory::class)->provinceBalances()->keyBy('non_ib_item_id')->map(fn ($balance) => (float) $balance->quantity)
+            : collect();
 
-        return view('straws.proposals', compact('user', 'proposals', 'operators', 'breeds', 'stock'));
+        return view('straws.proposals', compact('user', 'proposals', 'operators', 'breeds', 'stock', 'supplyItems', 'supplyStock', 'dateFilters'));
     }
 
     public function store(Request $request)
@@ -38,22 +50,55 @@ class StrawProposalController extends Controller
         abort_unless($user->isAdminKabupaten(), 403);
         $data = $request->validate([
             'items' => 'required|array|min:1|max:200',
+            'items.*.type' => 'nullable|in:ib,non_ib',
             'items.*.operator_id' => 'required|integer',
-            'items.*.breed' => 'required|string|max:80',
-            'items.*.quantity' => 'required|integer|min:1|max:1000000',
+            'items.*.breed' => 'nullable|string|max:80',
+            'items.*.supply_id' => 'nullable|integer',
+            'items.*.quantity' => 'required|numeric|min:0.001|max:1000000',
         ]);
+        foreach ($data['items'] as $index => $line) {
+            if (($line['type'] ?? 'ib') === 'ib' && (float) $line['quantity'] !== floor((float) $line['quantity'])) {
+                throw ValidationException::withMessages(["items.{$index}.quantity" => 'Permintaan straw harus berupa jumlah dosis bulat.']);
+            }
+            if (($line['type'] ?? 'ib') === 'ib' && trim((string) ($line['breed'] ?? '')) === '') {
+                throw ValidationException::withMessages(["items.{$index}.breed" => 'Rumpun straw wajib dipilih.']);
+            }
+            if (($line['type'] ?? 'ib') === 'non_ib' && empty($line['supply_id'])) {
+                throw ValidationException::withMessages(["items.{$index}.supply_id" => 'Pilih barang non-IB.']);
+            }
+        }
         $operators = User::role('inseminator')->where('is_active', true)->where('regency_id', $user->regency_id)
             ->whereIn('id', array_column($data['items'], 'operator_id'))->pluck('name', 'id');
+        $requestedSupplies = NonIbItem::query()->where('is_active', true)
+            ->whereIn('id', collect($data['items'])->where('type', 'non_ib')->pluck('supply_id')->filter())
+            ->get()->keyBy('id');
 
         $items = [];
-        foreach ($data['items'] as $line) {
+        foreach ($data['items'] as $index => $line) {
             if (! isset($operators[$line['operator_id']])) {
                 throw ValidationException::withMessages(['items' => 'Pilih inseminator aktif dari kabupaten/kota Anda.']);
             }
-            $items[] = [
-                'operator_id' => (int) $line['operator_id'], 'operator' => $operators[$line['operator_id']],
-                'breed' => StrawInventory::canonicalBreed($line['breed']), 'quantity' => (int) $line['quantity'],
-            ];
+            if (($line['type'] ?? 'ib') === 'non_ib') {
+                $supply = $requestedSupplies->get((int) $line['supply_id']);
+                if (! $supply) {
+                    throw ValidationException::withMessages(["items.{$index}.supply_id" => 'Barang non-IB tidak ditemukan atau sudah nonaktif.']);
+                }
+                $items[] = [
+                    'type' => 'non_ib',
+                    'operator_id' => (int) $line['operator_id'],
+                    'operator' => $operators[$line['operator_id']],
+                    'supply_id' => $supply->id,
+                    'item' => $supply->name,
+                    'unit' => $supply->unit,
+                    'quantity' => round((float) $line['quantity'], 3),
+                ];
+            } else {
+                $items[] = [
+                    'type' => 'ib',
+                    'operator_id' => (int) $line['operator_id'], 'operator' => $operators[$line['operator_id']],
+                    'breed' => StrawInventory::canonicalBreed($line['breed']), 'quantity' => (int) $line['quantity'],
+                ];
+            }
         }
 
         $proposal = DB::transaction(function () use ($user, $items) {
@@ -89,11 +134,11 @@ class StrawProposalController extends Controller
             ->with('success', "Pengajuan {$proposal->letter} dikirim untuk diverifikasi provinsi.");
     }
 
-    public function process(Request $request, StrawProposal $proposal, StrawInventory $inventory)
+    public function process(Request $request, StrawProposal $proposal, StrawInventory $inventory, NonIbInventory $nonIbInventory)
     {
         $user = $request->user();
         $action = $request->validate(['action' => 'required|in:verify,initial,approve,return'])['action'];
-        DB::transaction(function () use ($proposal, $user, $action, $request, $inventory) {
+        DB::transaction(function () use ($proposal, $user, $action, $request, $inventory, $nonIbInventory) {
             $proposal = StrawProposal::lockForUpdate()->findOrFail($proposal->id);
             $status = $proposal->status;
             $items = $proposal->items;
@@ -102,17 +147,34 @@ class StrawProposalController extends Controller
             if ($action === 'verify') {
                 abort_unless($user->isAdminProvinsi() && $user->can('manage-straws'), 403);
                 abort_unless($status === 'diajukan', 409);
-                $data = $request->validate(['allocated' => 'required|array|size:'.count($items), 'allocated.*' => 'required|integer|min:0']);
+                $data = $request->validate([
+                    'allocated' => 'required|array|size:'.count($items),
+                    'allocated.*' => ['required', 'numeric', 'decimal:0,3', 'min:0'],
+                ]);
                 $available = $inventory->provinceOptions()->groupBy(fn ($row) => StrawInventory::canonicalBreed($row->breed))
                     ->map(fn ($lots) => $lots->sum('quantity'))->all();
+                $supplyAvailable = $nonIbInventory->provinceBalances()
+                    ->mapWithKeys(fn ($balance) => [$balance->non_ib_item_id => (float) $balance->quantity])->all();
                 foreach ($items as $i => &$item) {
                     $qty = $data['allocated'][$i] ?? null;
-                    $balance = $available[$item['breed']] ?? 0;
-                    if ($qty === null || $qty > min($balance, $item['quantity'])) {
-                        throw ValidationException::withMessages(['allocated' => 'Alokasi melebihi permintaan atau sisa stok '.$item['breed'].'.']);
+                    $isSupply = ($item['type'] ?? 'ib') === 'non_ib';
+                    $key = $isSupply ? $item['supply_id'] : $item['breed'];
+                    $balance = $isSupply ? ($supplyAvailable[$key] ?? 0) : ($available[$key] ?? 0);
+                    $requested = (float) $item['quantity'];
+                    if (! $isSupply && (float) $qty !== floor((float) $qty)) {
+                        throw ValidationException::withMessages(['allocated' => 'Alokasi straw harus berupa dosis bulat.']);
                     }
-                    $item['allocated'] = (int) $qty;
-                    $available[$item['breed']] = $balance - $qty;
+                    if ($qty === null || (float) $qty > min($balance, $requested)) {
+                        throw ValidationException::withMessages([
+                            'allocated' => 'Alokasi melebihi permintaan atau sisa stok '.($isSupply ? $item['item'] : $item['breed']).'.',
+                        ]);
+                    }
+                    $item['allocated'] = $isSupply ? round((float) $qty, 3) : (int) $qty;
+                    if ($isSupply) {
+                        $supplyAvailable[$key] = $balance - (float) $qty;
+                    } else {
+                        $available[$key] = $balance - (int) $qty;
+                    }
                 }
                 unset($item);
                 $next = 'menunggu_kabid';
@@ -133,6 +195,18 @@ class StrawProposalController extends Controller
                 abort_unless($status === 'menunggu_kepala_dinas', 409);
                 $lots = $inventory->provinceOptions()->groupBy(fn ($row) => StrawInventory::canonicalBreed($row->breed));
                 foreach ($items as $item) {
+                    if (($item['type'] ?? 'ib') === 'non_ib') {
+                        if (($item['allocated'] ?? 0) > 0) {
+                            $nonIbInventory->transferFromProvince(
+                                $proposal->regency_id,
+                                (int) $item['supply_id'],
+                                (float) $item['allocated'],
+                                $user,
+                                'Usulan #'.$proposal->id.' · '.$proposal->letter.' · '.$item['operator']
+                            );
+                        }
+                        continue;
+                    }
                     $remaining = $item['allocated'];
                     foreach ($lots->get($item['breed'], []) as $lot) {
                         $qty = min($remaining, $lot->quantity);

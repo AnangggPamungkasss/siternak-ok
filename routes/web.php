@@ -12,6 +12,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\CalfController;
 use App\Http\Controllers\BullStrawController;
 use App\Http\Controllers\StrawProposalController;
+use App\Http\Controllers\NonIbInventoryController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\LandingPageSettingController;
 use App\Http\Controllers\AccountController;
@@ -127,6 +128,14 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|kabid|kepal
     Route::get('/straws/distribusi/usulan', [StrawProposalController::class, 'index'])->name('straws.proposals');
     Route::post('/straws/distribusi/usulan', [StrawProposalController::class, 'store'])->name('straws.proposals.store');
     Route::post('/straws/distribusi/usulan/{proposal}', [StrawProposalController::class, 'process'])->whereNumber('proposal')->name('straws.proposals.process');
+});
+Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|inseminator'])->prefix('/stok-non-ib')->name('straws.non-ib.')->group(function () {
+    Route::get('/', [NonIbInventoryController::class, 'index'])->name('index');
+    Route::post('/barang', [NonIbInventoryController::class, 'storeItem'])->name('items.store');
+    Route::put('/barang/{item}', [NonIbInventoryController::class, 'updateItem'])->whereNumber('item')->name('items.update');
+    Route::post('/barang/{item}/stok', [NonIbInventoryController::class, 'restock'])->whereNumber('item')->name('items.restock');
+    Route::post('/distribusi', [NonIbInventoryController::class, 'transferToInseminator'])->name('transfer');
+    Route::post('/pemakaian', [NonIbInventoryController::class, 'recordUsage'])->name('usage');
 });
 
 // Administrasi Only Routes (Admin Provinsi & Admin Kabupaten/Kota)

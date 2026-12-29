@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\BullStraw;
+use App\Models\Cow;
 use App\Models\District;
+use App\Models\NonIbItem;
+use App\Models\NonIbStockBalance;
 use App\Models\PregnancyRecord;
 use App\Models\Regency;
 use App\Models\StrawProposal;
@@ -12,6 +15,7 @@ use App\Models\StrawStockMovement;
 use App\Models\User;
 use App\Models\Village;
 use App\Services\StrawInventory;
+use App\Services\NonIbInventory;
 use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RolePermissionSeeder;
@@ -93,7 +97,16 @@ class StrawInventoryTest extends TestCase
             'quantity' => 1,
         ])->assertSessionHasErrors('stock_item');
 
-        $recordIb = function (User $operator, Regency $regency, string $prefix): PregnancyRecord {
+        $nonIbInventory = app(NonIbInventory::class);
+        $perIbItems = NonIbItem::query()->whereIn('name', ['Plastik sheet', 'Glove'])->get()->keyBy('name');
+        foreach ($perIbItems as $item) {
+            $nonIbInventory->restock($item, 20, $provinceAdmin);
+            $nonIbInventory->transferFromProvince($north->id, $item->id, 20, $provinceAdmin);
+            $nonIbInventory->transferFromRegency($reza->id, $item->id, 10, $northAdmin);
+            $nonIbInventory->transferFromRegency($ratna->id, $item->id, 10, $northAdmin);
+        }
+
+        $recordIb = function (User $operator, Regency $regency, string $prefix) use ($perIbItems): PregnancyRecord {
             $district = District::create([
                 'code' => 'UJI-'.$prefix,
                 'name' => 'Kecamatan '.$prefix,
@@ -114,6 +127,10 @@ class StrawInventoryTest extends TestCase
                 'straw_rumpun' => 'Bali',
                 'straw_kode_bull' => 'BALI-UJI',
                 'straw_kode_batch' => 'BELUM-TERCATAT',
+                'supply_usage' => [
+                    $perIbItems['Plastik sheet']->id => 1,
+                    $perIbItems['Glove']->id => 2,
+                ],
                 'redirect_to' => 'dashboard',
             ])->assertRedirect(route('dashboard'))->assertSessionHasNoErrors();
 
@@ -147,6 +164,44 @@ class StrawInventoryTest extends TestCase
         $this->assertSame(98, StrawStockBalance::where('user_id', $reza->id)->sole()->quantity);
         $this->assertSame(99, StrawStockBalance::where('user_id', $ratna->id)->sole()->quantity);
         $this->assertSame(997, (int) StrawStockBalance::sum('quantity'));
+        foreach ([$reza, $ratna] as $operator) {
+            $record = $operator->id === $reza->id ? $rezaIb : $ratnaIb;
+            $this->assertSame('9.000', NonIbStockBalance::query()->where('owner_key', 'user:'.$operator->id)
+                ->where('non_ib_item_id', $perIbItems['Plastik sheet']->id)->sole()->quantity);
+            $this->assertSame('8.000', NonIbStockBalance::query()->where('owner_key', 'user:'.$operator->id)
+                ->where('non_ib_item_id', $perIbItems['Glove']->id)->sole()->quantity);
+            $this->assertDatabaseHas('non_ib_stock_movements', [
+                'non_ib_item_id' => $perIbItems['Glove']->id,
+                'pregnancy_record_id' => $record->id,
+                'movement_type' => 'usage',
+                'quantity' => 2,
+            ]);
+        }
+
+        $rezaIb->update(['status' => 'Gagal/Keguguran']);
+        Cow::query()->findOrFail($rezaIb->cow_id)->update(['current_status' => 'Tidak Bunting']);
+        $this->actingAs($reza)->post(route('pregnancy.store'), [
+            'cow_id' => $rezaIb->cow_id,
+            'insemination_date' => Carbon::today()->toDateString(),
+            'straw_mode' => 'custom',
+            'straw_rumpun' => 'Bali',
+            'straw_kode_bull' => 'BALI-UJI',
+            'straw_kode_batch' => 'BELUM-TERCATAT',
+            'supply_usage' => [
+                $perIbItems['Plastik sheet']->id => 0.5,
+                $perIbItems['Glove']->id => 1.5,
+            ],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $rezaNextIb = PregnancyRecord::query()->where('cow_id', $rezaIb->cow_id)->where('ib_ke', 2)->sole();
+        $this->assertSame('8.500', NonIbStockBalance::query()->where('owner_key', 'user:'.$reza->id)
+            ->where('non_ib_item_id', $perIbItems['Plastik sheet']->id)->sole()->quantity);
+        $this->assertSame('6.500', NonIbStockBalance::query()->where('owner_key', 'user:'.$reza->id)
+            ->where('non_ib_item_id', $perIbItems['Glove']->id)->sole()->quantity);
+        $this->assertDatabaseHas('non_ib_stock_movements', [
+            'non_ib_item_id' => $perIbItems['Plastik sheet']->id,
+            'pregnancy_record_id' => $rezaNextIb->id,
+            'quantity' => 0.5,
+        ]);
 
         $emptyOperator = User::factory()->create(['regency_id' => $north->id])->assignRole('inseminator');
         try {
@@ -155,6 +210,76 @@ class StrawInventoryTest extends TestCase
         } catch (ValidationException) {
             $this->assertDatabaseMissing('straw_stock_balances', ['owner_key' => 'user:'.$emptyOperator->id]);
         }
+    }
+
+    public function test_non_ib_proposals_filter_by_date_and_track_stock_through_manual_use(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $region = Regency::create(['code' => 'UJI-NIB', 'name' => 'Kabupaten Non-IB']);
+        $local = User::factory()->create(['regency_id' => $region->id])->assignRole('admin_kabupaten_kota');
+        $operator = User::factory()->create(['regency_id' => $region->id])->assignRole('inseminator');
+        $province = User::factory()->create()->assignRole('admin_provinsi');
+        $kabid = User::factory()->create()->assignRole('kabid');
+        $head = User::factory()->create()->assignRole('kepala_dinas');
+        $nitrogen = NonIbItem::query()->where('name', 'N2')->sole();
+        $inventory = app(NonIbInventory::class);
+        $inventory->restock($nitrogen, 20, $province, 'Pengadaan awal');
+
+        $this->actingAs($local)->post(route('straws.proposals.store'), [
+            'items' => [[
+                'type' => 'non_ib',
+                'operator_id' => $operator->id,
+                'supply_id' => $nitrogen->id,
+                'quantity' => '15.5',
+            ]],
+        ])->assertRedirect(route('straws.proposals'))->assertSessionHasNoErrors();
+        $proposal = StrawProposal::query()->where('regency_id', $region->id)->sole();
+        StrawProposal::create([
+            'regency_id' => $region->id,
+            'letter' => 'OLD-REF',
+            'letter_date' => today()->subDay()->toDateString(),
+            'items' => [],
+            'status' => 'diajukan',
+            'history' => [],
+        ]);
+
+        $this->actingAs($local)->get(route('straws.proposals', [
+            'start_date' => today()->toDateString(),
+            'end_date' => today()->toDateString(),
+        ]))->assertOk()->assertSee($proposal->letter)->assertDontSee('OLD-REF');
+
+        $url = route('straws.proposals.process', $proposal);
+        $this->actingAs($province)->post($url, ['action' => 'verify', 'allocated' => ['12.5']])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($kabid)->post($url, ['action' => 'initial'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($head)->post($url, ['action' => 'approve'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('7.500', NonIbStockBalance::query()->where('owner_key', 'province')
+            ->where('non_ib_item_id', $nitrogen->id)->sole()->quantity);
+        $this->assertSame('12.500', NonIbStockBalance::query()->where('owner_key', 'regency:'.$region->id)
+            ->where('non_ib_item_id', $nitrogen->id)->sole()->quantity);
+
+        $this->actingAs($local)->post(route('straws.non-ib.transfer'), [
+            'operator_id' => $operator->id,
+            'non_ib_item_id' => $nitrogen->id,
+            'quantity' => '2.5',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($operator)->post(route('straws.non-ib.usage'), [
+            'non_ib_item_id' => $nitrogen->id,
+            'quantity' => '1.25',
+            'notes' => 'Pengisian berkala dua mingguan',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('1.250', NonIbStockBalance::query()->where('owner_key', 'user:'.$operator->id)
+            ->where('non_ib_item_id', $nitrogen->id)->sole()->quantity);
+        $this->assertSame('10.000', NonIbStockBalance::query()->where('owner_key', 'regency:'.$region->id)
+            ->where('non_ib_item_id', $nitrogen->id)->sole()->quantity);
+        $this->assertDatabaseHas('non_ib_stock_movements', [
+            'non_ib_item_id' => $nitrogen->id,
+            'movement_type' => 'usage',
+            'notes' => 'Pengisian berkala dua mingguan',
+        ]);
+        $this->actingAs($operator)->get(route('straws.non-ib.index'))->assertOk()
+            ->assertSee('Catat pemakaian berkala')->assertSee('N2');
     }
 
     public function test_proposal_numbers_follow_the_wita_month_across_districts(): void
