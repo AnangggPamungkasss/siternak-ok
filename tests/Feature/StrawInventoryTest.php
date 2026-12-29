@@ -363,6 +363,59 @@ class StrawInventoryTest extends TestCase
             ->assertOk()->assertSee('REQ-UTARA')->assertDontSee('REQ-KOTA');
     }
 
+    public function test_applicant_can_cancel_only_own_unverified_proposals_and_preserves_history(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $region = Regency::create(['code' => 'UJI-CANCEL', 'name' => 'Kabupaten Pembatal']);
+        $otherRegion = Regency::create(['code' => 'UJI-CANCEL-OTHER', 'name' => 'Kabupaten Lain']);
+        $local = User::factory()->create(['regency_id' => $region->id])->assignRole('admin_kabupaten_kota');
+        $otherLocal = User::factory()->create(['regency_id' => $otherRegion->id])->assignRole('admin_kabupaten_kota');
+        $province = User::factory()->create()->assignRole('admin_provinsi');
+        $history = [[
+            'actor_id' => $local->id,
+            'actor' => $local->name,
+            'label' => 'Diajukan',
+            'note' => null,
+            'time' => now()->toIso8601String(),
+        ]];
+        $pending = StrawProposal::create([
+            'regency_id' => $region->id,
+            'letter' => 'REQ-CANCEL-PENDING',
+            'letter_date' => today()->toDateString(),
+            'items' => [],
+            'status' => 'diajukan',
+            'history' => $history,
+        ]);
+        $processed = StrawProposal::create([
+            'regency_id' => $region->id,
+            'letter' => 'REQ-CANCEL-PROCESSED',
+            'letter_date' => today()->toDateString(),
+            'items' => [],
+            'status' => 'menunggu_kabid',
+            'history' => $history,
+        ]);
+        $otherPending = StrawProposal::create([
+            'regency_id' => $otherRegion->id,
+            'letter' => 'REQ-CANCEL-OTHER',
+            'letter_date' => today()->toDateString(),
+            'items' => [],
+            'status' => 'diajukan',
+            'history' => [],
+        ]);
+
+        $cancelUrl = route('straws.proposals.cancel', $pending);
+        $this->actingAs($local)->get(route('straws.proposals'))->assertOk()->assertSee('Batalkan usulan');
+        $this->post($cancelUrl)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('dibatalkan', $pending->fresh()->status);
+        $this->assertSame('Dibatalkan oleh pemohon', $pending->fresh()->history[1]['label']);
+
+        $this->post(route('straws.proposals.cancel', $processed))->assertStatus(409);
+        $this->post(route('straws.proposals.cancel', $otherPending))->assertForbidden();
+        $this->actingAs($otherLocal)->post(route('straws.proposals.cancel', $otherPending))
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($province)->post(route('straws.proposals.cancel', $pending))->assertForbidden();
+    }
+
     public function test_proposal_numbers_follow_the_wita_month_across_districts(): void
     {
         $this->seed(RolePermissionSeeder::class);

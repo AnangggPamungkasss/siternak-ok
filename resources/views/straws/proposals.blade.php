@@ -183,7 +183,7 @@
             <span>{{ preg_match('/^IB-[0-9]{8}-[0-9]{3,}$/', $proposal->letter) ? 'ID pengajuan' : 'Referensi' }} {{ $proposal->letter }}</span>
             <time datetime="{{ $proposal->letter_date }}">{{ \Carbon\Carbon::parse($proposal->letter_date)->locale('id')->translatedFormat('d M Y') }}</time>
             <span class="dose-total" title="Jumlah baris pengajuan">{{ count($proposal->items) }} baris</span>
-            <span class="badge {{ $proposal->status === 'disetujui' ? 'badge-success' : 'badge-info' }}">{{ ucfirst(str_replace('_', ' ', $proposal->status)) }}</span>
+            <span class="badge {{ $proposal->status === 'disetujui' ? 'badge-success' : ($proposal->status === 'dibatalkan' ? 'badge-danger' : 'badge-info') }}">{{ ucfirst(str_replace('_', ' ', $proposal->status)) }}</span>
             <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
         </button>
         <div id="proposal-body-{{ $proposal->id }}" class="proposal-body" x-cloak
@@ -231,6 +231,13 @@
                 @if($initial)<button class="btn btn-primary" name="action" value="initial">Paraf Kabid</button>@endif
                 @if($approve)<button class="btn btn-primary" name="action" value="approve">Setujui dan salurkan ke kabupaten/kota</button>@endif
             </form>
+            @if($user->isAdminKabupaten() && (int) $proposal->regency_id === (int) $user->regency_id && $proposal->status === 'diajukan')
+                <form method="post" action="{{ route('straws.proposals.cancel', $proposal) }}"
+                      onsubmit="return confirm('Batalkan usulan ini? Tindakan ini tidak dapat dibatalkan.')">
+                    @csrf
+                    <button class="btn btn-secondary" type="submit">Batalkan usulan</button>
+                </form>
+            @endif
             @if($initial || $approve)
                 <details><summary>Kembalikan ke provinsi</summary>
                     <form method="post" action="{{ route('straws.proposals.process', $proposal) }}">
@@ -238,7 +245,7 @@
                         <label><span class="form-label">Alasan</span><input class="form-control" name="note" required maxlength="500"></label>
                         <button class="btn btn-secondary" name="action" value="return">Kirim untuk verifikasi ulang</button>
                     </form>
-                </article>
+                </details>
             @endif
             <details><summary>Riwayat usulan</summary><ol>
                 @foreach($proposal->history as $event)
@@ -246,7 +253,7 @@
                 @endforeach
             </ol></details>
         </div>
-    </details>
+    </article>
 @empty
     <p class="card-pad text-muted">Belum ada usulan distribusi straw.</p>
 @endforelse

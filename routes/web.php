@@ -127,6 +127,8 @@ Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|inseminator
 Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|kabid|kepala_dinas'])->group(function () {
     Route::get('/straws/distribusi/usulan', [StrawProposalController::class, 'index'])->name('straws.proposals');
     Route::post('/straws/distribusi/usulan', [StrawProposalController::class, 'store'])->name('straws.proposals.store');
+    Route::post('/straws/distribusi/usulan/{proposal}/cancel', [StrawProposalController::class, 'cancel'])
+        ->whereNumber('proposal')->name('straws.proposals.cancel');
     Route::post('/straws/distribusi/usulan/{proposal}', [StrawProposalController::class, 'process'])->whereNumber('proposal')->name('straws.proposals.process');
 });
 Route::middleware(['auth', 'role:admin_provinsi|admin_kabupaten_kota|inseminator'])->prefix('/stok-non-ib')->name('straws.non-ib.')->group(function () {

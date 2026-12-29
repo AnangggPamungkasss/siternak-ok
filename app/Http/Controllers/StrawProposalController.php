@@ -167,6 +167,25 @@ class StrawProposalController extends Controller
             ->with('success', "Pengajuan {$proposal->letter} dikirim untuk diverifikasi provinsi.");
     }
 
+    public function cancel(Request $request, StrawProposal $proposal)
+    {
+        $user = $request->user();
+        abort_unless($user->isAdminKabupaten(), 403);
+        abort_unless((int) $proposal->regency_id === (int) $user->regency_id, 403);
+
+        DB::transaction(function () use ($proposal, $user) {
+            $proposal = StrawProposal::lockForUpdate()->findOrFail($proposal->id);
+            abort_unless((int) $proposal->regency_id === (int) $user->regency_id, 403);
+            abort_unless($proposal->status === 'diajukan', 409);
+
+            $history = $proposal->history ?? [];
+            $history[] = $this->event($user, 'Dibatalkan oleh pemohon');
+            $proposal->update(['status' => 'dibatalkan', 'history' => $history]);
+        }, 3);
+
+        return back()->with('success', 'Usulan berhasil dibatalkan.');
+    }
+
     public function process(Request $request, StrawProposal $proposal, StrawInventory $inventory, NonIbInventory $nonIbInventory)
     {
         $user = $request->user();
