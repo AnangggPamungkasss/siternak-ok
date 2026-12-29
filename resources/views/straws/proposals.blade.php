@@ -68,30 +68,34 @@
 <style>
     .proposal-list { container-type: inline-size; }
     .proposal-entry + .proposal-entry { border-top: 1px solid var(--border); }
-    .proposal-entry summary { cursor: pointer; }
-    .proposal-entry > summary {
+    .proposal-toggle {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 7rem 6rem 13rem 1rem;
         align-items: center;
-        gap: 12px;
-        padding: 12px 16px;
+        width: 100%;
+        gap: 8px;
+        padding: 9px 14px;
+        border: 0;
+        background: transparent;
+        color: inherit;
         font-size: 14px;
-        list-style: none;
         overflow-wrap: anywhere;
+        text-align: left;
+        cursor: pointer;
     }
-    .proposal-entry > summary::-webkit-details-marker { display: none; }
-    .proposal-entry > summary:hover, .proposal-entry[open] > summary { background: var(--bg-subtle); }
-    .proposal-entry > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
+    .proposal-toggle:hover, .proposal-toggle[aria-expanded="true"] { background: var(--bg-subtle); }
+    .proposal-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -3px; }
     .proposal-entry .badge { justify-self: start; white-space: normal; }
-    .proposal-entry[open] > summary > i { transform: rotate(180deg); }
-    .proposal-body { padding: 0 16px 12px; }
+    .proposal-toggle[aria-expanded="true"] > i { transform: rotate(180deg); }
+    .proposal-body { padding: 0 14px 10px; }
     .proposal-body .btn, .proposal-body details { margin-top: 10px; }
     .proposal-body ol { padding-left: 20px; overflow-wrap: anywhere; }
+    [x-cloak] { display: none !important; }
     @container (max-width: 940px) {
-        .proposal-entry > summary { grid-template-columns: minmax(0, 1fr) auto 1rem; gap: 4px 8px; padding: 10px 12px; }
-        .proposal-entry > summary > strong { grid-column: 1 / 3; }
-        .proposal-entry > summary > i { grid-column: 3; grid-row: 1; }
-        .proposal-entry > summary > time { grid-column: 1; grid-row: 3; }
+        .proposal-toggle { grid-template-columns: minmax(0, 1fr) auto 1rem; gap: 3px 8px; padding: 8px 10px; }
+        .proposal-toggle > strong { grid-column: 1 / 3; }
+        .proposal-toggle > i { grid-column: 3; grid-row: 1; }
+        .proposal-toggle > time { grid-column: 1; grid-row: 3; }
         .proposal-entry .badge { grid-column: 2 / 4; grid-row: 3; max-width: 9rem; }
         .proposal-entry .dose-total { grid-column: 2 / 4; justify-self: end; }
     }
@@ -104,7 +108,7 @@
         <a class="btn btn-secondary" href="{{ route('straws.proposals') }}">Hapus filter</a>
     @endif
 </form>
-<section class="card proposal-list" aria-label="Daftar usulan distribusi">
+<section class="card proposal-list" aria-label="Daftar usulan distribusi" x-data="{ openProposal: null }">
 @forelse($proposals as $proposal)
     @php
         $verify = $user->isAdminProvinsi() && $user->can('manage-straws') && $proposal->status === 'diajukan';
@@ -112,16 +116,20 @@
         $approve = $user->hasRole('kepala_dinas') && $proposal->status === 'menunggu_kepala_dinas';
         $remaining = $stock->all();
     @endphp
-    <details class="proposal-entry" name="usulan-distribusi">
-        <summary>
+    <article class="proposal-entry">
+        <button type="button" class="proposal-toggle"
+                :aria-expanded="openProposal === {{ $proposal->id }}"
+                aria-controls="proposal-body-{{ $proposal->id }}"
+                @click="openProposal = openProposal === {{ $proposal->id }} ? null : {{ $proposal->id }}">
             <strong>{{ $proposal->regency->name }}</strong>
             <span>{{ preg_match('/^IB-[0-9]{8}-[0-9]{3,}$/', $proposal->letter) ? 'ID pengajuan' : 'Referensi' }} {{ $proposal->letter }}</span>
             <time datetime="{{ $proposal->letter_date }}">{{ \Carbon\Carbon::parse($proposal->letter_date)->locale('id')->translatedFormat('d M Y') }}</time>
             <span class="dose-total" title="Jumlah baris pengajuan">{{ count($proposal->items) }} baris</span>
             <span class="badge {{ $proposal->status === 'disetujui' ? 'badge-success' : 'badge-info' }}">{{ ucfirst(str_replace('_', ' ', $proposal->status)) }}</span>
             <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
-        </summary>
-        <div class="proposal-body">
+        </button>
+        <div id="proposal-body-{{ $proposal->id }}" class="proposal-body" x-cloak
+             x-show="openProposal === {{ $proposal->id }}">
             <form method="post" action="{{ route('straws.proposals.process', $proposal) }}">
                 @csrf
                 @php
@@ -172,7 +180,7 @@
                         <label><span class="form-label">Alasan</span><input class="form-control" name="note" required maxlength="500"></label>
                         <button class="btn btn-secondary" name="action" value="return">Kirim untuk verifikasi ulang</button>
                     </form>
-                </details>
+                </article>
             @endif
             <details><summary>Riwayat usulan</summary><ol>
                 @foreach($proposal->history as $event)
