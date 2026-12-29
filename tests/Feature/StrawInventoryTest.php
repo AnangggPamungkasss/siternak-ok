@@ -58,7 +58,9 @@ class StrawInventoryTest extends TestCase
         $cityOperator = User::factory()->create(['regency_id' => $city->id])->assignRole('inseminator');
 
         foreach ([[$northAdmin, $reza, 200], [$cityAdmin, $cityOperator, 800]] as [$applicant, $recipient, $allocation]) {
-            $this->actingAs($applicant)->get(route('straws.proposals'))->assertOk()->assertSee('Ajukan permintaan');
+            $this->actingAs($applicant)->get(route('straws.proposals'))->assertOk()
+                ->assertSee('Ajukan permintaan')
+                ->assertSee('Salin kebutuhan kartu sebelumnya');
             $this->post(route('straws.proposals.store'), [
                 'items' => [['operator_id' => $recipient->id, 'breed' => 'Bali', 'quantity' => $allocation + 20]],
             ])->assertRedirect()->assertSessionHasNoErrors();

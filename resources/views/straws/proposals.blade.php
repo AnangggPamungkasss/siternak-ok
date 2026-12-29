@@ -156,6 +156,12 @@
               newRow() { return @js($emptyProposalRow); },
               operatorName(id) { return this.operatorNames[id] || 'Pilih inseminator'; },
               operatorCount() { return this.rows.filter(row => row.operator_id).length; },
+              copyPreviousNeeds(rowIndex) {
+                  const previous = this.rows[rowIndex - 1];
+                  const current = this.rows[rowIndex];
+                  current.breeds = [...previous.breeds];
+                  current.supplies = {...previous.supplies};
+              },
               summary(row) {
                   const entries = [];
                   (row.breeds || []).forEach((quantity, index) => {
@@ -209,6 +215,10 @@
                                 @endforeach
                             </select>
                         </label>
+                        <button x-show="rowIndex > 0" type="button" class="btn btn-secondary"
+                                @click="copyPreviousNeeds(rowIndex)">
+                            <i class="fa-solid fa-copy" aria-hidden="true"></i> Salin kebutuhan kartu sebelumnya
+                        </button>
                         <h3 class="proposal-needs-title"><i class="fa-solid fa-cube" aria-hidden="true"></i> Kebutuhan sarana & semen</h3>
                         <div class="proposal-quantity-grid">
                             @foreach($breeds as $column => $breed)
