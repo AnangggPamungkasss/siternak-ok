@@ -308,8 +308,8 @@ class StrawInventoryTest extends TestCase
         $glove = NonIbItem::query()->where('name', 'Glove')->sole();
 
         $this->actingAs($local)->get(route('straws.proposals'))->assertOk()
-            ->assertSee('Tipe sapi / rumpun straw')->assertSee('Pilih tipe sapi')
-            ->assertSee('Plastik sheet')->assertSee('Glove')->assertSee('Tambah barang');
+            ->assertSee('Nama inseminator')->assertSee('Bali')
+            ->assertSee('Plastik sheet')->assertSee('Glove')->assertSee('Tambah inseminator');
         $this->post(route('straws.proposals.store'), [
             'operator_rows' => [[
                 'operator_id' => $operator->id,
