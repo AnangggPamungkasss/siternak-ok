@@ -9,75 +9,264 @@
     @php
         $emptyProposalRow = [
             'operator_id' => '',
-            'breeds' => array_fill(0, $breeds->count(), ''),
-            'supplies' => $supplyItems->mapWithKeys(fn ($item) => [$item->id => ''])->all(),
+            'breeds' => array_fill(0, $breeds->count(), 0),
+            'supplies' => $supplyItems->mapWithKeys(fn ($item) => [$item->id => 0])->all(),
+            'collapsed' => false,
         ];
         $proposalRows = array_values((array) old('operator_rows', [$emptyProposalRow]));
+        $operatorNames = $operators->mapWithKeys(fn ($operator) => [$operator->id => $operator->name])->all();
+        $supplyNames = $supplyItems->mapWithKeys(fn ($item) => [$item->id => $item->name])->all();
     @endphp
     <style>
-        .proposal-matrix-wrap { overflow-x: auto; }
-        .proposal-matrix { min-width: max-content; }
-        .proposal-matrix th, .proposal-matrix td { white-space: nowrap; vertical-align: middle; }
-        .proposal-matrix .operator-select { min-width: 190px; }
-        .proposal-matrix .quantity-input { width: 82px; text-align: right; }
-        .proposal-matrix .remove-row {
+        .proposal-cards { gap: 12px; }
+        .proposal-operator-card {
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--primary);
+            border-radius: 14px;
+            padding: 14px;
+            background: var(--surface, #fff);
+        }
+        .proposal-card-heading {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .proposal-card-heading strong { display: block; }
+        .proposal-card-actions { display: flex; align-items: center; gap: 4px; }
+        .proposal-card-icon {
+            display: inline-grid;
+            place-items: center;
             width: 40px;
-            height: 36px;
+            height: 40px;
             border: 0;
             border-radius: 10px;
             background: transparent;
-            color: var(--danger);
-            font-size: 22px;
+            color: var(--text-muted);
             cursor: pointer;
         }
-        .proposal-matrix .remove-row:hover { background: #dc354516; }
-        .proposal-matrix th small { display: block; font-weight: 400; }
+        .proposal-card-icon:hover { background: var(--bg-subtle); color: var(--primary); }
+        .proposal-card-icon:disabled { opacity: .45; cursor: not-allowed; }
+        .proposal-card-icon.remove { color: var(--danger); }
+        .proposal-card-summary {
+            margin: 5px 0 0;
+            color: var(--text-muted);
+            font-size: 13px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            max-width: 60ch;
+        }
+        .proposal-operator-select { margin-bottom: 14px; }
+        .proposal-needs-title { margin: 0 0 10px; font-size: 14px; font-weight: 700; }
+        .proposal-quantity-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .proposal-quantity { min-width: 0; }
+        .proposal-quantity-label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .proposal-stepper {
+            display: flex;
+            min-width: 0;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--surface, #fff);
+        }
+        .proposal-stepper button {
+            flex: 0 0 36px;
+            height: 42px;
+            border: 0;
+            background: var(--bg-subtle);
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+        .proposal-stepper button:disabled { opacity: .45; cursor: not-allowed; }
+        .proposal-stepper input {
+            width: 100%;
+            min-width: 0;
+            height: 42px;
+            padding: 0 4px;
+            border: 0;
+            border-radius: 0;
+            text-align: center;
+        }
+        .proposal-stepper input:focus { outline: 2px solid var(--primary); outline-offset: -2px; }
+        .proposal-add-row {
+            width: 100%;
+            min-height: 46px;
+            border: 1px dashed var(--primary);
+            border-radius: 12px;
+            background: transparent;
+            color: var(--primary);
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .proposal-form-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border);
+        }
+        .proposal-action-buttons { display: flex; gap: 8px; }
+        .proposal-form-actions .btn { min-height: 44px; }
+        @media (min-width: 600px) and (max-width: 1023px) {
+            .proposal-quantity-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+        @media (max-width: 599px) {
+            .proposal-quantity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 8px; }
+            .proposal-operator-card { padding: 12px; }
+            .proposal-operator-select { margin-bottom: 12px; }
+            .proposal-form-actions {
+                position: sticky;
+                bottom: 0;
+                z-index: 20;
+                flex-direction: column;
+                align-items: stretch;
+                margin: 0 -16px -16px;
+                padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+                border-top: 1px solid var(--border);
+                background: var(--surface, #fff);
+                box-shadow: 0 -6px 18px #102a2012;
+            }
+            .proposal-action-buttons { display: grid; grid-template-columns: .8fr 1.2fr; }
+            .proposal-action-buttons .btn { width: 100%; }
+        }
+        @media (max-width: 360px) {
+            .proposal-stepper button { flex-basis: 30px; }
+            .proposal-quantity-label { font-size: 11px; }
+        }
     </style>
     <form class="card card-pad stack" method="post" action="{{ route('straws.proposals.store') }}"
-          x-data="{ rows: @js($proposalRows), newRow() { return @js($emptyProposalRow); } }">
+          x-data="{
+              rows: @js($proposalRows),
+              breedNames: @js($breeds->values()),
+              operatorNames: @js($operatorNames),
+              supplyNames: @js($supplyNames),
+              newRow() { return @js($emptyProposalRow); },
+              operatorName(id) { return this.operatorNames[id] || 'Pilih inseminator'; },
+              operatorCount() { return this.rows.filter(row => row.operator_id).length; },
+              summary(row) {
+                  const entries = [];
+                  (row.breeds || []).forEach((quantity, index) => {
+                      if (Number(quantity) > 0) entries.push(`${this.breedNames[index]} (${quantity})`);
+                  });
+                  Object.entries(row.supplies || {}).forEach(([id, quantity]) => {
+                      if (Number(quantity) > 0) entries.push(`${this.supplyNames[id]} (${quantity})`);
+                  });
+                  return entries.length ? entries.join(', ') : 'Belum ada jumlah';
+              },
+              adjust(value, direction, step) {
+                  return Math.max(0, Number(((Number(value) || 0) + direction * step).toFixed(3)));
+              }
+          }">
         @csrf
         <h2 class="card-title">Ajukan permintaan kabupaten/kota</h2>
         <p class="text-muted">Sistem membuat ID saat pengajuan dikirim. Nomor urut berlaku untuk seluruh provinsi dan dimulai dari 001 setiap bulan.</p>
-        <div class="table-wrap proposal-matrix-wrap">
-            <table class="data-table proposal-matrix">
-                <thead>
-                    <tr>
-                        <th>Nama inseminator</th>
-                        @foreach($breeds as $breed)<th>{{ $breed }}<small>dosis</small></th>@endforeach
-                        @foreach($supplyItems as $item)<th>{{ $item->name }}<small>{{ $item->unit }}</small></th>@endforeach
-                        <th>Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <template x-for="(row, rowIndex) in rows" :key="rowIndex">
-                        <tr>
-                            <td>
-                                <select class="form-select operator-select" :name="'operator_rows['+rowIndex+'][operator_id]'" x-model="row.operator_id" required>
-                                    <option value="">Pilih inseminator</option>
-                                    @foreach($operators as $operator)<option value="{{ $operator->id }}">{{ $operator->name }}</option>@endforeach
-                                </select>
-                            </td>
+        <div class="stack proposal-cards">
+            <template x-for="(row, rowIndex) in rows" :key="rowIndex">
+                <article class="proposal-operator-card">
+                    <header class="proposal-card-heading">
+                        <div>
+                            <strong x-text="'Inseminator #' + (rowIndex + 1) + ': ' + operatorName(row.operator_id)"></strong>
+                            <p class="proposal-card-summary" x-show="row.collapsed" x-text="summary(row)"></p>
+                        </div>
+                        <div class="proposal-card-actions">
+                            <button type="button" class="proposal-card-icon remove" x-show="rows.length > 1"
+                                    :aria-label="'Hapus inseminator ' + (rowIndex + 1)" title="Hapus inseminator"
+                                    @click="rows.splice(rowIndex, 1)">
+                                <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                            </button>
+                            <button type="button" class="proposal-card-icon"
+                                    :aria-expanded="!row.collapsed"
+                                    :disabled="!row.operator_id"
+                                    :aria-label="row.collapsed ? 'Buka rincian inseminator' : 'Tutup rincian inseminator'"
+                                    @click="row.collapsed = !row.collapsed">
+                                <i class="fa-solid" :class="row.collapsed ? 'fa-chevron-down' : 'fa-chevron-up'" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </header>
+                    <div x-show="!row.collapsed">
+                        <label class="proposal-operator-select">
+                            <span class="form-label">Nama inseminator</span>
+                            <select class="form-select" :name="'operator_rows['+rowIndex+'][operator_id]'" x-model="row.operator_id" required>
+                                <option value="">Pilih inseminator</option>
+                                @foreach($operators as $operator)
+                                    <option value="{{ $operator->id }}"
+                                            :disabled="rows.some((other, otherIndex) => otherIndex !== rowIndex && String(other.operator_id) === '{{ $operator->id }}')">
+                                        {{ $operator->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <h3 class="proposal-needs-title"><i class="fa-solid fa-cube" aria-hidden="true"></i> Kebutuhan sarana & semen</h3>
+                        <div class="proposal-quantity-grid">
                             @foreach($breeds as $column => $breed)
-                                <td><input class="form-control quantity-input" type="number" min="0" max="1000000" step="1"
-                                           :name="'operator_rows['+rowIndex+'][breeds][{{ $column }}]'"
-                                           x-model="row.breeds[{{ $column }}]" aria-label="{{ $breed }} (dosis)"></td>
+                                <label class="proposal-quantity">
+                                    <span class="proposal-quantity-label">{{ $breed }}</span>
+                                    <div class="proposal-stepper">
+                                        <button type="button" aria-label="Kurangi dosis {{ $breed }}"
+                                                :disabled="Number(row.breeds[{{ $column }}] || 0) <= 0"
+                                                @click="row.breeds[{{ $column }}] = adjust(row.breeds[{{ $column }}], -1, 1)">
+                                            <i class="fa-solid fa-minus" aria-hidden="true"></i>
+                                        </button>
+                                        <input type="number" min="0" max="1000000" step="1"
+                                               :name="'operator_rows['+rowIndex+'][breeds][{{ $column }}]'"
+                                               x-model.number="row.breeds[{{ $column }}]" aria-label="{{ $breed }} (dosis)">
+                                        <button type="button" aria-label="Tambah dosis {{ $breed }}"
+                                                @click="row.breeds[{{ $column }}] = adjust(row.breeds[{{ $column }}], 1, 1)">
+                                            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </label>
                             @endforeach
                             @foreach($supplyItems as $item)
-                                <td><input class="form-control quantity-input" type="number" min="0" max="1000000" step="0.001"
-                                           :name="'operator_rows['+rowIndex+'][supplies][{{ $item->id }}]'"
-                                           x-model="row.supplies[{{ $item->id }}]" aria-label="{{ $item->name }} ({{ $item->unit }})"></td>
+                                <label class="proposal-quantity">
+                                    <span class="proposal-quantity-label">{{ $item->name }} <small>({{ $item->unit }})</small></span>
+                                    <div class="proposal-stepper">
+                                        <button type="button" aria-label="Kurangi {{ $item->name }}"
+                                                :disabled="Number(row.supplies[{{ $item->id }}] || 0) <= 0"
+                                                @click="row.supplies[{{ $item->id }}] = adjust(row.supplies[{{ $item->id }}], -1, 0.001)">
+                                            <i class="fa-solid fa-minus" aria-hidden="true"></i>
+                                        </button>
+                                        <input type="number" min="0" max="1000000" step="0.001"
+                                               :name="'operator_rows['+rowIndex+'][supplies][{{ $item->id }}]'"
+                                               x-model.number="row.supplies[{{ $item->id }}]"
+                                               aria-label="{{ $item->name }} ({{ $item->unit }})">
+                                        <button type="button" aria-label="Tambah {{ $item->name }}"
+                                                @click="row.supplies[{{ $item->id }}] = adjust(row.supplies[{{ $item->id }}], 1, 0.001)">
+                                            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                                        </button>
+                                    </div>
+                                </label>
                             @endforeach
-                            <td><button type="button" class="remove-row" x-show="rows.length > 1"
-                                        :aria-label="'Hapus baris ' + (rowIndex + 1)" title="Hapus baris"
-                                        @click="rows.splice(rowIndex, 1)">&times;</button></td>
-                        </tr>
-                    </template>
-                </tbody>
-            </table>
+                        </div>
+                    </div>
+                </article>
+            </template>
         </div>
-        <div class="flex-row flex-wrap">
-            <button class="btn btn-secondary" type="button" @click="rows.push(newRow())">Tambah inseminator</button>
-            <button class="btn btn-primary">Ajukan usulan</button>
+        <button class="proposal-add-row" type="button" @click="rows.push(newRow())">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah inseminator / baris baru
+        </button>
+        <div class="proposal-form-actions">
+            <span class="proposal-total">Total: <strong x-text="operatorCount()"></strong> inseminator</span>
+            <div class="proposal-action-buttons">
+                <a class="btn btn-secondary" href="{{ route('straws.proposals') }}"
+                   onclick="return confirm('Buang isian usulan yang belum disimpan?')">Batal</a>
+                <button class="btn btn-primary" type="submit">
+                    <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Simpan Semua
+                </button>
+            </div>
         </div>
     </form>
 @endif

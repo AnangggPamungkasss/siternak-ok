@@ -309,7 +309,9 @@ class StrawInventoryTest extends TestCase
 
         $this->actingAs($local)->get(route('straws.proposals'))->assertOk()
             ->assertSee('Nama inseminator')->assertSee('Bali')
-            ->assertSee('Plastik sheet')->assertSee('Glove')->assertSee('Tambah inseminator');
+            ->assertSee('Plastik sheet')->assertSee('Glove')
+            ->assertSee('Tambah inseminator / baris baru')
+            ->assertSee('Simpan Semua')->assertSee('Batal')->assertSee('Tambah dosis Bali');
         $this->post(route('straws.proposals.store'), [
             'operator_rows' => [[
                 'operator_id' => $operator->id,
